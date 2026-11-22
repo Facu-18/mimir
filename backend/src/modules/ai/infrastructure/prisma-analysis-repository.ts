@@ -113,9 +113,10 @@ export class PrismaAnalysisRepository implements AnalysisRepository {
       const suggestions = [...plan.suggestions];
       let updated = 0;
       for (const update of plan.updates) {
-        // Re-check ownership under the transaction: a manual edit may have landed meanwhile.
+        // Re-check under the transaction what the snapshot assumed: a manual edit or an
+        // accepted unlink may have landed while the model was running.
         const { count } = await tx.task.updateMany({
-          where: { id: update.taskId, projectId, source: 'AI', manuallyEditedAt: null },
+          where: { id: update.taskId, projectId, source: 'AI', manuallyEditedAt: null, noteLinks: { some: { noteId } } },
           data: toTaskData(update.changes),
         });
         if (count === 1) {
@@ -124,9 +125,11 @@ export class PrismaAnalysisRepository implements AnalysisRepository {
             where: { noteId, taskId: update.taskId },
             data: { sourceExcerpt: update.sourceExcerpt },
           });
-        } else {
+        } else if ((await tx.noteTaskLink.count({ where: { noteId, taskId: update.taskId } })) > 0) {
+          // Still linked but edited by hand meanwhile: ask instead of overwriting.
           suggestions.push({ kind: 'UPDATE', taskId: update.taskId, changes: update.changes, reason: null, sourceExcerpt: update.sourceExcerpt });
         }
+        // No longer linked to this note: the note's text says nothing about it anymore, so drop it.
       }
 
       if (suggestions.length > 0) {

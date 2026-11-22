@@ -76,7 +76,14 @@ export class AnalyzeNote {
     }
 
     const plan = reconcile(parsed.data.operations, context);
-    const outcome = await this.analyses.apply(runId, note.id, note.projectId, note.revision, plan, this.metrics(started, usage));
+    let outcome;
+    try {
+      outcome = await this.analyses.apply(runId, note.id, note.projectId, note.revision, plan, this.metrics(started, usage));
+    } catch (error) {
+      // The transaction rolled back, so nothing was applied; never leave the run PENDING.
+      await this.analyses.failRun(runId, 'Applying the analysis failed', this.metrics(started, usage));
+      throw error;
+    }
 
     // The note changed while the model was thinking: the result is never applied (README §12.7).
     if (outcome.status === 'stale') return { status: 'discarded', runId, revision: note.revision };

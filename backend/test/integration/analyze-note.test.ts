@@ -185,6 +185,57 @@ describe('AnalyzeNote (Postgres)', () => {
     expect(stored.dueDate?.toISOString().slice(0, 10)).toBe('2026-11-23');
   });
 
+  it('leaves a task alone when the user unlinks it during the analysis', async () => {
+    const note = await noteWith('llamar al flete');
+    provider.reply([CREATE_FLETE]);
+    await analyze.execute(owner, note.id);
+    const flete = await prisma.task.findFirstOrThrow();
+    await save(note.id, 'llamar al flete el jueves');
+    provider.reply([
+      {
+        type: 'update',
+        taskId: flete.id,
+        title: 'Cambiado tras desvincular',
+        description: null,
+        dueDate: null,
+        dueTime: null,
+        priority: null,
+        sourceExcerpt: 'llamar al flete el jueves',
+      },
+    ]);
+    // Same effect as accepting an UNLINK suggestion while the model is running.
+    provider.beforeReply = async () => {
+      await prisma.noteTaskLink.deleteMany({ where: { noteId: note.id, taskId: flete.id } });
+    };
+
+    const outcome = await analyze.execute(owner, note.id);
+
+    expect(outcome).toMatchObject({ status: 'applied', updated: 0, suggested: 0 });
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: flete.id } })).title).toBe('Llamar al flete');
+    expect(await prisma.taskSuggestion.count()).toBe(0);
+  });
+
+  it('marks the run as failed when applying the analysis fails', async () => {
+    const note = await noteWith('llamar al flete');
+    provider.reply([CREATE_FLETE]);
+    // A constraint added mid-analysis makes the task insert inside apply() fail, like a real DB error.
+    provider.beforeReply = async () => {
+      await prisma.$executeRaw`ALTER TABLE tasks ADD CONSTRAINT probe_no_ai CHECK (source <> 'AI')`;
+    };
+
+    try {
+      await expect(analyze.execute(owner, note.id)).rejects.toThrow();
+    } finally {
+      await prisma.$executeRaw`ALTER TABLE tasks DROP CONSTRAINT IF EXISTS probe_no_ai`;
+    }
+
+    expect(await prisma.task.count()).toBe(0);
+    expect(await prisma.aiAnalysisRun.findFirstOrThrow()).toMatchObject({
+      status: 'FAILED',
+      error: 'Applying the analysis failed',
+    });
+  });
+
   it('discards the result when the note changes during the analysis', async () => {
     const note = await noteWith('llamar al flete');
     provider.reply([CREATE_FLETE]);
