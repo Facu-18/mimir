@@ -1,0 +1,176 @@
+/* Figma Sidebar `12:59`: 256px, `bg/app` at 62% over the wallpaper with a 20px backdrop blur. */
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: var(--sidebar-width);
+  height: 100%;
+  padding: 0 16px 16px;
+  background: color-mix(in srgb, var(--bg-app) 62%, transparent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-right: 1px solid var(--border-subtle);
+  overflow-y: auto;
+  user-select: none;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--toolbar-height);
+  flex-shrink: 0;
+  padding: 0 4px 0 8px;
+}
+
+.spacer,
+.fill {
+  flex: 1;
+}
+
+.headerButton {
+  display: flex;
+  border-radius: var(--radius-sm);
+}
+
+/* Search `12:90` */
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 6px 8px 6px 12px;
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+}
+
+.searchInput::placeholder {
+  color: var(--text-tertiary);
+}
+
+.searchInput::-webkit-search-cancel-button {
+  display: none;
+}
+
+.kbd {
+  padding: 1px 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-muted);
+  color: var(--text-tertiary);
+  font-family: var(--font-text);
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+/* Rows: NavItem `11:12` and ProjectItem `12:58` */
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-radius: var(--radius-md);
+  color: var(--text-secondary);
+  isolation: isolate;
+}
+
+.item::before {
+  /* Hover: a lighter wash of the selection color, fading in like AppKit's source lists. */
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--bg-sunken);
+  opacity: 0;
+  transition: opacity 140ms ease;
+}
+
+.item:hover::before {
+  opacity: 0.55;
+}
+
+.navItem {
+  height: 36px;
+}
+
+.projectItem {
+  height: 34px;
+}
+
+.active {
+  color: var(--text-primary);
+}
+
+.active::before {
+  display: none;
+}
+
+.selection {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+}
+
+.itemLeading {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.itemLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.count {
+  flex-shrink: 0;
+  color: var(--text-tertiary);
+}
+
+/* Favorites heading `12:131` */
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  padding: 0 8px 6px 12px;
+}
+
+.overline {
+  flex: 1;
+  color: var(--text-tertiary);
+}
+
+.sectionAction {
+  display: flex;
+  border-radius: var(--radius-sm);
+}
+
+/* New project `50:342` */
+.newProject {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 6px 0 6px 12px;
+  color: var(--text-secondary);
+}

@@ -1,0 +1,79 @@
+import { request } from './http';
+import type {
+  AnalysisOutcome,
+  CreateNoteInput,
+  CreateProjectInput,
+  CreateTaskInput,
+  InstructInput,
+  InstructionOutcome,
+  ListProjectsFilter,
+  ListResponse,
+  ListTasksFilter,
+  Note,
+  Project,
+  SaveNoteContentInput,
+  SavedNote,
+  Suggestion,
+  SuggestionStatus,
+  Task,
+  UpdateProjectInput,
+  UpdateTaskInput,
+} from './types';
+
+const id = (value: string) => encodeURIComponent(value);
+const unwrap = <T>(list: ListResponse<T>): T[] => list.data;
+
+export const projectsApi = {
+  list: (filter: ListProjectsFilter = {}) =>
+    request<ListResponse<Project>>('/projects', { query: { archived: filter.archived } }).then(unwrap),
+  get: (projectId: string) => request<Project>(`/projects/${id(projectId)}`),
+  create: (input: CreateProjectInput) => request<Project>('/projects', { method: 'POST', body: input }),
+  update: (projectId: string, input: UpdateProjectInput) =>
+    request<Project>(`/projects/${id(projectId)}`, { method: 'PATCH', body: input }),
+  remove: (projectId: string) => request<void>(`/projects/${id(projectId)}`, { method: 'DELETE' }),
+};
+
+export const notesApi = {
+  listByProject: (projectId: string) =>
+    request<ListResponse<Note>>(`/projects/${id(projectId)}/notes`).then(unwrap),
+  create: (projectId: string, input: CreateNoteInput = {}) =>
+    request<Note>(`/projects/${id(projectId)}/notes`, { method: 'POST', body: input }),
+  get: (noteId: string) => request<Note>(`/notes/${id(noteId)}`),
+  /** Send null to clear the title. */
+  rename: (noteId: string, title: string | null) =>
+    request<Note>(`/notes/${id(noteId)}`, { method: 'PATCH', body: { title } }),
+  saveContent: (noteId: string, input: SaveNoteContentInput) =>
+    request<SavedNote>(`/notes/${id(noteId)}/content`, { method: 'PUT', body: input }),
+  remove: (noteId: string) => request<void>(`/notes/${id(noteId)}`, { method: 'DELETE' }),
+};
+
+export const tasksApi = {
+  listByProject: (projectId: string, filter: ListTasksFilter = {}) =>
+    request<ListResponse<Task>>(`/projects/${id(projectId)}/tasks`, { query: { status: filter.status } }).then(
+      unwrap,
+    ),
+  create: (projectId: string, input: CreateTaskInput) =>
+    request<Task>(`/projects/${id(projectId)}/tasks`, { method: 'POST', body: input }),
+  get: (taskId: string) => request<Task>(`/tasks/${id(taskId)}`),
+  update: (taskId: string, input: UpdateTaskInput) =>
+    request<Task>(`/tasks/${id(taskId)}`, { method: 'PATCH', body: input }),
+  remove: (taskId: string) => request<void>(`/tasks/${id(taskId)}`, { method: 'DELETE' }),
+};
+
+export const analysisApi = {
+  /** Run 10 s after the last edit or on "Generate tasks" (README §5). */
+  analyze: (noteId: string) => request<AnalysisOutcome>(`/notes/${id(noteId)}/analyze`, { method: 'POST' }),
+  /** Contextual instruction on selected text (README §4.6). */
+  instruct: (noteId: string, input: InstructInput) =>
+    request<InstructionOutcome>(`/notes/${id(noteId)}/instruct`, { method: 'POST', body: input }),
+};
+
+export const suggestionsApi = {
+  /** The API lists PENDING suggestions when no status is given. */
+  list: (noteId: string, status?: SuggestionStatus) =>
+    request<ListResponse<Suggestion>>(`/notes/${id(noteId)}/suggestions`, { query: { status } }).then(unwrap),
+  accept: (suggestionId: string) =>
+    request<Suggestion>(`/suggestions/${id(suggestionId)}/accept`, { method: 'POST' }),
+  reject: (suggestionId: string) =>
+    request<Suggestion>(`/suggestions/${id(suggestionId)}/reject`, { method: 'POST' }),
+};

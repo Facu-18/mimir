@@ -1,0 +1,53 @@
+/*
+ * Design tokens from the Figma "Mimir v2" variables (file 9qpc8ypjTvEoHTm86kt1nS).
+ * Names mirror the Figma variables in kebab case: `text/primary` -> `--text-primary`.
+ * Do not add colors here that are not in Figma; ask first (brand rule S3).
+ */
+:root {
+  /* Text */
+  --text-primary: #2a292d;
+  --text-secondary: #6b6872;
+  --text-tertiary: #9d9a94;
+  --text-inverse: #ffffff;
+
+  /* Backgrounds */
+  --bg-app: #eceae6;
+  --bg-surface: #ffffff;
+  --bg-surface-muted: #f6f5f2;
+  --bg-sunken: #e2dfd9;
+  --bg-inverse: #2a292d;
+
+  /* Borders */
+  --border-subtle: #e2dfd9;
+  --border-default: #cfccc6;
+
+  /* Primitives: status tints are for status only (amber only on the in-progress circle). */
+  --primitive-status-progress: #b8915a;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+
+  /* Effects (Figma effect styles) */
+  --elevation-1: 0 1px 2px 0 rgb(42 41 45 / 0.06), 0 1px 1px 0 rgb(42 41 45 / 0.03);
+  --elevation-paper: 0 24px 48px -12px rgb(42 41 45 / 0.08), 0 2px 6px 0 rgb(42 41 45 / 0.04),
+    inset 0 1px 0 0 #ffffff;
+
+  /* Effects used on screen 01 nodes (not published as styles, copied from the nodes). */
+  --elevation-window: 0 0 0.5px rgb(42 41 45 / 0.4), 0 22px 28px rgb(42 41 45 / 0.24);
+  --elevation-button-primary: 0 2px 3px rgb(41 41 46 / 0.22);
+  --highlight-button-primary: inset 0 1px 0 0 rgb(255 255 255 / 0.14);
+
+  /* Fonts (S7): SF Pro cannot be bundled, so it renders on macOS and falls back elsewhere. */
+  --font-text: "SF Pro Text", "SF Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-rounded: "SF Pro Rounded", ui-rounded, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+
+  /* Layout */
+  --sidebar-width: 256px;
+  --toolbar-height: 52px;
+  --window-min-width: 1100px;
+  --window-min-height: 720px;
+  --window-margin: 24px;
+}

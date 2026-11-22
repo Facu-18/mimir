@@ -1,0 +1,51 @@
+/*
+ * The desktop: a warm wallpaper built from the stone tokens (no new colors), fixed so the glass
+ * sidebar blurs the same backdrop while the window scrolls below 1100x720.
+ */
+.desktop {
+  min-height: 100vh;
+  padding: var(--window-margin);
+  display: flex;
+  background:
+    radial-gradient(120% 90% at 50% 30%, var(--bg-surface-muted) 0%, var(--bg-app) 55%, var(--bg-sunken) 100%)
+    fixed;
+}
+
+/* Window `13:120`: radius 12 and the window shadow. Transparent, so the sidebar shows the desktop. */
+.window {
+  display: flex;
+  flex: 1;
+  min-width: var(--window-min-width);
+  min-height: var(--window-min-height);
+  height: calc(100vh - 2 * var(--window-margin));
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  box-shadow: var(--elevation-window);
+}
+
+.sidebarSlot {
+  flex-shrink: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--bg-surface);
+}
+
+.showSidebar {
+  display: flex;
+  border-radius: var(--radius-sm);
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}

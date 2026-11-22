@@ -1,0 +1,23 @@
+.placeholder {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 32px;
+  text-align: center;
+  background: var(--bg-surface-muted);
+}
+
+.body {
+  max-width: 420px;
+  color: var(--text-secondary);
+}
+
+.body a {
+  color: var(--text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--border-default);
+  text-underline-offset: 3px;
+}

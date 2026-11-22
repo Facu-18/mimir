@@ -1,0 +1,40 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px 8px 12px;
+  border-radius: var(--radius-md);
+  white-space: nowrap;
+  user-select: none;
+  transition: background-color 120ms ease;
+}
+
+.button:disabled {
+  opacity: 0.5;
+}
+
+.compact {
+  padding-block: 5px;
+}
+
+.primary {
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+  box-shadow: var(--elevation-button-primary), var(--highlight-button-primary);
+}
+
+.secondary {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--elevation-1);
+}
+
+.ghost {
+  color: var(--text-primary);
+}
+
+.ghost:hover:not(:disabled) {
+  background: var(--bg-sunken);
+}

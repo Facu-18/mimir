@@ -1,0 +1,39 @@
+.switch {
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+}
+
+.segment {
+  position: relative;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  user-select: none;
+}
+
+.segment:disabled {
+  opacity: 0.5;
+}
+
+.selected {
+  color: var(--text-primary);
+}
+
+.pill {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  box-shadow: var(--elevation-1);
+}
+
+.content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px 5px 10px;
+  white-space: nowrap;
+}
