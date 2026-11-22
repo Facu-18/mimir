@@ -3,6 +3,7 @@
 import { motion } from 'motion/react';
 import { useState } from 'react';
 import { useSpring } from '@/lib/motion';
+import { icons } from '@/shared/ui/icon/icons';
 import styles from './StarToggle.module.css';
 
 export interface StarToggleProps {
@@ -31,7 +32,7 @@ export function StarToggle({ projectName, isFavorite, onToggle }: StarToggleProp
     >
       <motion.img
         key={String(isFavorite)}
-        src={isFavorite ? '/figma/icon-star-filled-18.svg' : '/figma/icon-star-18.svg'}
+        src={icons[isFavorite ? 'starFilled18' : 'star18'].src}
         width={18}
         height={18}
         alt=""

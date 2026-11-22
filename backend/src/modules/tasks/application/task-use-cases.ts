@@ -22,6 +22,16 @@ export class ListTasks {
   }
 }
 
+export class ListNoteTasks {
+  constructor(private readonly tasks: TaskRepository) {}
+
+  /** The tasks a note produced; a missing or foreign note is a 404. */
+  async execute(userId: string, noteId: string): Promise<Task[]> {
+    if (!(await this.tasks.noteExists(userId, noteId))) throw new NotFoundError('Note', noteId);
+    return this.tasks.listByNote(userId, noteId);
+  }
+}
+
 export class GetTask {
   constructor(private readonly tasks: TaskRepository) {}
 
@@ -61,6 +71,7 @@ export class DeleteTask {
 export interface TaskUseCases {
   create: CreateTask;
   list: ListTasks;
+  listByNote: ListNoteTasks;
   get: GetTask;
   update: UpdateTask;
   delete: DeleteTask;
@@ -70,6 +81,7 @@ export function createTaskUseCases(tasks: TaskRepository): TaskUseCases {
   return {
     create: new CreateTask(tasks),
     list: new ListTasks(tasks),
+    listByNote: new ListNoteTasks(tasks),
     get: new GetTask(tasks),
     update: new UpdateTask(tasks),
     delete: new DeleteTask(tasks),

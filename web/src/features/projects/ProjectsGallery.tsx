@@ -20,9 +20,7 @@ export type ProjectsView = 'gallery' | 'list';
 
 const VIEW_OPTIONS = [
   { id: 'gallery', label: 'Gallery', icon: 'board16' },
-  // The design's 16px list icon is in public/figma/icon-list-16.svg but not registered in the
-  // shared icon map yet; the 17px glyph is the closest registered one.
-  { id: 'list', label: 'List', icon: 'list' },
+  { id: 'list', label: 'List', icon: 'list16' },
 ] as const;
 
 /** Delay between cards entering, in seconds. */

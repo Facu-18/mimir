@@ -1,7 +1,17 @@
-import { Prisma, type Task as TaskRow } from '../../../generated/prisma/client.js';
+import { Prisma } from '../../../generated/prisma/client.js';
 import { fromDbDate, toDbDate } from '../../../shared/infrastructure/calendar-date.js';
 import type { PrismaClient } from '../../../shared/infrastructure/prisma.js';
 import type { NewTask, Task, TaskChanges, TaskFilter, TaskRepository } from '../domain/task.js';
+
+/** Loads each task's note links in the same query, oldest first. */
+const withLinks = {
+  noteLinks: {
+    select: { noteId: true, sourceExcerpt: true },
+    orderBy: [{ createdAt: 'asc' }, { noteId: 'asc' }],
+  },
+} satisfies Prisma.TaskInclude;
+
+type TaskRow = Prisma.TaskGetPayload<{ include: typeof withLinks }>;
 
 export class PrismaTaskRepository implements TaskRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -10,8 +20,15 @@ export class PrismaTaskRepository implements TaskRepository {
     return (await this.prisma.project.count({ where: { id: projectId, userId } })) > 0;
   }
 
+  async noteExists(userId: string, noteId: string): Promise<boolean> {
+    return (await this.prisma.note.count({ where: { id: noteId, project: { userId } } })) > 0;
+  }
+
   async create(task: NewTask): Promise<Task> {
-    const row = await this.prisma.task.create({ data: { ...task, dueDate: toDbDate(task.dueDate) } });
+    const row = await this.prisma.task.create({
+      data: { ...task, dueDate: toDbDate(task.dueDate) },
+      include: withLinks,
+    });
     return toTask(row);
   }
 
@@ -19,12 +36,22 @@ export class PrismaTaskRepository implements TaskRepository {
     const rows = await this.prisma.task.findMany({
       where: { projectId, project: { userId }, ...(filter.status ? { status: filter.status } : {}) },
       orderBy: { createdAt: 'asc' },
+      include: withLinks,
+    });
+    return rows.map(toTask);
+  }
+
+  async listByNote(userId: string, noteId: string): Promise<Task[]> {
+    const rows = await this.prisma.task.findMany({
+      where: { project: { userId }, noteLinks: { some: { noteId } } },
+      orderBy: { createdAt: 'asc' },
+      include: withLinks,
     });
     return rows.map(toTask);
   }
 
   async findById(userId: string, id: string): Promise<Task | null> {
-    const row = await this.prisma.task.findFirst({ where: { id, project: { userId } } });
+    const row = await this.prisma.task.findFirst({ where: { id, project: { userId } }, include: withLinks });
     return row ? toTask(row) : null;
   }
 
@@ -33,7 +60,7 @@ export class PrismaTaskRepository implements TaskRepository {
     const data: Prisma.TaskUpdateInput = { ...rest };
     if (dueDate !== undefined) data.dueDate = toDbDate(dueDate);
     try {
-      return toTask(await this.prisma.task.update({ where: { id, project: { userId } }, data }));
+      return toTask(await this.prisma.task.update({ where: { id, project: { userId } }, data, include: withLinks }));
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return null;
       throw error;
@@ -46,6 +73,6 @@ export class PrismaTaskRepository implements TaskRepository {
   }
 }
 
-function toTask(row: TaskRow): Task {
-  return { ...row, dueDate: fromDbDate(row.dueDate) };
+function toTask({ noteLinks, ...row }: TaskRow): Task {
+  return { ...row, dueDate: fromDbDate(row.dueDate), links: noteLinks };
 }

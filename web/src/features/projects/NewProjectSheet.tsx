@@ -5,10 +5,9 @@ import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { useSpring } from '@/lib/motion';
 import { cx } from '@/shared/lib/cx';
 import { Button } from '@/shared/ui/button/Button';
-import { DEFAULT_PROJECT_EMOJI } from '@/shared/ui/emoji/Emoji';
+import { DEFAULT_PROJECT_EMOJI, Emoji } from '@/shared/ui/emoji/Emoji';
 import { useCreateProject } from './api';
 import styles from './NewProjectSheet.module.css';
-import { ProjectEmoji } from './ProjectEmoji';
 
 /** The emoji that have a Figma PNG first, then a few common ones shown as text. */
 export const PICKER_EMOJI = ['📝', '🎟️', '🛍️', '📱', '💡', '📦', '🚀', '🎯', '📚', '🏠', '✈️', '🎨'] as const;
@@ -132,7 +131,7 @@ function SheetForm({ onClose }: { onClose: () => void }) {
                 onClick={() => setEmoji(option)}
               >
                 {selected && <motion.span layoutId="emoji-picker-ring" className={styles.ring} transition={snappy} />}
-                <ProjectEmoji emoji={option} size={22} className={styles.emojiGlyph} />
+                <Emoji emoji={option} size={22} className={styles.emojiGlyph} />
               </button>
             );
           })}

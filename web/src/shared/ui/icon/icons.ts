@@ -1,5 +1,5 @@
 /**
- * Every icon downloaded from Figma (screen 01 `13:120` and components `11:12`, `11:28`) into
+ * Every icon downloaded from Figma (screens 01–06 and components `11:12`, `11:28`) into
  * `public/figma/`, with its root SVG size. The name says which Figma layer it comes from;
  * the size suffix tells apart the same glyph drawn at another size.
  */
@@ -36,6 +36,25 @@ export const icons = {
   dotSeparator: { src: '/figma/dot-separator.svg', size: 3 },
   dotUnsynced: { src: '/figma/dot-unsynced.svg', size: 6 },
   trafficLights: { src: '/figma/traffic-lights.svg', size: [52, 12] },
+  list16: { src: '/figma/icon-list-16.svg', size: 16 },
+  more17: { src: '/figma/icon-more-17.svg', size: 17 },
+  statusDotTodo: { src: '/figma/status-dot-todo.svg', size: 8 },
+  statusDotProgress: { src: '/figma/status-dot-progress.svg', size: 8 },
+  statusDotDone: { src: '/figma/status-dot-done.svg', size: 8 },
+  logoMark: { src: '/figma/logo-mark.svg', size: [26, 25.803] },
+  logoMark24: { src: '/figma/logo-mark-24.svg', size: [24, 23.8182] },
+  arrowUp: { src: '/figma/icon-arrow-up.svg', size: 13 },
+  checkDone: { src: '/figma/icon-check-done.svg', size: [18, 20] },
+  note13: { src: '/figma/icon-note-13.svg', size: 13 },
+  tasks13: { src: '/figma/icon-tasks-13.svg', size: 13 },
+  star18: { src: '/figma/icon-star-18.svg', size: 18 },
+  starFilled18: { src: '/figma/icon-star-filled-18.svg', size: 18 },
+  settings23: { src: '/figma/icon-settings-23.svg', size: 23 },
+  bell23: { src: '/figma/icon-bell-23.svg', size: 23 },
+  user23: { src: '/figma/icon-user-23.svg', size: 23 },
+  cloud17: { src: '/figma/icon-cloud-17.svg', size: 17 },
+  cpu17: { src: '/figma/icon-cpu-17.svg', size: 17 },
+  chevronDownPopup: { src: '/figma/icon-chevron-down-popup.svg', size: 14 },
 } as const satisfies Record<string, { src: string; size: number | readonly [number, number] }>;
 
 export type IconName = keyof typeof icons;

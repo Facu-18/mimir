@@ -21,6 +21,7 @@ const task = (id: string, projectId: string, title: string, status: string, extr
   priority: null,
   source: 'MANUAL',
   manuallyEditedAt: null,
+  links: [],
   ...extra,
 });
 const tasksByProject: Record<string, unknown[]> = {

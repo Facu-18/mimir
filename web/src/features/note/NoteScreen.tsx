@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analysisApi, notesApi, suggestionsApi, tasksApi } from '@/lib/api/endpoints';
-import { useProjects } from '@/lib/api/hooks';
+import { useAiInfo, useNoteTasks, useProjects } from '@/lib/api/hooks';
 import { ApiError } from '@/lib/api/http';
 import { queryKeys } from '@/lib/api/query-keys';
 import type { Note, Project, Suggestion, Task } from '@/lib/api/types';
@@ -11,7 +11,7 @@ import { PagePlaceholder } from '@/features/shell/PagePlaceholder';
 import { usePageToolbar } from '@/features/shell/toolbar/toolbar-context';
 import { DEFAULT_PROJECT_EMOJI } from '@/shared/ui/emoji/Emoji';
 import { AskMimirPopover } from './AskMimirPopover';
-import { formatEdited, formatLongDay, formatTime } from './format';
+import { formatEdited, formatLongDay, formatTime, modelDisplayName } from './format';
 import { describeOutcome, type InstructResult, instructErrorMessage } from './instruct';
 import { NoteEditor, type NoteSelection } from './NoteEditor';
 import styles from './NoteScreen.module.css';
@@ -71,6 +71,63 @@ function useProjectNote(projectId: string, newTitle: string | null | undefined) 
   return { note: notes.data?.[0], error };
 }
 
+/** Ids of manual tasks shown before the API confirms them. */
+const PENDING_PREFIX = 'pending-';
+const isPending = (task: Pick<Task, 'id'>) => task.id.startsWith(PENDING_PREFIX);
+
+/** A placeholder row for a task being created by hand; absent fields stay empty. */
+function pendingTask(projectId: string, title: string, sequence: number): Task {
+  const now = new Date().toISOString();
+  return {
+    id: `${PENDING_PREFIX}${sequence}`,
+    projectId,
+    title,
+    description: null,
+    dueDate: null,
+    dueTime: null,
+    status: 'PENDING',
+    priority: null,
+    source: 'MANUAL',
+    manuallyEditedAt: null,
+    createdAt: now,
+    updatedAt: now,
+    links: [],
+  };
+}
+
+/**
+ * Tasks created by hand from the inspector during this session. They are manual, so no note links
+ * them; this UI-only list keeps them visible under "Added manually". Each shows its latest project
+ * copy, and leaves the group once deleted or once a note links it.
+ */
+function useSessionManualTasks(projectTasks: readonly Task[] | undefined, linkedIds: ReadonlySet<string>) {
+  const [entries, setEntries] = useState<readonly Task[]>([]);
+  const sequenceRef = useRef(0);
+
+  const add = useCallback((projectId: string, title: string) => {
+    sequenceRef.current += 1;
+    const pending = pendingTask(projectId, title, sequenceRef.current);
+    setEntries((current) => [...current, pending]);
+    return {
+      confirm: (task: Task) => setEntries((current) => current.map((entry) => (entry.id === pending.id ? task : entry))),
+      cancel: () => setEntries((current) => current.filter((entry) => entry.id !== pending.id)),
+    };
+  }, []);
+
+  const manualTasks = useMemo(
+    () =>
+      entries.flatMap((entry): Task[] => {
+        if (linkedIds.has(entry.id)) return [];
+        if (isPending(entry) || !projectTasks) return [entry];
+        const latest = projectTasks.find((task) => task.id === entry.id);
+        return latest ? [latest] : [];
+      }),
+    [entries, projectTasks, linkedIds],
+  );
+
+  return { manualTasks, add };
+}
+
 /** Ids that glow for a moment (a task just created by hand). */
 function useFlash(): [ReadonlySet<string>, (id: string) => void] {
   const [ids, setIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -91,9 +148,17 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
   const queryClient = useQueryClient();
   const notesKey = queryKeys.notes.byProject(projectId);
   const tasksKey = queryKeys.tasks.byProject(projectId);
+  const noteTasksKey = queryKeys.tasks.byNote(note.id);
   const suggestionsKey = queryKeys.suggestions.byNote(note.id);
 
+  // Project tasks back the names in Ask Mimir's result and the session's manual tasks; the
+  // inspector lists only the tasks linked to this note.
   const tasks = useQuery({ queryKey: tasksKey, queryFn: () => tasksApi.listByProject(projectId) });
+  const noteTasks = useNoteTasks(note.id);
+  const aiInfo = useAiInfo();
+  const linkedTasks = useMemo(() => noteTasks.data ?? [], [noteTasks.data]);
+  const linkedIds = useMemo(() => new Set(linkedTasks.map((task) => task.id)), [linkedTasks]);
+  const sessionManual = useSessionManualTasks(tasks.data, linkedIds);
   const suggestions = useQuery({ queryKey: suggestionsKey, queryFn: () => suggestionsApi.list(note.id) });
   const analysis = useNoteAnalysis({ noteId: note.id, projectId });
   const [flashIds, flash] = useFlash();
@@ -141,31 +206,44 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
   const toggle = useMutation({
     mutationFn: (task: Task) => tasksApi.update(task.id, { status: task.status === 'COMPLETED' ? 'PENDING' : 'COMPLETED' }),
     onMutate: async (task) => {
-      await queryClient.cancelQueries({ queryKey: tasksKey });
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: tasksKey }),
+        queryClient.cancelQueries({ queryKey: noteTasksKey }),
+      ]);
       const previous = queryClient.getQueryData<Task[]>(tasksKey);
-      const status = task.status === 'COMPLETED' ? 'PENDING' : 'COMPLETED';
-      queryClient.setQueryData<Task[]>(tasksKey, (list) => list?.map((item) => (item.id === task.id ? { ...item, status } : item)));
-      return { previous };
+      const previousNote = queryClient.getQueryData<Task[]>(noteTasksKey);
+      const status: Task['status'] = task.status === 'COMPLETED' ? 'PENDING' : 'COMPLETED';
+      const flip = (list: Task[] | undefined): Task[] | undefined =>
+        list?.map((item) => (item.id === task.id ? { ...item, status } : item));
+      queryClient.setQueryData<Task[]>(tasksKey, flip);
+      queryClient.setQueryData<Task[]>(noteTasksKey, flip);
+      return { previous, previousNote };
     },
     onError: (_error, _task, context) => {
       if (context?.previous) queryClient.setQueryData(tasksKey, context.previous);
+      if (context?.previousNote) queryClient.setQueryData(noteTasksKey, context.previousNote);
     },
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all }),
   });
 
+  const { add: addManual } = sessionManual;
   const createTask = useCallback(
     async (title: string) => {
+      // Shown at once under "Added manually"; replaced by the real task, or removed on failure.
+      const pending = addManual(projectId, title);
       try {
         const task = await tasksApi.create(projectId, { title });
         queryClient.setQueryData<Task[]>(tasksKey, (list) => [...(list ?? []), task]);
+        pending.confirm(task);
         flash(task.id);
         void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all });
         return true;
       } catch {
+        pending.cancel();
         return false;
       }
     },
-    [projectId, queryClient, tasksKey, flash],
+    [projectId, queryClient, tasksKey, flash, addManual],
   );
 
   const resolve = useMutation({
@@ -233,16 +311,19 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
   );
 
   /* Derived view state */
-  const taskList = tasks.data ?? [];
   const highlightedIds = useMemo(
     () => new Set([...analysis.freshTaskIds, ...flashIds, ...(focusIds ?? [])]),
     [analysis.freshTaskIds, flashIds, focusIds],
   );
-  // The API exposes note-task links only through suggestions (taskId + sourceExcerpt).
+  // Each linked task underlines the note text it came from.
   const excerpts = useMemo(
-    () => (suggestions.data ?? []).flatMap((item) => (item.taskId && item.sourceExcerpt ? [item.sourceExcerpt] : [])),
-    [suggestions.data],
+    () =>
+      linkedTasks.flatMap((task) =>
+        task.links.filter((link) => link.noteId === note.id).map((link) => link.sourceExcerpt),
+      ),
+    [linkedTasks, note.id],
   );
+  const modelName = aiInfo.data ? modelDisplayName(aiInfo.data.model) : null;
 
   const title = note.title || project?.name || 'Untitled note';
   usePageToolbar({
@@ -260,7 +341,7 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
           titlePlaceholder={project?.name ?? 'Untitled note'}
           onRename={(next) => rename.mutate(next)}
           dateLabel={formatLongDay(note.createdAt)}
-          taskCount={taskList.length}
+          taskCount={linkedTasks.length}
           editedTime={formatTime(note.updatedAt)}
           content={autosave.content}
           onChange={autosave.setContent}
@@ -285,11 +366,15 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
         />
       </div>
       <TasksInspector
-        tasks={taskList}
-        isLoading={tasks.isPending}
+        tasks={linkedTasks}
+        manualTasks={sessionManual.manualTasks}
+        isLoading={noteTasks.isPending}
+        modelName={modelName}
         highlightedIds={highlightedIds}
         focusIds={focusIds}
-        onToggleComplete={(task) => toggle.mutate(task)}
+        onToggleComplete={(task) => {
+          if (!isPending(task)) toggle.mutate(task);
+        }}
         onCreateTask={createTask}
         suggestions={suggestions.data ?? []}
         onAcceptSuggestion={(suggestion) => resolve.mutate({ suggestion, accept: true })}

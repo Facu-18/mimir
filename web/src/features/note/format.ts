@@ -23,3 +23,9 @@ export function formatEdited(iso: string, now: Date = new Date()): string {
   const day = sameDay(date, now) ? 'today' : sameDay(date, yesterday) ? 'yesterday' : shortDay.format(date);
   return `Edited ${day} at ${time.format(date)}`;
 }
+
+/** A model id as people say it: "claude-haiku-5-5" is "Claude Haiku"; unknown ids stay as they are. */
+export function modelDisplayName(model: string): string {
+  if (model.startsWith('claude-haiku-')) return 'Claude Haiku';
+  return model;
+}

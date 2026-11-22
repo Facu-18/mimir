@@ -96,4 +96,65 @@ describe('PrismaTaskRepository', () => {
     expect(await tasks.delete(owner, created.id)).toBe(true);
     expect(await prisma.task.count()).toBe(0);
   });
+
+  describe('note links', () => {
+    let noteId: string;
+    let otherNoteId: string;
+
+    async function link(note: string, taskId: string, sourceExcerpt: string, createdAt: string) {
+      await prisma.noteTaskLink.create({ data: { noteId: note, taskId, sourceExcerpt, createdAt: new Date(createdAt) } });
+    }
+
+    beforeEach(async () => {
+      noteId = (await prisma.note.create({ data: { projectId } })).id;
+      otherNoteId = (await prisma.note.create({ data: { projectId } })).id;
+    });
+
+    it('returns no links for an unlinked task from every operation', async () => {
+      const created = await tasks.create(newTask());
+
+      expect(created.links).toEqual([]);
+      expect((await tasks.findById(owner, created.id))?.links).toEqual([]);
+      expect((await tasks.listByProject(owner, projectId, {}))[0]?.links).toEqual([]);
+      expect((await tasks.update(owner, created.id, { title: 'U' }))?.links).toEqual([]);
+    });
+
+    it('includes the links of each task in link creation order', async () => {
+      const created = await tasks.create(newTask());
+      await link(otherNoteId, created.id, 'later', '2026-11-22T10:00:00.000Z');
+      await link(noteId, created.id, 'earlier', '2026-11-21T10:00:00.000Z');
+
+      const expected = [
+        { noteId, sourceExcerpt: 'earlier' },
+        { noteId: otherNoteId, sourceExcerpt: 'later' },
+      ];
+      expect((await tasks.findById(owner, created.id))?.links).toEqual(expected);
+      expect((await tasks.listByProject(owner, projectId, {}))[0]?.links).toEqual(expected);
+      expect((await tasks.update(owner, created.id, { status: 'COMPLETED' }))?.links).toEqual(expected);
+    });
+
+    it('lists only the tasks linked to a note, in creation order', async () => {
+      const a = await tasks.create(newTask({ title: 'A' }));
+      await tasks.create(newTask({ title: 'Manual' }));
+      const c = await tasks.create(newTask({ title: 'C' }));
+      const elsewhere = await tasks.create(newTask({ title: 'Elsewhere' }));
+      await link(noteId, c.id, 'c text', '2026-11-21T10:00:00.000Z');
+      await link(noteId, a.id, 'a text', '2026-11-22T10:00:00.000Z');
+      await link(otherNoteId, elsewhere.id, 'other', '2026-11-22T10:00:00.000Z');
+
+      const linked = await tasks.listByNote(owner, noteId);
+
+      expect(linked.map((task) => task.title)).toEqual(['A', 'C']);
+      expect(linked[0]?.links).toEqual([{ noteId, sourceExcerpt: 'a text' }]);
+    });
+
+    it("hides another user's note and its tasks", async () => {
+      const created = await tasks.create(newTask());
+      await link(noteId, created.id, 'x', '2026-11-22T10:00:00.000Z');
+
+      expect(await tasks.noteExists(owner, noteId)).toBe(true);
+      expect(await tasks.noteExists(stranger, noteId)).toBe(false);
+      expect(await tasks.listByNote(stranger, noteId)).toEqual([]);
+    });
+  });
 });

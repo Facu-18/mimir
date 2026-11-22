@@ -23,6 +23,8 @@
 
   /* Primitives: status tints are for status only (amber only on the in-progress circle). */
   --primitive-status-progress: #b8915a;
+  --primitive-status-done: #7e9a78;
+  --primitive-status-done-soft: #e6ede3;
 
   /* Radii */
   --radius-sm: 8px;
@@ -34,6 +36,11 @@
   --elevation-1: 0 1px 2px 0 rgb(42 41 45 / 0.06), 0 1px 1px 0 rgb(42 41 45 / 0.03);
   --elevation-paper: 0 24px 48px -12px rgb(42 41 45 / 0.08), 0 2px 6px 0 rgb(42 41 45 / 0.04),
     inset 0 1px 0 0 #ffffff;
+  /* Figma "Elevation/3": the lifted board card (`52:826`) and floating popovers. */
+  --elevation-lift: 0 16px 40px -6px rgb(42 41 45 / 0.14), 0 4px 10px 0 rgb(42 41 45 / 0.07);
+
+  /* Scrim behind sheets: ink at 8% alpha. */
+  --scrim: rgb(42 41 45 / 0.08);
 
   /* Effects used on screen 01 nodes (not published as styles, copied from the nodes). */
   --elevation-window: 0 0 0.5px rgb(42 41 45 / 0.4), 0 22px 28px rgb(42 41 45 / 0.24);

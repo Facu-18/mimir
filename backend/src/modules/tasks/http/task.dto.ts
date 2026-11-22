@@ -42,6 +42,7 @@ export type UpdateTaskDto = z.infer<typeof updateTaskDto>;
 
 export const listTasksQueryDto = z.object({ status: status.optional() });
 export const projectTasksParamsDto = z.object({ projectId: z.uuid('Project id must be a UUID') });
+export const noteTasksParamsDto = z.object({ id: z.uuid('Note id must be a UUID') });
 export const taskParamsDto = z.object({ id: z.uuid('Task id must be a UUID') });
 
 export interface TaskResponseDto {
@@ -57,6 +58,13 @@ export interface TaskResponseDto {
   manuallyEditedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Note links in link creation order; empty for a manual task. */
+  links: TaskLinkResponseDto[];
+}
+
+export interface TaskLinkResponseDto {
+  noteId: string;
+  sourceExcerpt: string;
 }
 
 export function toTaskResponse(task: Task): TaskResponseDto {
@@ -73,5 +81,6 @@ export function toTaskResponse(task: Task): TaskResponseDto {
     manuallyEditedAt: task.manuallyEditedAt?.toISOString() ?? null,
     createdAt: task.createdAt.toISOString(),
     updatedAt: task.updatedAt.toISOString(),
+    links: task.links.map((link) => ({ noteId: link.noteId, sourceExcerpt: link.sourceExcerpt })),
   };
 }

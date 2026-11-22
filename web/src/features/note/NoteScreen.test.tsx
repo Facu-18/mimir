@@ -13,10 +13,14 @@ const stamp = { createdAt: '2026-11-19T10:00:00.000Z', updatedAt: '2026-11-19T10
 const project = { ...stamp, id: 'p1', name: 'Personal notes', description: null, emoji: '📝', isFavorite: true, archivedAt: null };
 const note = { ...stamp, id: 'n1', projectId: 'p1', title: 'Personal notes', content: CONTENT, revision: 2, lastAnalyzedRevision: 2 };
 const taskBase = { ...stamp, projectId: 'p1', description: null, dueDate: null, dueTime: null, priority: null, manuallyEditedAt: null };
-const tasks = [
-  { ...taskBase, id: 't1', title: 'Implementar la feature', status: 'PENDING', source: 'AI' },
-  { ...taskBase, id: 't2', title: 'Ajustar frontend de Darío', status: 'PENDING', source: 'AI' },
+const FIRST_EXCERPT = 'Implementar la feature';
+const noteTasks = [
+  { ...taskBase, id: 't1', title: 'Implementar la feature', status: 'PENDING', source: 'AI', links: [{ noteId: 'n1', sourceExcerpt: FIRST_EXCERPT }] },
+  { ...taskBase, id: 't2', title: 'Ajustar frontend de Darío', status: 'PENDING', source: 'AI', links: [{ noteId: 'n1', sourceExcerpt: SELECTED }] },
 ];
+/** A project task no note produced: it belongs on the board, not in this note's inspector. */
+const unlinkedTask = { ...taskBase, id: 't3', title: 'Pagar el alquiler', status: 'PENDING', source: 'MANUAL', links: [] };
+const tasks = [...noteTasks, unlinkedTask];
 const suggestion = {
   id: 's1',
   noteId: 'n1',
@@ -45,6 +49,8 @@ beforeEach(() => {
     'GET /api/projects': () => ({ status: 200, body: { data: [project] } }),
     'GET /api/projects/p1/notes': () => ({ status: 200, body: { data: [note] } }),
     'GET /api/projects/p1/tasks': () => ({ status: 200, body: { data: tasks } }),
+    'GET /api/notes/n1/tasks': () => ({ status: 200, body: { data: noteTasks } }),
+    'GET /api/ai/info': () => ({ status: 200, body: { provider: 'anthropic', model: 'claude-haiku-5-5' } }),
     'GET /api/notes/n1/suggestions': () => ({ status: 200, body: { data: [suggestion] } }),
     'POST /api/suggestions/s1/accept': () => ({ status: 200, body: { ...suggestion, status: 'ACCEPTED' } }),
     'POST /api/suggestions/s1/reject': () => ({ status: 200, body: { ...suggestion, status: 'REJECTED' } }),
@@ -105,13 +111,59 @@ async function selectText(text: string) {
 }
 
 describe('NoteScreen', () => {
-  it('shows the note, the project tasks, and underlines linked excerpts', async () => {
+  it('lists only the tasks linked to this note and counts them', async () => {
+    renderScreen();
+    const inspector = await screen.findByRole('complementary', { name: 'Tasks from this note' });
+
+    expect(await within(inspector).findByText('Implementar la feature')).toBeInTheDocument();
+    expect(within(inspector).getByText('Ajustar frontend de Darío')).toBeInTheDocument();
+    // Wait for the project tasks too, so the unlinked one had its chance to show up.
+    await waitFor(() => expect(calls.some((call) => call.key === 'GET /api/projects/p1/tasks')).toBe(true));
+    expect(within(inspector).queryByText('Pagar el alquiler')).not.toBeInTheDocument();
+    expect(screen.getByText('2 tasks')).toBeInTheDocument();
+  });
+
+  it('underlines the source excerpt of every linked task', async () => {
+    routes['GET /api/notes/n1/suggestions'] = () => ({ status: 200, body: { data: [] } });
+    renderScreen();
+    await screen.findByRole('textbox', { name: 'Note' });
+
+    await waitFor(() => {
+      const underlined = [...screen.getByTestId('note-backdrop').querySelectorAll('[class*="excerpt"]')].map((node) => node.textContent);
+      expect(underlined).toEqual(['implementar la feature', SELECTED]);
+    });
+  });
+
+  it('credits the configured model under the heading', async () => {
+    renderScreen();
+    const inspector = await screen.findByRole('complementary', { name: 'Tasks from this note' });
+
+    expect(await within(inspector).findByText('Extracted by Claude Haiku · review anytime')).toBeInTheDocument();
+  });
+
+  it('keeps a task created by hand visible under "Added manually"', async () => {
+    const created = { ...taskBase, id: 't9', title: 'Comprar cajas', status: 'PENDING', source: 'MANUAL', links: [] };
+    routes['POST /api/projects/p1/tasks'] = () => ({ status: 201, body: created });
+    renderScreen();
+    const inspector = await screen.findByRole('complementary', { name: 'Tasks from this note' });
+    await within(inspector).findByText('Implementar la feature');
+
+    await userEvent.click(within(inspector).getByRole('button', { name: 'New Task' }));
+    await userEvent.type(within(inspector).getByRole('textbox', { name: 'New task title' }), 'Comprar cajas{Enter}');
+
+    const manual = await within(inspector).findByRole('group', { name: 'Added manually' });
+    expect(within(manual).getByText('Comprar cajas')).toBeInTheDocument();
+    expect(calls.find((call) => call.key === 'POST /api/projects/p1/tasks')?.body).toEqual({ title: 'Comprar cajas' });
+    // The note list still counts only the linked tasks.
+    expect(screen.getByText('2 tasks')).toBeInTheDocument();
+  });
+
+  it('shows the note and its linked tasks', async () => {
     renderScreen();
 
     expect(await screen.findByRole('textbox', { name: 'Note' })).toHaveValue(CONTENT);
     const inspector = screen.getByRole('complementary', { name: 'Tasks from this note' });
     expect(await within(inspector).findByText('Implementar la feature')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId('note-backdrop').querySelector('[class*="excerpt"]')).toHaveTextContent(SELECTED));
   });
 
   it('accepts a suggestion, removes its card, and refreshes the tasks', async () => {
@@ -124,6 +176,7 @@ describe('NoteScreen', () => {
     await waitFor(() => expect(screen.queryByRole('region', { name: /Suggestion for/ })).not.toBeInTheDocument());
     expect(calls.some((call) => call.key === 'POST /api/suggestions/s1/accept')).toBe(true);
     await waitFor(() => expect(calls.filter((call) => call.key === 'GET /api/projects/p1/tasks').length).toBeGreaterThan(1));
+    await waitFor(() => expect(calls.filter((call) => call.key === 'GET /api/notes/n1/tasks').length).toBeGreaterThan(1));
   });
 
   it('dismisses a suggestion by rejecting it', async () => {

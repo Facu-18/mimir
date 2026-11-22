@@ -1,11 +1,11 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { type IconName, icons } from '@/shared/ui/icon/icons';
 import { PopupButton } from './controls/PopupButton';
 import { ProviderCard } from './controls/ProviderCard';
 import { Toggle } from './controls/Toggle';
 import styles from './MimirAiPane.module.css';
-import { settingsAssets } from './settings-assets';
 import {
   analyzeDelayOptions,
   fullReviewOptions,
@@ -20,18 +20,18 @@ import {
  */
 const UNVERIFIED_STATUS = 'Not checked';
 
-const providers: readonly { id: ModelId; name: string; description: string; icon: string }[] = [
+const providers: readonly { id: ModelId; name: string; description: string; icon: IconName }[] = [
   {
     id: 'claude-haiku',
     name: 'Claude Haiku',
     description: 'Cloud · fast and accurate. Your note changes are sent to Anthropic.',
-    icon: settingsAssets.cloud,
+    icon: 'cloud17',
   },
   {
     id: 'qwen-local',
     name: 'Qwen · local',
     description: 'Runs on this Mac through Ollama. Nothing leaves your computer.',
-    icon: settingsAssets.cpu,
+    icon: 'cpu17',
   },
 ];
 
@@ -59,7 +59,7 @@ export function MimirAiPane({ settings, onChange }: MimirAiPaneProps) {
               <ProviderCard
                 name={provider.name}
                 description={provider.description}
-                iconSrc={provider.icon}
+                iconSrc={icons[provider.icon].src}
                 status={UNVERIFIED_STATUS}
                 selected={settings.model === provider.id}
                 onSelect={() => onChange({ model: provider.id })}

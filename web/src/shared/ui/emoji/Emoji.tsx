@@ -12,6 +12,7 @@ const EMOJI_IMAGES: Record<string, string> = {
   '🛍': '/figma/emoji-shopping.png',
   '📱': '/figma/emoji-phone.png',
   '💡': '/figma/emoji-bulb.png',
+  '📦': '/figma/emoji-package.png',
 };
 
 /** The design's default project emoji (ProjectItem `12:58`), used when a project has none. */

@@ -17,7 +17,7 @@ export function Section({ title, hint, children }: { title: string; hint: string
   return (
     <motion.section layout="position" className={styles.section} aria-label={title}>
       <header className={styles.header}>
-        <h2 className={styles.title}>{title}</h2>
+        <h2 className={cx('text-title', styles.title)}>{title}</h2>
         <p className={cx('text-caption', styles.hint)}>{hint}</p>
       </header>
       {children}

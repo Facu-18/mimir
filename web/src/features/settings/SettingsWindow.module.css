@@ -33,6 +33,25 @@
   display: block;
 }
 
+/* An invisible hit area over the red light (the first 12px of the traffic lights). */
+.closeLight {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-full);
+  background: transparent;
+  cursor: default;
+}
+
+.closeLight:focus-visible {
+  outline: 2px solid var(--text-secondary);
+  outline-offset: 2px;
+}
+
 /* `Tabs` (61:1299): gap 4. */
 .tabs {
   display: flex;

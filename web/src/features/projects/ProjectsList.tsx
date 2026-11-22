@@ -6,10 +6,10 @@ import { routes } from '@/features/shell/navigation';
 import type { Project } from '@/lib/api/types';
 import { useSpring } from '@/lib/motion';
 import { cx } from '@/shared/lib/cx';
+import { DEFAULT_PROJECT_EMOJI, Emoji } from '@/shared/ui/emoji/Emoji';
 import type { ProjectStats } from './api';
 import { ProgressBar } from './ProgressBar';
 import type { ProjectCardActions } from './ProjectCard';
-import { ProjectEmoji } from './ProjectEmoji';
 import { ProjectMenu } from './ProjectMenu';
 import { cardDateLabel, plural, type ProjectSections, taskProgress } from './project-model';
 import { SECTION_COPY, Section } from './Section';
@@ -60,7 +60,7 @@ function Row({ project, stats, actions }: { project: Project; stats: ProjectStat
       className={styles.row}
       aria-label={project.name}
     >
-      <ProjectEmoji emoji={project.emoji} size={22} />
+      <Emoji emoji={project.emoji ?? DEFAULT_PROJECT_EMOJI} size={22} />
       <div className={styles.text}>
         <Link href={routes.projectNote(project.id)} className={cx('text-body-strong', styles.name)}>
           {project.name}

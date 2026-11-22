@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { analysisApi, notesApi, projectsApi, suggestionsApi, tasksApi } from './endpoints';
+import { aiApi, analysisApi, notesApi, projectsApi, suggestionsApi, tasksApi } from './endpoints';
 import { ApiError } from './http';
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -118,6 +118,21 @@ describe('API client requests', () => {
     fetchMock.mockResolvedValueOnce(jsonResponse(200, { id: 's1', status: 'ACCEPTED' }));
     await suggestionsApi.accept('s1');
     expect(lastCall(fetchMock)).toMatchObject({ url: '/api/suggestions/s1/accept', init: { method: 'POST' } });
+  });
+
+  it('lists the tasks linked to a note and unwraps the data envelope', async () => {
+    const linked = { id: 't1', title: 'Flete', links: [{ noteId: 'n1', sourceExcerpt: 'llamar al flete' }] };
+    const fetchMock = stubFetch(jsonResponse(200, { data: [linked] }));
+
+    await expect(notesApi.tasks('n1')).resolves.toEqual([linked]);
+    expect(lastCall(fetchMock)).toMatchObject({ url: '/api/notes/n1/tasks', init: { method: 'GET' } });
+  });
+
+  it('reads the configured AI provider and model', async () => {
+    const fetchMock = stubFetch(jsonResponse(200, { provider: 'anthropic', model: 'claude-haiku-5-5' }));
+
+    await expect(aiApi.info()).resolves.toEqual({ provider: 'anthropic', model: 'claude-haiku-5-5' });
+    expect(lastCall(fetchMock).url).toBe('/api/ai/info');
   });
 
   it('resolves a 204 to undefined', async () => {

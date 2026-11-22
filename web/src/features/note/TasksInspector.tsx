@@ -11,8 +11,16 @@ import { formatTaskDate } from '@/shared/ui/task-row/format-date';
 import styles from './TasksInspector.module.css';
 
 export interface TasksInspectorProps {
+  /** The tasks linked to this note. */
   tasks: readonly Task[];
+  /**
+   * Tasks created by hand from this inspector during the session. They are not linked to the
+   * note (they are manual), so they show in their own small group instead of vanishing.
+   */
+  manualTasks: readonly Task[];
   isLoading: boolean;
+  /** Display name of the model that extracts the tasks; null while unknown. */
+  modelName: string | null;
   /** Rows shown in the sunken "linked" state (just added, or changed by Ask Mimir). */
   highlightedIds: ReadonlySet<string>;
   /** When set, rows outside it fade (screen 02 while Ask Mimir shows its result). */
@@ -29,7 +37,7 @@ export interface TasksInspectorProps {
 
 /** The 368px inspector of screen 01 (`51:312`): "Tasks from this note" plus suggestion cards. */
 export function TasksInspector(props: TasksInspectorProps) {
-  const { tasks, highlightedIds, focusIds } = props;
+  const { tasks, manualTasks, highlightedIds, focusIds } = props;
   const rowSpring = useSpring('gentle');
   const countSpring = useSpring('bouncy');
   const hasAiTasks = tasks.some((task) => task.source === 'AI');
@@ -47,7 +55,7 @@ export function TasksInspector(props: TasksInspectorProps) {
       {hasAiTasks ? (
         <p className={cx('text-caption', styles.sub)}>
           <Icon name="ai13" />
-          Extracted by Mimir · review anytime
+          {`Extracted by ${props.modelName ?? 'Mimir'} · review anytime`}
         </p>
       ) : null}
 
@@ -63,22 +71,49 @@ export function TasksInspector(props: TasksInspectorProps) {
               exit={{ opacity: 0, x: 16 }}
               transition={rowSpring}
             >
-              <TaskRow
-                title={task.title}
-                note={task.description}
-                date={formatTaskDate(task.dueDate, task.dueTime)}
-                status={task.status}
-                fromAi={task.source === 'AI'}
-                state={highlightedIds.has(task.id) ? 'linked' : 'default'}
-                dimmed={focusIds !== null && !focusIds.has(task.id)}
-                onToggleComplete={() => props.onToggleComplete(task)}
-              />
+              <InspectorRow task={task} {...props} />
             </motion.li>
           ))}
         </AnimatePresence>
-        {!props.isLoading && tasks.length === 0 ? (
+        {!props.isLoading && tasks.length === 0 && manualTasks.length === 0 ? (
           <li className={cx('text-caption', styles.empty)}>No tasks yet. Write in the note and Mimir will pick them up.</li>
         ) : null}
+        <AnimatePresence initial={false}>
+          {manualTasks.length > 0 ? (
+            <motion.li
+              key="manual"
+              layout
+              className={styles.manualItem}
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={rowSpring}
+            >
+              <div role="group" aria-labelledby="inspector-manual-heading">
+                <p id="inspector-manual-heading" className={cx('text-overline', styles.manualHeading)}>
+                  Added manually
+                </p>
+                <ul className={styles.list}>
+                  <AnimatePresence initial={false}>
+                    {manualTasks.map((task) => (
+                      <motion.li
+                        key={task.id}
+                        layout
+                        className={styles.item}
+                        initial={{ opacity: 0, y: -8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, x: 16 }}
+                        transition={rowSpring}
+                      >
+                        <InspectorRow task={task} {...props} />
+                      </motion.li>
+                    ))}
+                  </AnimatePresence>
+                </ul>
+              </div>
+            </motion.li>
+          ) : null}
+        </AnimatePresence>
         <motion.li layout transition={rowSpring} className={styles.newItem}>
           <NewTaskRow onCreate={props.onCreateTask} />
         </motion.li>
@@ -112,6 +147,26 @@ export function TasksInspector(props: TasksInspectorProps) {
         ))}
       </AnimatePresence>
     </aside>
+  );
+}
+
+function InspectorRow({
+  task,
+  highlightedIds,
+  focusIds,
+  onToggleComplete,
+}: { task: Task } & Pick<TasksInspectorProps, 'highlightedIds' | 'focusIds' | 'onToggleComplete'>) {
+  return (
+    <TaskRow
+      title={task.title}
+      note={task.description}
+      date={formatTaskDate(task.dueDate, task.dueTime)}
+      status={task.status}
+      fromAi={task.source === 'AI'}
+      state={highlightedIds.has(task.id) ? 'linked' : 'default'}
+      dimmed={focusIds !== null && !focusIds.has(task.id)}
+      onToggleComplete={() => onToggleComplete(task)}
+    />
   );
 }
 

@@ -3,8 +3,8 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { useSpring } from '@/lib/motion';
+import { Icon } from '@/shared/ui/icon/Icon';
 import type { Option } from '../settings-model';
-import { settingsAssets } from '../settings-assets';
 import styles from './PopupButton.module.css';
 
 export interface PopupButtonProps<T extends string | number> {
@@ -87,7 +87,7 @@ export function PopupButton<T extends string | number>({ value, options, onChang
         }}
       >
         <span>{current?.label}</span>
-        <img src={settingsAssets.chevronDown} width={14} height={14} alt="" aria-hidden className={styles.chevron} />
+        <Icon name="chevronDownPopup" className={styles.chevron} />
       </button>
 
       <AnimatePresence>

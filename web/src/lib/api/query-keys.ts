@@ -15,7 +15,12 @@ export const queryKeys = {
   tasks: {
     all: ['tasks'] as const,
     byProject: (projectId: string, filter: ListTasksFilter = {}) => ['tasks', 'project', projectId, filter] as const,
+    /** Under `tasks.all`, so every invalidation of all tasks also refreshes each note's list. */
+    byNote: (noteId: string) => ['tasks', 'note', noteId] as const,
     detail: (taskId: string) => ['tasks', 'detail', taskId] as const,
+  },
+  ai: {
+    info: ['ai', 'info'] as const,
   },
   suggestions: {
     all: ['suggestions'] as const,

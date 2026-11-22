@@ -15,7 +15,7 @@ import { useShellData } from './use-shell-data';
 /** Matches `--sidebar-width` in tokens.css; motion animates numbers, not CSS variables. */
 const SIDEBAR_WIDTH = 256;
 
-/** The macOS window on the desktop wallpaper: glass sidebar, unified toolbar, page content. */
+/** The main macOS window (on the root layout's desktop): glass sidebar, unified toolbar, page content. */
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <ToolbarProvider>
@@ -32,45 +32,43 @@ function ShellLayout({ children }: { children: ReactNode }) {
   const toggleSidebar = () => setSidebarOpen((open) => !open);
 
   return (
-    <div className={styles.desktop}>
-      <div className={styles.window}>
-        <motion.div
-          className={styles.sidebarSlot}
-          initial={false}
-          animate={{ width: sidebarOpen ? SIDEBAR_WIDTH : 0 }}
-          transition={panelSpring}
-          aria-hidden={!sidebarOpen}
-          inert={!sidebarOpen}
-        >
-          <Sidebar
-            pathname={data.pathname}
-            counts={{ projects: data.projectsCount, tasks: data.openTasksCount }}
-            favorites={data.favorites}
-            activeProjectId={data.routeProjectId}
-            onToggleSidebar={toggleSidebar}
-          />
-        </motion.div>
+    <div className={styles.window}>
+      <motion.div
+        className={styles.sidebarSlot}
+        initial={false}
+        animate={{ width: sidebarOpen ? SIDEBAR_WIDTH : 0 }}
+        transition={panelSpring}
+        aria-hidden={!sidebarOpen}
+        inert={!sidebarOpen}
+      >
+        <Sidebar
+          pathname={data.pathname}
+          counts={{ projects: data.projectsCount, tasks: data.openTasksCount }}
+          favorites={data.favorites}
+          activeProjectId={data.routeProjectId}
+          onToggleSidebar={toggleSidebar}
+        />
+      </motion.div>
 
-        <main className={styles.main}>
-          <Toolbar
-            config={toolbar}
-            viewSwitch={<ViewSwitchNav projectId={data.currentProjectId} />}
-            leading={
-              sidebarOpen ? undefined : (
-                <>
-                  <Icon name="trafficLights" />
-                  <button type="button" aria-label="Show sidebar" title="Show sidebar" className={styles.showSidebar} onClick={toggleSidebar}>
-                    <Icon name="sidebar" />
-                  </button>
-                </>
-              )
-            }
-          />
-          <motion.div key={data.pathname} className={styles.content} {...pageEnter}>
-            {children}
-          </motion.div>
-        </main>
-      </div>
+      <main className={styles.main}>
+        <Toolbar
+          config={toolbar}
+          viewSwitch={<ViewSwitchNav projectId={data.currentProjectId} />}
+          leading={
+            sidebarOpen ? undefined : (
+              <>
+                <Icon name="trafficLights" />
+                <button type="button" aria-label="Show sidebar" title="Show sidebar" className={styles.showSidebar} onClick={toggleSidebar}>
+                  <Icon name="sidebar" />
+                </button>
+              </>
+            )
+          }
+        />
+        <motion.div key={data.pathname} className={styles.content} {...pageEnter}>
+          {children}
+        </motion.div>
+      </main>
     </div>
   );
 }

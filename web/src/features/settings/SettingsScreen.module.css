@@ -1,9 +1,11 @@
-/* The same warm wallpaper as the shell's desktop (stone tokens only), behind the floating window. */
-.desktop {
+/*
+ * The bare desktop of screen 06: the window floats centered, 60px below the top of the screen
+ * (`61:1292` at y 60), counting the desktop's own `--window-margin`.
+ */
+.stage {
   display: flex;
   flex: 1;
   align-items: flex-start;
   justify-content: center;
-  padding: 40px 24px;
-  background: radial-gradient(120% 90% at 50% 30%, var(--bg-surface-muted) 0%, var(--bg-app) 55%, var(--bg-sunken) 100%);
+  padding-top: calc(60px - var(--window-margin));
 }

@@ -220,4 +220,98 @@ describe('Tasks API', () => {
       expect((await request(app).delete(`/api/tasks/${MISSING_ID}`)).status).toBe(404);
     });
   });
+
+  describe('task links', () => {
+    const PREVIOUS_FIELDS = [
+      'createdAt',
+      'description',
+      'dueDate',
+      'dueTime',
+      'id',
+      'manuallyEditedAt',
+      'priority',
+      'projectId',
+      'source',
+      'status',
+      'title',
+      'updatedAt',
+    ];
+
+    it('keeps every previous field on every task response and adds an empty links list', async () => {
+      const created = await request(app).post(`/api/projects/${projectId}/tasks`).send({ title: 'Flete' });
+      const id = (created.body as { id: string }).id;
+      const responses = [
+        created.body,
+        (await request(app).get(`/api/tasks/${id}`)).body,
+        (await request(app).get(`/api/projects/${projectId}/tasks`)).body.data[0],
+        (await request(app).patch(`/api/tasks/${id}`).send({ status: 'COMPLETED' })).body,
+      ];
+
+      for (const body of responses) {
+        expect(Object.keys(body).sort()).toEqual([...PREVIOUS_FIELDS, 'links'].sort());
+        expect(body).toMatchObject({ id, projectId, title: 'Flete', source: 'MANUAL', links: [] });
+      }
+    });
+
+    it('lists the note links of a task in creation order', async () => {
+      const task = await createTask();
+      const first = repository.addNote(TEST_USER_ID);
+      const second = repository.addNote(TEST_USER_ID);
+      repository.link(second, task.id, 'llamar al flete mañana');
+      repository.link(first, task.id, 'flete');
+
+      const res = await request(app).get(`/api/tasks/${task.id}`);
+
+      expect(res.body.links).toEqual([
+        { noteId: second, sourceExcerpt: 'llamar al flete mañana' },
+        { noteId: first, sourceExcerpt: 'flete' },
+      ]);
+    });
+  });
+
+  describe('GET /api/notes/:id/tasks', () => {
+    it('returns only the tasks linked to the note, with their links', async () => {
+      const noteId = repository.addNote(TEST_USER_ID);
+      const otherNote = repository.addNote(TEST_USER_ID);
+      const linked = await createTask({ title: 'Linked' });
+      await createTask({ title: 'Manual' });
+      const elsewhere = await createTask({ title: 'Other note' });
+      repository.link(noteId, linked.id, 'linked text');
+      repository.link(otherNote, elsewhere.id, 'other text');
+
+      const res = await request(app).get(`/api/notes/${noteId}/tasks`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data).toHaveLength(1);
+      expect(res.body.data[0]).toMatchObject({
+        id: linked.id,
+        title: 'Linked',
+        links: [{ noteId, sourceExcerpt: 'linked text' }],
+      });
+    });
+
+    it('returns an empty list for a note without linked tasks', async () => {
+      const noteId = repository.addNote(TEST_USER_ID);
+
+      const res = await request(app).get(`/api/notes/${noteId}/tasks`);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ data: [] });
+    });
+
+    it("answers 404 for a missing note and for another user's note", async () => {
+      const foreign = repository.addNote(OTHER_USER_ID);
+
+      const missing = await request(app).get(`/api/notes/${MISSING_ID}/tasks`);
+      const hidden = await request(app).get(`/api/notes/${foreign}/tasks`);
+
+      expect(missing.status).toBe(404);
+      expect(hidden.status).toBe(404);
+      expect(hidden.body.error.code).toBe('NOT_FOUND');
+    });
+
+    it('rejects a note id that is not a UUID', async () => {
+      expect((await request(app).get('/api/notes/nope/tasks')).status).toBe(400);
+    });
+  });
 });

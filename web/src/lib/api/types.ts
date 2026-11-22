@@ -74,6 +74,12 @@ export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 
 export type TaskSource = 'MANUAL' | 'AI';
 
+/** The note a task came from and the verbatim text the AI read it from. */
+export interface TaskLink {
+  noteId: string;
+  sourceExcerpt: string;
+}
+
 export interface Task {
   id: string;
   projectId: string;
@@ -89,6 +95,8 @@ export interface Task {
   manuallyEditedAt: string | null;
   createdAt: string;
   updatedAt: string;
+  /** Note links in link creation order; empty for a task no note produced (a manual one). */
+  links: TaskLink[];
 }
 
 export interface CreateTaskInput {
@@ -135,6 +143,14 @@ export type InstructionOutcome =
       updated: number;
       suggested: number;
     };
+
+/** The provider and model that analyze notes (`GET /api/ai/info`). */
+export interface AiInfo {
+  /** For example "anthropic". */
+  provider: string;
+  /** For example "claude-haiku-5-5". */
+  model: string;
+}
 
 /* Suggestions */
 

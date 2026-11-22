@@ -7,7 +7,7 @@
   justify-content: center;
   align-items: flex-start;
   overflow: hidden;
-  background: rgb(42 41 45 / 0.08);
+  background: var(--scrim);
 }
 
 .sheet {

@@ -1,5 +1,6 @@
 import { request } from './http';
 import type {
+  AiInfo,
   AnalysisOutcome,
   CreateNoteInput,
   CreateProjectInput,
@@ -45,6 +46,8 @@ export const notesApi = {
   saveContent: (noteId: string, input: SaveNoteContentInput) =>
     request<SavedNote>(`/notes/${id(noteId)}/content`, { method: 'PUT', body: input }),
   remove: (noteId: string) => request<void>(`/notes/${id(noteId)}`, { method: 'DELETE' }),
+  /** Only the tasks linked to this note, each with its links. */
+  tasks: (noteId: string) => request<ListResponse<Task>>(`/notes/${id(noteId)}/tasks`).then(unwrap),
 };
 
 export const tasksApi = {
@@ -66,6 +69,11 @@ export const analysisApi = {
   /** Contextual instruction on selected text (README §4.6). */
   instruct: (noteId: string, input: InstructInput) =>
     request<InstructionOutcome>(`/notes/${id(noteId)}/instruct`, { method: 'POST', body: input }),
+};
+
+export const aiApi = {
+  /** Which provider and model extract the tasks. */
+  info: () => request<AiInfo>('/ai/info'),
 };
 
 export const suggestionsApi = {

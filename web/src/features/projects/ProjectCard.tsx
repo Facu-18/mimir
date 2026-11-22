@@ -4,10 +4,11 @@ import Link from 'next/link';
 import { routes } from '@/features/shell/navigation';
 import type { Project } from '@/lib/api/types';
 import { cx } from '@/shared/lib/cx';
+import { DEFAULT_PROJECT_EMOJI, Emoji } from '@/shared/ui/emoji/Emoji';
+import { Icon } from '@/shared/ui/icon/Icon';
 import type { ProjectStats } from './api';
 import { ProgressBar } from './ProgressBar';
 import styles from './ProjectCard.module.css';
-import { ProjectEmoji } from './ProjectEmoji';
 import { ProjectMenu } from './ProjectMenu';
 import { cardDateLabel, plural, taskProgress } from './project-model';
 import { StarToggle } from './StarToggle';
@@ -31,7 +32,7 @@ export function ProjectCard({ project, stats, onToggleFavorite, onToggleArchive,
   return (
     <article className={cx(styles.card, archived && styles.archived)} aria-label={project.name}>
       <div className={styles.top}>
-        <ProjectEmoji emoji={project.emoji} size={36} />
+        <Emoji emoji={project.emoji ?? DEFAULT_PROJECT_EMOJI} size={36} />
         <span className={styles.spacer} />
         <StarToggle projectName={project.name} isFavorite={project.isFavorite} onToggle={() => onToggleFavorite(project)} />
         <ProjectMenu
@@ -62,11 +63,11 @@ export function ProjectCard({ project, stats, onToggleFavorite, onToggleArchive,
 
       <footer className={styles.footer}>
         <span className={styles.count}>
-          <img src="/figma/icon-note-13.svg" width={13} height={13} alt="" aria-hidden />
+          <Icon name="note13" />
           <span className={cx('text-caption', styles.secondary)}>{stats?.notes ? plural(stats.notes.length, 'note') : '–'}</span>
         </span>
         <span className={styles.count}>
-          <img src="/figma/icon-tasks-13.svg" width={13} height={13} alt="" aria-hidden />
+          <Icon name="tasks13" />
           <span className={cx('text-caption', styles.secondary)}>{stats?.tasks ? plural(stats.tasks.length, 'task') : '–'}</span>
         </span>
       </footer>

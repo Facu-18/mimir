@@ -5,6 +5,7 @@ import { AnalyzeNote } from './application/analyze-note.js';
 import { InstructNote } from './application/instruct-note.js';
 import type { AiProvider } from './domain/ai-provider.js';
 import type { AnalysisRepository } from './domain/analysis.js';
+import { AiInfoController } from './http/ai-info.controller.js';
 import { AnalysisController } from './http/analysis.controller.js';
 
 export interface AiModuleDependencies {
@@ -24,5 +25,6 @@ export function createAiModule({ analyses, provider, clock }: AiModuleDependenci
   const router = Router();
   router.post('/notes/:id/analyze', controller.analyze);
   router.post('/notes/:id/instruct', controller.instruct);
+  router.get('/ai/info', new AiInfoController(provider).info);
   return { path: '/', router };
 }

@@ -6,6 +6,7 @@ import type { TaskChanges, TaskFilter } from '../domain/task.js';
 import {
   createTaskDto,
   listTasksQueryDto,
+  noteTasksParamsDto,
   projectTasksParamsDto,
   taskParamsDto,
   toTaskResponse,
@@ -28,6 +29,12 @@ export class TasksController {
     const query = parseDto(listTasksQueryDto, req.query);
     const filter: TaskFilter = query.status ? { status: query.status } : {};
     const tasks = await this.useCases.list.execute(getUserId(res), projectId, filter);
+    res.json({ data: tasks.map(toTaskResponse) });
+  };
+
+  listByNote = async (req: Request, res: Response): Promise<void> => {
+    const { id } = parseDto(noteTasksParamsDto, req.params);
+    const tasks = await this.useCases.listByNote.execute(getUserId(res), id);
     res.json({ data: tasks.map(toTaskResponse) });
   };
 

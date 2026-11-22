@@ -2,14 +2,14 @@
 
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { AnimatePresence, motion } from 'motion/react';
-import { useSpring } from '@/lib/motion';
+import { shake, useSpring } from '@/lib/motion';
 import type { Task } from '@/lib/api/types';
 import { cx } from '@/shared/lib/cx';
 import { Icon } from '@/shared/ui/icon/Icon';
 import { BoardCard } from './BoardCard';
 import styles from './BoardColumn.module.css';
 import type { BoardColumnDef } from './board-model';
-import { columnEnter, countRoll, shake, shakeTransition } from './board-motion';
+import { columnEnter, countRoll } from './board-motion';
 
 export interface BoardColumnProps {
   column: BoardColumnDef;
@@ -38,7 +38,7 @@ export function BoardColumn({ column, tasks, projectName, placeholderHeight, sha
       variants={columnEnter}
     >
       <header className={styles.header}>
-        <img src={column.dot} width={8} height={8} alt="" aria-hidden className={styles.dot} />
+        <Icon name={column.dot} className={styles.dot} />
         <h2 id={headingId} className="text-heading">
           {column.title}
         </h2>
@@ -60,7 +60,7 @@ export function BoardColumn({ column, tasks, projectName, placeholderHeight, sha
           <Icon name="plus17" />
         </button>
         <button type="button" className={styles.headerButton} aria-label={`${column.title} options`} title="More">
-          <img src="/figma/icon-more-17.svg" width={17} height={17} alt="" aria-hidden className={styles.dot} />
+          <Icon name="more17" />
         </button>
       </header>
 
@@ -114,7 +114,7 @@ function DraggableCard({ task, projectName, shaking, now }: DraggableCardProps) 
       aria-roledescription="draggable task"
       aria-label={`${task.title}, ${projectName}`}
     >
-      <motion.div animate={shaking ? shake : { x: 0 }} transition={shakeTransition}>
+      <motion.div animate={shaking ? shake.keyframes : shake.rest} transition={shake.transition}>
         <BoardCard task={task} projectName={projectName} now={now} />
       </motion.div>
     </motion.li>

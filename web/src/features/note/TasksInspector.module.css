@@ -55,6 +55,18 @@
   background: var(--border-subtle);
 }
 
+/* "Added manually": tasks created here this session, which no note links to. */
+.manualItem {
+  display: block;
+  margin-top: 8px;
+}
+
+.manualHeading {
+  margin: 0;
+  padding: 4px 12px;
+  color: var(--text-tertiary);
+}
+
 .empty {
   padding: 10px 12px;
   color: var(--text-tertiary);

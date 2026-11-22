@@ -13,10 +13,7 @@
   background: var(--bg-inverse);
 }
 
-/*
- * Figma `primitive/status/done` (#7E9A78) is not in tokens.css yet; it was reported to the
- * parent instead of being added here. Until it lands, the fill falls back to a stone token.
- */
+/* A finished project's bar uses the done status tint (`primitive/status/done`). */
 .done {
-  background: var(--primitive-status-done, var(--text-tertiary));
+  background: var(--primitive-status-done);
 }

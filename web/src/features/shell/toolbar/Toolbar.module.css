@@ -1,13 +1,24 @@
-/* Flex with auto margins around the center, like the two equal spacers of the Figma top bar. */
+/*
+ * Three columns with equal sides (`minmax(0, 1fr)`), like the two equal spacers of the Figma top
+ * bar: the center switch stays centered whatever the title, subtitle, or actions measure.
+ */
 .toolbar {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  gap: 12px;
+  column-gap: 12px;
   height: var(--toolbar-height);
   flex-shrink: 0;
   padding: 0 16px 0 20px;
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
+}
+
+.start {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
 .leading {
@@ -35,13 +46,12 @@
 
 .center {
   display: flex;
-  flex-shrink: 0;
-  margin-inline: auto;
 }
 
 .actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 12px;
-  flex-shrink: 0;
+  min-width: 0;
 }

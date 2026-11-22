@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { AppProviders } from '@/features/shell/AppProviders';
-import { AppShell } from '@/features/shell/AppShell';
+import { Desktop } from '@/features/shell/Desktop';
 import '@/styles/tokens.css';
 import '@/styles/typography.css';
 import '@/styles/globals.css';
@@ -11,12 +11,16 @@ export const metadata: Metadata = {
   description: 'Free-form notes that turn into tasks.',
 };
 
+/**
+ * Every route sits on the desktop wallpaper. `(app)` routes render inside the main window
+ * (`AppShell`); `(desktop)` routes, such as Settings, float their own window on the bare desktop.
+ */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
         <AppProviders>
-          <AppShell>{children}</AppShell>
+          <Desktop>{children}</Desktop>
         </AppProviders>
       </body>
     </html>

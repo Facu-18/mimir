@@ -1,6 +1,6 @@
 'use client';
 
-import { type Transition, useReducedMotion } from 'motion/react';
+import { type TargetAndTransition, type Transition, useReducedMotion } from 'motion/react';
 
 /**
  * macOS-like spring presets (S5). Every animated state change uses one of these, so the app
@@ -32,6 +32,20 @@ export const pressable = {
   whileTap: { scale: 0.97 },
   transition: springs.snappy,
 } as const;
+
+/**
+ * A rejected action, such as a drop the server refused: one short horizontal shake. A keyframe
+ * tween, not a spring, because it is a "no", not a physical move. Transform-only, so
+ * MotionConfig's `reducedMotion="user"` disables it automatically.
+ */
+export const shake: { keyframes: TargetAndTransition; rest: TargetAndTransition; transition: Transition } = {
+  keyframes: { x: [0, -6, 6, -4, 4, -2, 0] },
+  rest: { x: 0 },
+  transition: { duration: 0.42, ease: 'easeInOut' },
+};
+
+/** How long an element stays marked as shaking: the shake plus a small margin. */
+export const SHAKE_MS = 450;
 
 /** Route content entrance: a short fade and rise. */
 export const pageEnter = {

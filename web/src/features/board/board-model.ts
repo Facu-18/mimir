@@ -1,11 +1,12 @@
 import type { Project, Task, TaskStatus } from '@/lib/api/types';
+import type { IconName } from '@/shared/ui/icon/icons';
 
 /** The board columns (screen 03 `52:479`), in order, with the status each one holds. */
 export const BOARD_COLUMNS = [
-  { status: 'PENDING', title: 'To do', dot: '/figma/status-dot-todo.svg' },
-  { status: 'IN_PROGRESS', title: 'In progress', dot: '/figma/status-dot-progress.svg' },
-  { status: 'COMPLETED', title: 'Done', dot: '/figma/status-dot-done.svg' },
-] as const satisfies readonly { status: TaskStatus; title: string; dot: string }[];
+  { status: 'PENDING', title: 'To do', dot: 'statusDotTodo' },
+  { status: 'IN_PROGRESS', title: 'In progress', dot: 'statusDotProgress' },
+  { status: 'COMPLETED', title: 'Done', dot: 'statusDotDone' },
+] as const satisfies readonly { status: TaskStatus; title: string; dot: IconName }[];
 
 export type BoardColumnDef = (typeof BOARD_COLUMNS)[number];
 

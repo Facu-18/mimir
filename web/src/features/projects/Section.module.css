@@ -11,13 +11,8 @@
   white-space: nowrap;
 }
 
-/* Figma "Title" text style: SF Pro Rounded Semibold 20/26 (not in typography.css). */
+/* Typography comes from the shared `text-title` style. */
 .title {
-  font-family: var(--font-rounded);
-  font-size: 20px;
-  font-weight: 600;
-  line-height: 26px;
-  letter-spacing: -0.01em;
   color: var(--text-primary);
 }
 

@@ -139,3 +139,16 @@ describe('POST /api/notes/:id/analyze', () => {
     expect((await first).status).toBe(200);
   });
 });
+
+describe('GET /api/ai/info', () => {
+  it('returns the configured provider and model', async () => {
+    const app = createTestApp({
+      modules: [createAiModule({ analyses: new StubAnalysisRepository(), provider: new FakeAiProvider() })],
+    });
+
+    const res = await request(app).get('/api/ai/info');
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ provider: 'fake', model: 'fake-model' });
+  });
+});

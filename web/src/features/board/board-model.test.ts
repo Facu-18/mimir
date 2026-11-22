@@ -14,6 +14,7 @@ const task = (id: string, status: Task['status']): Task => ({
   priority: null,
   source: 'MANUAL',
   manuallyEditedAt: null,
+  links: [],
   createdAt: '2026-11-20T10:00:00.000Z',
   updatedAt: '2026-11-20T10:00:00.000Z',
 });
