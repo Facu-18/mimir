@@ -185,6 +185,49 @@ describe('reconcile', () => {
   });
 });
 
+describe('reconcile with an instruction scope', () => {
+  const inScope = task({ id: 'in', manuallyEditedAt: new Date(), source: 'MANUAL' });
+  const outOfScope = task({ id: 'out', title: 'Pagar luz' });
+  const ctx = () => context({ linkedTasks: [inScope, outOfScope] });
+
+  it('applies updates to in-scope tasks directly, even manually edited ones', () => {
+    const plan = reconcile([update({ taskId: 'in' })], ctx(), { instructionScope: new Set(['in']) });
+
+    expect(plan.intent).toBe('instruction');
+    expect(plan.updates).toEqual([
+      { taskId: 'in', changes: { dueDate: '2026-11-26' }, sourceExcerpt: 'llamar al flete el jueves' },
+    ]);
+    expect(plan.suggestions).toEqual([]);
+  });
+
+  it('never touches a task outside the scope', () => {
+    const plan = reconcile(
+      [update({ taskId: 'out' }), { type: 'unlink', taskId: 'out', reason: 'x' }, { type: 'review', taskId: 'out', reason: 'y' }],
+      ctx(),
+      { instructionScope: new Set(['in']) },
+    );
+
+    expect(plan.updates).toEqual([]);
+    expect(plan.suggestions).toEqual([{ kind: 'REVIEW', taskId: null, changes: null, reason: 'y', sourceExcerpt: null }]);
+    expect(plan.ignored).toBe(2);
+  });
+
+  it('still turns an unlink into a suggestion and allows requested new tasks', () => {
+    const plan = reconcile(
+      [{ type: 'unlink', taskId: 'in', reason: 'Es solo una idea' }, create({ title: 'Cargar productos' })],
+      ctx(),
+      { instructionScope: new Set(['in']) },
+    );
+
+    expect(plan.suggestions.map((s) => [s.kind, s.taskId])).toEqual([['UNLINK', 'in']]);
+    expect(plan.creates.map((c) => c.title)).toEqual(['Cargar productos']);
+  });
+
+  it('keeps the full-analysis policy when no scope is given', () => {
+    expect(reconcile([update({ taskId: 'in' })], ctx()).intent).toBe('analysis');
+  });
+});
+
 describe('normalizeTitle', () => {
   it('ignores case, accents, punctuation, and spacing', () => {
     expect(normalizeTitle('  Llamá al FLETE!! ')).toBe(normalizeTitle('llama al flete'));

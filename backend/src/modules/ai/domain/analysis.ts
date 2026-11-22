@@ -74,6 +74,13 @@ export interface PlannedSuggestion {
 
 /** What one analysis will do, after reconciling the model's operations with stored state. */
 export interface AnalysisPlan {
+  /**
+   * `analysis`: a full analysis. Updates apply only to AI-owned tasks, and the note
+   * revision is recorded as analyzed. `instruction`: the user asked for these changes,
+   * so updates apply to in-scope tasks and stamp `manuallyEditedAt`, and created tasks
+   * are stamped too. The analyzed revision is left alone.
+   */
+  intent: 'analysis' | 'instruction';
   creates: PlannedCreate[];
   /** Automatic updates to AI-owned tasks the user never edited by hand. */
   updates: PlannedUpdate[];

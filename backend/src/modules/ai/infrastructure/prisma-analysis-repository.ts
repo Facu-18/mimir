@@ -97,11 +97,16 @@ export class PrismaAnalysisRepository implements AnalysisRepository {
         return { status: 'stale', created: 0, updated: 0, suggested: 0 };
       }
 
+      const instructed = plan.intent === 'instruction';
+      // Changes the user asked for count as manual edits, so a later full analysis only suggests.
+      const userStamp = instructed ? { manuallyEditedAt: new Date() } : {};
+
       for (const create of plan.creates) {
         const { sourceExcerpt, dueDate, ...fields } = create;
         await tx.task.create({
           data: {
             ...fields,
+            ...userStamp,
             dueDate: toDbDate(dueDate),
             projectId,
             source: 'AI',
@@ -114,18 +119,23 @@ export class PrismaAnalysisRepository implements AnalysisRepository {
       let updated = 0;
       for (const update of plan.updates) {
         // Re-check under the transaction what the snapshot assumed: a manual edit or an
-        // accepted unlink may have landed while the model was running.
+        // accepted unlink may have landed while the model was running. An instruction may
+        // change any task still linked to the note, because the user asked for it.
+        const guard = instructed ? {} : { source: 'AI' as const, manuallyEditedAt: null };
         const { count } = await tx.task.updateMany({
-          where: { id: update.taskId, projectId, source: 'AI', manuallyEditedAt: null, noteLinks: { some: { noteId } } },
-          data: toTaskData(update.changes),
+          where: { id: update.taskId, projectId, ...guard, noteLinks: { some: { noteId } } },
+          data: { ...toTaskData(update.changes), ...userStamp },
         });
         if (count === 1) {
           updated += 1;
-          await tx.noteTaskLink.updateMany({
-            where: { noteId, taskId: update.taskId },
-            data: { sourceExcerpt: update.sourceExcerpt },
-          });
-        } else if ((await tx.noteTaskLink.count({ where: { noteId, taskId: update.taskId } })) > 0) {
+          // An instruction keeps the original wording on the link (README: "se guardará la referencia original").
+          if (!instructed) {
+            await tx.noteTaskLink.updateMany({
+              where: { noteId, taskId: update.taskId },
+              data: { sourceExcerpt: update.sourceExcerpt },
+            });
+          }
+        } else if (!instructed && (await tx.noteTaskLink.count({ where: { noteId, taskId: update.taskId } })) > 0) {
           // Still linked but edited by hand meanwhile: ask instead of overwriting.
           suggestions.push({ kind: 'UPDATE', taskId: update.taskId, changes: update.changes, reason: null, sourceExcerpt: update.sourceExcerpt });
         }
@@ -146,7 +156,8 @@ export class PrismaAnalysisRepository implements AnalysisRepository {
         });
       }
 
-      await tx.note.update({ where: { id: noteId }, data: { lastAnalyzedRevision: revision } });
+      // An instruction looks at one fragment only, so the note does not count as analyzed.
+      if (!instructed) await tx.note.update({ where: { id: noteId }, data: { lastAnalyzedRevision: revision } });
       await tx.aiAnalysisRun.update({ where: { id: runId }, data: { status: 'SUCCEEDED', ...metrics } });
       return { status: 'applied', created: plan.creates.length, updated, suggested: suggestions.length };
     });

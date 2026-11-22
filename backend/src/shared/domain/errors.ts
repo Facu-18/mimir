@@ -26,6 +26,15 @@ export class AnalysisInProgressError extends DomainError {
   }
 }
 
+/** The selected text is not in the note revision the client sent. */
+export class SelectionNotFoundError extends DomainError {
+  readonly code = 'SELECTION_NOT_FOUND';
+
+  constructor() {
+    super('The selected text is not part of the note');
+  }
+}
+
 /** The suggestion was already accepted or rejected. */
 export class SuggestionResolvedError extends DomainError {
   readonly code = 'SUGGESTION_RESOLVED';

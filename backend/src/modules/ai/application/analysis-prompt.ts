@@ -1,4 +1,8 @@
 import type { AnalysisPrompt } from '../domain/ai-provider.js';
+import type { AnalysisContext, ContextTask } from '../domain/analysis.js';
+
+/** Caps how many unlinked project tasks go into the prompt for duplicate detection. */
+const MAX_OTHER_TASKS = 200;
 
 export interface PromptTask {
   id: string;
@@ -60,6 +64,74 @@ export function buildAnalysisPrompt(input: PromptInput): AnalysisPrompt {
   ].join('\n');
 
   return { system: SYSTEM, user };
+}
+
+const INSTRUCTION_SYSTEM = `You apply one instruction from a person to the tasks that come from a fragment of their note.
+The person selected the fragment and wrote the instruction. Write in the note's language.
+
+Return operations that carry out the instruction and nothing else:
+- "update": change a task listed below as in scope. Only send fields the instruction changes; use null for every field that stays the same.
+- "create": a new task, only when the instruction asks for one (for example "split this into two tasks").
+- "unlink": a task in scope that the instruction says is not a task (for example "this is only an idea").
+- "review": the instruction is ambiguous or cannot be done; explain why in reason.
+
+Rules:
+- Touch only the tasks listed as in scope. Never change other tasks or the note.
+- Never invent information. If neither the fragment nor the instruction states a value, use null. For a missing date, look for it in the fragment, resolved against the reference date and time zone; if there is none, return "review".
+- Output dueDate as YYYY-MM-DD and dueTime as 24-hour HH:mm. Do not change task status.
+- sourceExcerpt must be text from the selected fragment.`;
+
+export interface InstructionPromptInput {
+  selection: string;
+  instruction: string;
+  referenceDateTime: string;
+  timezone: string;
+  /** Linked tasks whose source overlaps the selection: the only ones that may change. */
+  scopedTasks: PromptTask[];
+}
+
+/** Minimal context for a contextual instruction (README §4.6): fragment, instruction, scoped tasks. */
+export function buildInstructionPrompt(input: InstructionPromptInput): AnalysisPrompt {
+  const user = [
+    `Reference date and time (when the note was last edited): ${input.referenceDateTime}`,
+    `Time zone: ${input.timezone}`,
+    '',
+    'Tasks in scope (JSON, one per line):',
+    input.scopedTasks.length ? input.scopedTasks.map(formatTask).join('\n') : '(none: the fragment has no task yet)',
+    '',
+    '<selected_fragment>',
+    input.selection,
+    '</selected_fragment>',
+    '',
+    '<instruction>',
+    input.instruction,
+    '</instruction>',
+  ].join('\n');
+
+  return { system: INSTRUCTION_SYSTEM, user };
+}
+
+export function toPromptTask(task: ContextTask): PromptTask {
+  return {
+    id: task.id,
+    title: task.title,
+    description: task.description,
+    dueDate: task.dueDate,
+    dueTime: task.dueTime,
+    priority: task.priority,
+    status: task.status,
+    sourceExcerpt: task.sourceExcerpt,
+  };
+}
+
+export function toPromptInput(context: AnalysisContext): PromptInput {
+  return {
+    noteContent: context.note.content,
+    referenceDateTime: formatReferenceDateTime(context.note.editedAt, context.timezone),
+    timezone: context.timezone,
+    linkedTasks: context.linkedTasks.map(toPromptTask),
+    otherTasks: context.otherTasks.slice(0, MAX_OTHER_TASKS).map(toPromptTask),
+  };
 }
 
 /** Formats an instant as the local date-time the model should treat as "now". */

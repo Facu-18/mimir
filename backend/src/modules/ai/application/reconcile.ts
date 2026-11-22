@@ -27,15 +27,27 @@ export function isAiOwned(task: ContextTask): boolean {
   return task.source === 'AI' && task.manuallyEditedAt === null;
 }
 
+export interface ReconcileOptions {
+  /**
+   * Contextual instruction (README §4.6): only these linked tasks may change, and since the
+   * user explicitly asked, their updates apply directly. Omitted for a full analysis.
+   */
+  instructionScope?: ReadonlySet<string>;
+}
+
 /**
  * Turns the model's operations into a safe plan (user decision "automático con resguardo"):
  * new tasks are created, AI-owned tasks are updated, and anything touching a manually
  * edited task, an unlink, or a review becomes a suggestion. Nothing is ever deleted.
  */
-export function reconcile(operations: AiOperation[], context: AnalysisContext): AnalysisPlan {
-  const plan: AnalysisPlan = { creates: [], updates: [], suggestions: [], ignored: 0 };
-  const linked = new Map(context.linkedTasks.map((task) => [task.id, task]));
-  const known = new Set([...linked.keys(), ...context.otherTasks.map((task) => task.id)]);
+export function reconcile(operations: AiOperation[], context: AnalysisContext, options: ReconcileOptions = {}): AnalysisPlan {
+  const scope = options.instructionScope;
+  const plan: AnalysisPlan = { intent: scope ? 'instruction' : 'analysis', creates: [], updates: [], suggestions: [], ignored: 0 };
+  const linked = new Map(
+    context.linkedTasks.filter((task) => !scope || scope.has(task.id)).map((task) => [task.id, task]),
+  );
+  const known = scope ? new Set(linked.keys()) : new Set([...linked.keys(), ...context.otherTasks.map((task) => task.id)]);
+  const canApplyDirectly = (task: ContextTask) => (scope ? true : isAiOwned(task));
   const seenTitles = new Set([...context.linkedTasks, ...context.otherTasks].map((task) => normalizeTitle(task.title)));
   const updatedTaskIds = new Set<string>();
 
@@ -88,7 +100,7 @@ export function reconcile(operations: AiOperation[], context: AnalysisContext): 
         }
         updatedTaskIds.add(task.id);
         const sourceExcerpt = sanitizeText(operation.sourceExcerpt, EXCERPT_MAX) ?? task.sourceExcerpt ?? task.title;
-        if (isAiOwned(task)) plan.updates.push({ taskId: task.id, changes, sourceExcerpt });
+        if (canApplyDirectly(task)) plan.updates.push({ taskId: task.id, changes, sourceExcerpt });
         else suggest({ kind: 'UPDATE', taskId: task.id, changes, reason: null, sourceExcerpt });
         break;
       }

@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { AnalysisRunner, NoteLocks } from '../../src/modules/ai/application/analysis-runner.js';
 import { AnalyzeNote } from '../../src/modules/ai/application/analyze-note.js';
 import { PrismaAnalysisRepository } from '../../src/modules/ai/infrastructure/prisma-analysis-repository.js';
 import { hashContent } from '../../src/modules/notes/domain/content-hash.js';
@@ -35,7 +36,8 @@ describe('AnalyzeNote (Postgres)', () => {
     ).id;
     projectId = (await prisma.project.create({ data: { userId: owner, name: 'Mudanza' } })).id;
     provider = new FakeAiProvider();
-    analyze = new AnalyzeNote(new PrismaAnalysisRepository(prisma), provider);
+    const analyses = new PrismaAnalysisRepository(prisma);
+    analyze = new AnalyzeNote(analyses, new AnalysisRunner(analyses, provider), new NoteLocks());
   });
   afterAll(() => prisma.$disconnect());
 

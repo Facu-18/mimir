@@ -84,6 +84,46 @@ describe('POST /api/notes/:id/analyze', () => {
     expect((await request(app).post('/api/notes/nope/analyze')).status).toBe(400);
   });
 
+  describe('POST /api/notes/:id/instruct', () => {
+    const body = { selection: 'llamar al flete', instruction: 'Ponele fecha', baseRevision: 1 };
+
+    it('returns the applied outcome with an empty scope when the fragment has no task', async () => {
+      repository.context = contextAt(1);
+
+      const res = await request(app).post(`/api/notes/${NOTE_ID}/instruct`).send(body);
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ status: 'applied', runId: 'run-1', revision: 1, scope: [], created: 1, updated: 0, suggested: 0 });
+      expect(provider.prompts[0]?.user).toContain('<instruction>\nPonele fecha\n</instruction>');
+    });
+
+    it('validates the body', async () => {
+      const res = await request(app).post(`/api/notes/${NOTE_ID}/instruct`).send({ selection: '', instruction: '  ' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.details.map((d: { path: string }) => d.path).sort()).toEqual(['baseRevision', 'instruction', 'selection']);
+    });
+
+    it('answers 409 with the current revision for a stale selection', async () => {
+      repository.context = contextAt(2);
+
+      const res = await request(app).post(`/api/notes/${NOTE_ID}/instruct`).send(body);
+
+      expect(res.status).toBe(409);
+      expect(res.body.error).toMatchObject({ code: 'REVISION_CONFLICT', details: { currentRevision: 2 } });
+      expect(provider.prompts).toHaveLength(0);
+    });
+
+    it('answers 422 when the selected text is not in the note', async () => {
+      repository.context = contextAt(1);
+
+      const res = await request(app).post(`/api/notes/${NOTE_ID}/instruct`).send({ ...body, selection: 'comprar cajas' });
+
+      expect(res.status).toBe(422);
+      expect(res.body.error.code).toBe('SELECTION_NOT_FOUND');
+    });
+  });
+
   it('answers 409 while the same note is being analyzed', async () => {
     repository.context = contextAt(1);
     let release!: () => void;
