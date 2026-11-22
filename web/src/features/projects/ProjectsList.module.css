@@ -1,0 +1,87 @@
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--elevation-1);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 160px 130px 110px auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px 10px 16px;
+}
+
+/* Lift the row whose menu is open above the rows after it. */
+.row:has([aria-expanded='true']) {
+  position: relative;
+  z-index: 5;
+}
+
+.row + .row {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.name {
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name:hover {
+  text-decoration: underline;
+}
+
+.description {
+  font-weight: 400;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.secondary {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.counts {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.date {
+  font-weight: 400;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+}

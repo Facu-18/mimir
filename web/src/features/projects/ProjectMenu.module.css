@@ -1,0 +1,65 @@
+.root {
+  position: relative;
+  display: flex;
+}
+
+.trigger {
+  display: flex;
+  border-radius: var(--radius-sm);
+}
+
+.trigger:hover {
+  background: var(--bg-sunken);
+}
+
+/* A macOS menu: white surface, subtle border, small radius items. */
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 168px;
+  padding: 5px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: var(--elevation-paper);
+  transform-origin: top right;
+}
+
+.item {
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.item:hover,
+.item:focus-visible {
+  background: var(--bg-sunken);
+  outline: none;
+}
+
+.separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--border-subtle);
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 220px;
+  padding: 6px 6px 2px;
+  color: var(--text-secondary);
+}
+
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}

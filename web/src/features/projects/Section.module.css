@@ -1,0 +1,28 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+/* Figma "Title" text style: SF Pro Rounded Semibold 20/26 (not in typography.css). */
+.title {
+  font-family: var(--font-rounded);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 26px;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+/* Caption size at the regular weight (`58:1217`). */
+.hint {
+  font-weight: 400;
+  color: var(--text-tertiary);
+}

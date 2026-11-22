@@ -1,0 +1,12 @@
+.star {
+  display: flex;
+  border-radius: var(--radius-sm);
+}
+
+.star:hover {
+  background: var(--bg-sunken);
+}
+
+.star img {
+  display: block;
+}
