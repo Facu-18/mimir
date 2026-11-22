@@ -1,32 +1,47 @@
 import type { ContextTask } from '../domain/analysis.js';
 
-function words(text: string): string[] {
-  return text
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .split(/[^\p{L}\p{N}]+/u)
-    .filter((word) => word.length > 0);
+type Span = readonly [start: number, end: number];
+
+/** Every place `needle` occurs in `haystack`, ignoring case. */
+export function findSpans(haystack: string, needle: string): Span[] {
+  const text = haystack.toLowerCase();
+  const target = needle.toLowerCase();
+  if (target.length === 0 || target.length !== needle.length) return [];
+  const spans: Span[] = [];
+  for (let at = text.indexOf(target); at !== -1; at = text.indexOf(target, at + 1)) {
+    spans.push([at, at + target.length]);
+  }
+  return spans;
+}
+
+function intersects([aStart, aEnd]: Span, [bStart, bEnd]: Span): boolean {
+  return aStart < bEnd && bStart < aEnd;
 }
 
 /**
- * True when a task's source excerpt and the selected text refer to the same part of the note:
- * one contains the other, or most of the shorter one's words appear in the longer one.
+ * The linked tasks a contextual instruction may change (README §3: "actualizar solo esa tarea").
+ * Matching is by position, not by shared words: a task is in scope only when its source
+ * excerpt sits in the note where the selected text is. Shared wording elsewhere in the note
+ * ("Enviar el informe a María" vs "Enviar el presupuesto a Pedro") never widens the scope,
+ * and an excerpt that is not found verbatim in the note is left out, so the scope only narrows.
  */
-export function excerptOverlaps(excerpt: string, selection: string): boolean {
-  const a = words(excerpt);
-  const b = words(selection);
-  if (a.length === 0 || b.length === 0) return false;
-  const joinedA = ` ${a.join(' ')} `;
-  const joinedB = ` ${b.join(' ')} `;
-  if (joinedA.includes(joinedB) || joinedB.includes(joinedA)) return true;
-
-  const [shorter, longer] = a.length <= b.length ? [a, new Set(b)] : [b, new Set(a)];
-  const shared = shorter.filter((word) => longer.has(word)).length;
-  return shared / shorter.length >= 0.6;
+export function selectInstructionScope(
+  noteContent: string,
+  linkedTasks: ContextTask[],
+  selection: Span[],
+): ContextTask[] {
+  return linkedTasks.filter((task) => {
+    if (task.sourceExcerpt === null) return false;
+    const excerptSpans = findSpans(noteContent, task.sourceExcerpt.trim());
+    return excerptSpans.some((excerpt) => selection.some((selected) => intersects(excerpt, selected)));
+  });
 }
 
-/** The linked tasks a contextual instruction may change (README §3: "actualizar solo esa tarea"). */
-export function selectInstructionScope(linkedTasks: ContextTask[], selection: string): ContextTask[] {
-  return linkedTasks.filter((task) => task.sourceExcerpt !== null && excerptOverlaps(task.sourceExcerpt, selection));
+/**
+ * Where the selection is. With a start offset it is that exact place; without one it is every
+ * occurrence of the text. Returns no spans when the text is not there.
+ */
+export function locateSelection(noteContent: string, selection: string, start?: number): Span[] {
+  if (start === undefined) return findSpans(noteContent, selection);
+  return noteContent.slice(start, start + selection.length) === selection ? [[start, start + selection.length]] : [];
 }

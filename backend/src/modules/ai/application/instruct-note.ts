@@ -2,10 +2,12 @@ import { NotFoundError, RevisionConflictError, SelectionNotFoundError } from '..
 import type { AnalysisRepository } from '../domain/analysis.js';
 import { buildInstructionPrompt, formatReferenceDateTime, toPromptTask } from './analysis-prompt.js';
 import type { AnalysisRunner, NoteLocks } from './analysis-runner.js';
-import { selectInstructionScope } from './instruction-scope.js';
+import { locateSelection, selectInstructionScope } from './instruction-scope.js';
 
 export interface InstructionRequest {
   selection: string;
+  /** Offset of the selection in the note; disambiguates text that appears more than once. */
+  selectionStart?: number;
   instruction: string;
   /** Revision the selection was made on; the instruction only applies to that text. */
   baseRevision: number;
@@ -42,9 +44,10 @@ export class InstructNote {
     const { note } = context;
 
     if (note.revision !== request.baseRevision) throw new RevisionConflictError('Note', noteId, note.revision);
-    if (!note.content.includes(request.selection)) throw new SelectionNotFoundError();
+    const selected = locateSelection(note.content, request.selection, request.selectionStart);
+    if (selected.length === 0) throw new SelectionNotFoundError();
 
-    const scoped = selectInstructionScope(context.linkedTasks, request.selection);
+    const scoped = selectInstructionScope(note.content, context.linkedTasks, selected);
     const prompt = buildInstructionPrompt({
       selection: request.selection,
       instruction: request.instruction,

@@ -89,6 +89,48 @@ describe('InstructNote (Postgres)', () => {
     });
   });
 
+  it("never widens the scope to a sibling task with the same phrasing (verifier case D)", async () => {
+    const projectId = (await prisma.project.create({ data: { userId: owner, name: 'Oficina' } })).id;
+    const text = 'Enviar el informe a María. Enviar el presupuesto a Pedro.';
+    const office = await notes.create(projectId, { content: text, contentHash: hashContent(text) });
+    const create = { type: 'create' as const, description: null, dueDate: null, dueTime: null, priority: null };
+    provider.reply([
+      { ...create, title: 'Enviar informe a María', sourceExcerpt: 'Enviar el informe a María' },
+      { ...create, title: 'Enviar presupuesto a Pedro', sourceExcerpt: 'Enviar el presupuesto a Pedro' },
+    ]);
+    await analyze.execute(owner, office.id);
+    const maria = await prisma.task.findFirstOrThrow({ where: { title: 'Enviar informe a María' } });
+    const pedro = await prisma.task.findFirstOrThrow({ where: { title: 'Enviar presupuesto a Pedro' } });
+    await prisma.task.update({ where: { id: maria.id }, data: { manuallyEditedAt: new Date() } });
+    // The model tries to change both; only Pedro's is in scope.
+    provider.reply([
+      { type: 'update', taskId: pedro.id, ...NO_CHANGE, priority: 'HIGH', sourceExcerpt: 'Enviar el presupuesto a Pedro' },
+      { type: 'update', taskId: maria.id, ...NO_CHANGE, priority: 'HIGH', sourceExcerpt: 'Enviar el informe a María' },
+    ]);
+
+    const outcome = await instruct.execute(owner, office.id, {
+      selection: 'Enviar el presupuesto a Pedro',
+      instruction: 'Agregale prioridad alta',
+      baseRevision: 1,
+    });
+
+    expect(outcome).toMatchObject({ status: 'applied', scope: [pedro.id], updated: 1 });
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: pedro.id } })).priority).toBe('HIGH');
+    expect((await prisma.task.findUniqueOrThrow({ where: { id: maria.id } })).priority).toBeNull();
+    expect(provider.prompts.at(-1)?.user).not.toContain(maria.id);
+  });
+
+  it('uses the selection offset to pick one of several identical fragments', async () => {
+    const selection = 'el negocio de Darío';
+    const start = NOTE.indexOf(selection);
+
+    const wrong = instruct.execute(owner, noteId, { ...request('Ponele fecha', selection), selectionStart: start + 1 });
+    await expect(wrong).rejects.toThrow(SelectionNotFoundError);
+
+    const outcome = await instruct.execute(owner, noteId, { ...request('Ponele fecha', selection), selectionStart: start });
+    expect(outcome).toMatchObject({ status: 'applied', scope: [ids.dario] });
+  });
+
   it('sends only the fragment, the instruction, and the tasks in scope', async () => {
     await instruct.execute(owner, noteId, request('Agregale prioridad alta'));
 
