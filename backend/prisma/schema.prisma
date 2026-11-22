@@ -69,13 +69,16 @@ model User {
 }
 
 model Project {
-  id          String   @id @default(uuid()) @db.Uuid
-  userId      String   @map("user_id") @db.Uuid
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
   name        String
   description String?
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emoji       String?   @db.VarChar(16)
+  isFavorite  Boolean   @default(false) @map("is_favorite")
+  archivedAt  DateTime? @map("archived_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   notes       Note[]
   tasks       Task[]
 
@@ -86,6 +89,7 @@ model Project {
 model Note {
   id                   String           @id @default(uuid()) @db.Uuid
   projectId            String           @map("project_id") @db.Uuid
+  title                String?          @db.VarChar(200)
   content              String           @default("")
   revision             Int              @default(0)
   lastAnalyzedRevision Int?             @map("last_analyzed_revision")

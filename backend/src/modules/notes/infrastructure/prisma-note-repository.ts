@@ -9,11 +9,16 @@ export class PrismaNoteRepository implements NoteRepository {
     return count > 0;
   }
 
-  create(projectId: string, initial: { content: string; contentHash: string } | null): Promise<Note> {
-    if (!initial) return this.prisma.note.create({ data: { projectId } });
+  create(
+    projectId: string,
+    initial: { content: string; contentHash: string } | null,
+    title: string | null = null,
+  ): Promise<Note> {
+    if (!initial) return this.prisma.note.create({ data: { projectId, title } });
     return this.prisma.note.create({
       data: {
         projectId,
+        title,
         content: initial.content,
         revision: 1,
         revisions: { create: { revision: 1, contentHash: initial.contentHash } },
@@ -52,6 +57,12 @@ export class PrismaNoteRepository implements NoteRepository {
       const note = await tx.note.findUniqueOrThrow({ where: { id } });
       return { status: 'saved', note };
     });
+  }
+
+  async rename(userId: string, id: string, title: string | null): Promise<Note | null> {
+    const { count } = await this.prisma.note.updateMany({ where: { id, project: { userId } }, data: { title } });
+    if (count === 0) return null;
+    return this.prisma.note.findFirst({ where: { id, project: { userId } } });
   }
 
   async delete(userId: string, id: string): Promise<boolean> {

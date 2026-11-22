@@ -11,10 +11,21 @@ export interface SaveNoteOutcome {
 export class CreateNote {
   constructor(private readonly notes: NoteRepository) {}
 
-  async execute(userId: string, projectId: string, content: string): Promise<Note> {
+  async execute(userId: string, projectId: string, content: string, title: string | null = null): Promise<Note> {
     if (!(await this.notes.projectExists(userId, projectId))) throw new NotFoundError('Project', projectId);
     const initial = content === '' ? null : { content, contentHash: hashContent(content) };
-    return this.notes.create(projectId, initial);
+    return this.notes.create(projectId, initial, title);
+  }
+}
+
+export class RenameNote {
+  constructor(private readonly notes: NoteRepository) {}
+
+  /** Renaming never creates a revision, so it never triggers or invalidates an analysis. */
+  async execute(userId: string, id: string, title: string | null): Promise<Note> {
+    const note = await this.notes.rename(userId, id, title);
+    if (!note) throw new NotFoundError('Note', id);
+    return note;
   }
 }
 
@@ -73,6 +84,7 @@ export interface NoteUseCases {
   list: ListNotes;
   get: GetNote;
   saveContent: SaveNoteContent;
+  rename: RenameNote;
   delete: DeleteNote;
 }
 
@@ -82,6 +94,7 @@ export function createNoteUseCases(notes: NoteRepository): NoteUseCases {
     list: new ListNotes(notes),
     get: new GetNote(notes),
     saveContent: new SaveNoteContent(notes),
+    rename: new RenameNote(notes),
     delete: new DeleteNote(notes),
   };
 }

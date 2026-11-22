@@ -6,9 +6,21 @@ export const MAX_NOTE_LENGTH = 100_000;
 
 const content = z.string().max(MAX_NOTE_LENGTH, `Content must be at most ${MAX_NOTE_LENGTH} characters`);
 
+/** Blank titles are stored as null, so "untitled" has one representation. */
+const title = z
+  .string()
+  .trim()
+  .max(200, 'Title must be at most 200 characters')
+  .nullable()
+  .transform((value) => (value ? value : null));
+
 export const createNoteDto = z.object({
   content: content.optional().transform((value) => value ?? ''),
+  title: title.optional().transform((value) => value ?? null),
 });
+
+/** `title` is required; send null to clear it. */
+export const renameNoteDto = z.object({ title });
 
 export const saveNoteContentDto = z.object({
   content,
@@ -21,6 +33,7 @@ export const noteParamsDto = z.object({ id: z.uuid('Note id must be a UUID') });
 export interface NoteResponseDto {
   id: string;
   projectId: string;
+  title: string | null;
   content: string;
   revision: number;
   lastAnalyzedRevision: number | null;
@@ -32,6 +45,7 @@ export function toNoteResponse(note: Note): NoteResponseDto {
   return {
     id: note.id,
     projectId: note.projectId,
+    title: note.title,
     content: note.content,
     revision: note.revision,
     lastAnalyzedRevision: note.lastAnalyzedRevision,

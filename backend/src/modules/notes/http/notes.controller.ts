@@ -2,15 +2,22 @@ import type { Request, Response } from 'express';
 import { getUserId } from '../../../shared/http/current-user.js';
 import { parseDto } from '../../../shared/http/parse.js';
 import type { NoteUseCases } from '../application/note-use-cases.js';
-import { createNoteDto, noteParamsDto, projectNotesParamsDto, saveNoteContentDto, toNoteResponse } from './note.dto.js';
+import {
+  createNoteDto,
+  noteParamsDto,
+  projectNotesParamsDto,
+  renameNoteDto,
+  saveNoteContentDto,
+  toNoteResponse,
+} from './note.dto.js';
 
 export class NotesController {
   constructor(private readonly useCases: NoteUseCases) {}
 
   create = async (req: Request, res: Response): Promise<void> => {
     const { projectId } = parseDto(projectNotesParamsDto, req.params);
-    const { content } = parseDto(createNoteDto, req.body ?? {});
-    const note = await this.useCases.create.execute(getUserId(res), projectId, content);
+    const { content, title } = parseDto(createNoteDto, req.body ?? {});
+    const note = await this.useCases.create.execute(getUserId(res), projectId, content, title);
     res.status(201).json(toNoteResponse(note));
   };
 
@@ -31,6 +38,13 @@ export class NotesController {
     const { content, baseRevision } = parseDto(saveNoteContentDto, req.body);
     const { note, changed } = await this.useCases.saveContent.execute(getUserId(res), id, baseRevision, content);
     res.json({ ...toNoteResponse(note), changed });
+  };
+
+  rename = async (req: Request, res: Response): Promise<void> => {
+    const { id } = parseDto(noteParamsDto, req.params);
+    const { title } = parseDto(renameNoteDto, req.body ?? {});
+    const note = await this.useCases.rename.execute(getUserId(res), id, title);
+    res.json(toNoteResponse(note));
   };
 
   delete = async (req: Request, res: Response): Promise<void> => {

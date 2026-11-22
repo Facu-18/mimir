@@ -86,6 +86,25 @@ describe('PrismaNoteRepository', () => {
     expect((await notes.findById(owner, note.id))?.content).toBe('mine');
   });
 
+  it('creates a note with a title, and without one as null', async () => {
+    const titled = await notes.create(projectId, null, 'Plan');
+    const untitled = await notes.create(projectId, null);
+
+    expect(titled.title).toBe('Plan');
+    expect(untitled.title).toBeNull();
+  });
+
+  it('renames for the owner only, without touching content, revision, or history', async () => {
+    const note = await notes.create(projectId, { content: 'hola', contentHash: hashContent('hola') });
+
+    expect(await notes.rename(stranger, note.id, 'Hijacked')).toBeNull();
+    const renamed = await notes.rename(owner, note.id, 'Mudanza');
+
+    expect(renamed).toMatchObject({ id: note.id, title: 'Mudanza', content: 'hola', revision: 1 });
+    expect(await notes.rename(owner, note.id, null)).toMatchObject({ title: null, revision: 1 });
+    expect(await prisma.noteRevision.count()).toBe(1);
+  });
+
   it('deletes the note with its revision history', async () => {
     const note = await notes.create(projectId, { content: 'x', contentHash: hashContent('x') });
 

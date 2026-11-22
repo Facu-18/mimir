@@ -3,6 +3,7 @@ import type {
   NewProject,
   Project,
   ProjectChanges,
+  ProjectListFilter,
   ProjectRepository,
 } from '../../src/modules/projects/domain/project.js';
 
@@ -13,13 +14,26 @@ export class InMemoryProjectRepository implements ProjectRepository {
 
   async create(input: NewProject): Promise<Project> {
     const now = this.tick();
-    const project: Project = { id: randomUUID(), ...input, createdAt: now, updatedAt: now };
+    const project: Project = {
+      id: randomUUID(),
+      userId: input.userId,
+      name: input.name,
+      description: input.description,
+      emoji: input.emoji ?? null,
+      isFavorite: input.isFavorite ?? false,
+      archivedAt: input.archivedAt ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
     this.projects.set(project.id, project);
     return { ...project };
   }
 
-  async listByUser(userId: string): Promise<Project[]> {
-    return [...this.projects.values()].filter((p) => p.userId === userId).map((p) => ({ ...p }));
+  async listByUser(userId: string, filter: ProjectListFilter = {}): Promise<Project[]> {
+    return [...this.projects.values()]
+      .filter((p) => p.userId === userId)
+      .filter((p) => filter.archived === undefined || (p.archivedAt !== null) === filter.archived)
+      .map((p) => ({ ...p }));
   }
 
   async findById(userId: string, id: string): Promise<Project | null> {

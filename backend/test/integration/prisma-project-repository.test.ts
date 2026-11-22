@@ -47,6 +47,31 @@ describe('PrismaProjectRepository', () => {
     expect(updated).toMatchObject({ name: 'New', description: 'Keep' });
   });
 
+  it('defaults emoji, favorite, and archive fields on create', async () => {
+    const project = await projects.create({ userId: owner, name: 'Plain', description: null });
+
+    expect(project).toMatchObject({ emoji: null, isFavorite: false, archivedAt: null });
+  });
+
+  it('stores and updates emoji, favorite, and archivedAt', async () => {
+    const archivedAt = new Date('2026-03-01T10:00:00.000Z');
+    const project = await projects.create({ userId: owner, name: 'P', description: null, emoji: '📝', isFavorite: true });
+
+    expect(project).toMatchObject({ emoji: '📝', isFavorite: true, archivedAt: null });
+    const updated = await projects.update(owner, project.id, { emoji: null, isFavorite: false, archivedAt });
+    expect(updated).toMatchObject({ emoji: null, isFavorite: false, archivedAt });
+  });
+
+  it('filters the owner list by archived state, and lists all without a filter', async () => {
+    await projects.create({ userId: owner, name: 'Active', description: null });
+    await projects.create({ userId: owner, name: 'Shelved', description: null, archivedAt: new Date() });
+    await projects.create({ userId: stranger, name: 'Theirs', description: null, archivedAt: new Date() });
+
+    expect((await projects.listByUser(owner, { archived: true })).map((p) => p.name)).toEqual(['Shelved']);
+    expect((await projects.listByUser(owner, { archived: false })).map((p) => p.name)).toEqual(['Active']);
+    expect((await projects.listByUser(owner)).map((p) => p.name)).toEqual(['Active', 'Shelved']);
+  });
+
   it('deletes for the owner only and cascades to notes and tasks', async () => {
     const project = await projects.create({ userId: owner, name: 'P', description: null });
     await prisma.note.create({ data: { projectId: project.id } });

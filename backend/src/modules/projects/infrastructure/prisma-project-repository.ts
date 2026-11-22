@@ -1,6 +1,12 @@
 import { Prisma } from '../../../generated/prisma/client.js';
 import type { PrismaClient } from '../../../shared/infrastructure/prisma.js';
-import type { NewProject, Project, ProjectChanges, ProjectRepository } from '../domain/project.js';
+import type {
+  NewProject,
+  Project,
+  ProjectChanges,
+  ProjectListFilter,
+  ProjectRepository,
+} from '../domain/project.js';
 
 export class PrismaProjectRepository implements ProjectRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -9,8 +15,12 @@ export class PrismaProjectRepository implements ProjectRepository {
     return this.prisma.project.create({ data: project });
   }
 
-  listByUser(userId: string): Promise<Project[]> {
-    return this.prisma.project.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } });
+  listByUser(userId: string, filter: ProjectListFilter = {}): Promise<Project[]> {
+    const archivedAt = filter.archived === undefined ? undefined : filter.archived ? { not: null } : null;
+    return this.prisma.project.findMany({
+      where: { userId, ...(archivedAt === undefined ? {} : { archivedAt }) },
+      orderBy: { createdAt: 'asc' },
+    });
   }
 
   findById(userId: string, id: string): Promise<Project | null> {

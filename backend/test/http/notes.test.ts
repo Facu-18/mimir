@@ -44,6 +44,28 @@ describe('Notes API', () => {
       ]);
     });
 
+    it('creates a note without a title as null', async () => {
+      const res = await request(app).post(`/api/projects/${projectId}/notes`).send({ content: 'x' });
+
+      expect(res.status).toBe(201);
+      expect(res.body.title).toBeNull();
+    });
+
+    it('stores a trimmed title on create, and a blank one as null', async () => {
+      const titled = await request(app).post(`/api/projects/${projectId}/notes`).send({ title: '  Plan de mudanza  ' });
+      const blank = await request(app).post(`/api/projects/${projectId}/notes`).send({ title: '   ' });
+
+      expect(titled.body).toMatchObject({ title: 'Plan de mudanza', content: '', revision: 0 });
+      expect(blank.body.title).toBeNull();
+    });
+
+    it('rejects a title over 200 characters', async () => {
+      const res = await request(app).post(`/api/projects/${projectId}/notes`).send({ title: 'a'.repeat(201) });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.details[0].path).toBe('title');
+    });
+
     it("answers 404 for another user's project", async () => {
       const theirs = repository.addProject(OTHER_USER_ID);
 
@@ -165,6 +187,50 @@ describe('Notes API', () => {
 
       expect(res.status).toBe(404);
       expect((await repository.findById(OTHER_USER_ID, note.id))?.content).toBe('');
+    });
+  });
+
+  describe('PATCH /api/notes/:id', () => {
+    it('renames the note without touching content, revision, or history', async () => {
+      const note = await createNote('keep me');
+
+      const res = await request(app).patch(`/api/notes/${note.id}`).send({ title: '  Mudanza  ' });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ id: note.id, title: 'Mudanza', content: 'keep me', revision: 1 });
+      expect(res.body).not.toHaveProperty('changed');
+      expect(repository.revisions).toHaveLength(1);
+    });
+
+    it('clears the title when sent as null or blank', async () => {
+      const note = await createNote('x');
+      await request(app).patch(`/api/notes/${note.id}`).send({ title: 'T' });
+
+      const cleared = await request(app).patch(`/api/notes/${note.id}`).send({ title: null });
+      await request(app).patch(`/api/notes/${note.id}`).send({ title: 'T' });
+      const blank = await request(app).patch(`/api/notes/${note.id}`).send({ title: '  ' });
+
+      expect(cleared.body.title).toBeNull();
+      expect(blank.body.title).toBeNull();
+    });
+
+    it('requires the title field', async () => {
+      const note = await createNote('x');
+
+      const res = await request(app).patch(`/api/notes/${note.id}`).send({});
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.details[0].path).toBe('title');
+    });
+
+    it("answers 404 and leaves another user's note untouched", async () => {
+      const theirs = repository.addProject(OTHER_USER_ID);
+      const note = await repository.create(theirs, null);
+
+      const res = await request(app).patch(`/api/notes/${note.id}`).send({ title: 'Hijacked' });
+
+      expect(res.status).toBe(404);
+      expect((await repository.findById(OTHER_USER_ID, note.id))?.title).toBeNull();
     });
   });
 

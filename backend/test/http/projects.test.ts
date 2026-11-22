@@ -43,6 +43,39 @@ describe('Projects API', () => {
       expect(res.body.error.details).toEqual([{ path: 'name', message: 'Name is required' }]);
       expect(await repository.listByUser(TEST_USER_ID)).toHaveLength(0);
     });
+
+    it('defaults emoji, favorite, and archive fields when they are not sent', async () => {
+      const res = await request(app).post('/api/projects').send({ name: 'Plain' });
+
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({ emoji: null, isFavorite: false, archivedAt: null });
+    });
+
+    it('stores the emoji and favorite flag sent on create', async () => {
+      const res = await request(app).post('/api/projects').send({ name: 'Mudanza', emoji: '📝', isFavorite: true });
+
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({ emoji: '📝', isFavorite: true });
+    });
+
+    it('archives on create when archived is true', async () => {
+      const res = await request(app).post('/api/projects').send({ name: 'Old', archived: true });
+
+      expect(res.status).toBe(201);
+      expect(res.body.archivedAt).toEqual(expect.any(String));
+      expect(new Date(res.body.archivedAt).toISOString()).toBe(res.body.archivedAt);
+    });
+
+    it('rejects a blank or overlong emoji and stores nothing', async () => {
+      const blank = await request(app).post('/api/projects').send({ name: 'A', emoji: '  ' });
+      const long = await request(app).post('/api/projects').send({ name: 'B', emoji: 'x'.repeat(17) });
+
+      expect(blank.status).toBe(400);
+      expect(blank.body.error.details[0].path).toBe('emoji');
+      expect(long.status).toBe(400);
+      expect(long.body.error.details[0].path).toBe('emoji');
+      expect(await repository.listByUser(TEST_USER_ID)).toHaveLength(0);
+    });
   });
 
   describe('GET /api/projects', () => {
@@ -54,6 +87,26 @@ describe('Projects API', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.data.map((p: { name: string }) => p.name)).toEqual(['Mine']);
+    });
+
+    it('filters by archived=true and archived=false, and lists all without the filter', async () => {
+      await repository.create({ userId: TEST_USER_ID, name: 'Active', description: null });
+      await repository.create({ userId: TEST_USER_ID, name: 'Shelved', description: null, archivedAt: new Date() });
+
+      const archived = await request(app).get('/api/projects?archived=true');
+      const active = await request(app).get('/api/projects?archived=false');
+      const all = await request(app).get('/api/projects');
+
+      expect(archived.body.data.map((p: { name: string }) => p.name)).toEqual(['Shelved']);
+      expect(active.body.data.map((p: { name: string }) => p.name)).toEqual(['Active']);
+      expect(all.body.data.map((p: { name: string }) => p.name)).toEqual(['Active', 'Shelved']);
+    });
+
+    it('rejects an archived filter that is not true or false', async () => {
+      const res = await request(app).get('/api/projects?archived=yes');
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.details[0].path).toBe('archived');
     });
   });
 
@@ -68,6 +121,9 @@ describe('Projects API', () => {
         id: project.id,
         name: 'Mine',
         description: null,
+        emoji: null,
+        isFavorite: false,
+        archivedAt: null,
         createdAt: project.createdAt.toISOString(),
         updatedAt: project.updatedAt.toISOString(),
       });
@@ -98,6 +154,57 @@ describe('Projects API', () => {
 
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({ name: 'New', description: 'Keep me' });
+    });
+
+    it('keeps emoji, favorite, and archive fields when they are not sent', async () => {
+      const project = await repository.create({
+        userId: TEST_USER_ID,
+        name: 'Old',
+        description: null,
+        emoji: '📦',
+        isFavorite: true,
+        archivedAt: new Date('2026-02-01T00:00:00.000Z'),
+      });
+
+      const res = await request(app).patch(`/api/projects/${project.id}`).send({ name: 'New' });
+
+      expect(res.body).toMatchObject({
+        name: 'New',
+        emoji: '📦',
+        isFavorite: true,
+        archivedAt: '2026-02-01T00:00:00.000Z',
+      });
+    });
+
+    it('sets and clears the emoji', async () => {
+      const project = await repository.create({ userId: TEST_USER_ID, name: 'P', description: null });
+
+      const set = await request(app).patch(`/api/projects/${project.id}`).send({ emoji: '🚚' });
+      const cleared = await request(app).patch(`/api/projects/${project.id}`).send({ emoji: null });
+
+      expect(set.body.emoji).toBe('🚚');
+      expect(cleared.body.emoji).toBeNull();
+    });
+
+    it('toggles the favorite flag', async () => {
+      const project = await repository.create({ userId: TEST_USER_ID, name: 'P', description: null });
+
+      const res = await request(app).patch(`/api/projects/${project.id}`).send({ isFavorite: true });
+
+      expect(res.status).toBe(200);
+      expect(res.body.isFavorite).toBe(true);
+    });
+
+    it('archives with archived=true and unarchives with archived=false', async () => {
+      const project = await repository.create({ userId: TEST_USER_ID, name: 'P', description: null });
+
+      const archived = await request(app).patch(`/api/projects/${project.id}`).send({ archived: true });
+      const restored = await request(app).patch(`/api/projects/${project.id}`).send({ archived: false });
+
+      expect(archived.body.archivedAt).toEqual(expect.any(String));
+      expect(new Date(archived.body.archivedAt).toISOString()).toBe(archived.body.archivedAt);
+      expect(restored.body.archivedAt).toBeNull();
+      expect((await repository.findById(TEST_USER_ID, project.id))?.archivedAt).toBeNull();
     });
 
     it('clears the description when sent as null', async () => {

@@ -23,11 +23,16 @@ export class InMemoryNoteRepository implements NoteRepository {
     return this.projectOwners.get(projectId) === userId;
   }
 
-  async create(projectId: string, initial: { content: string; contentHash: string } | null): Promise<Note> {
+  async create(
+    projectId: string,
+    initial: { content: string; contentHash: string } | null,
+    title: string | null = null,
+  ): Promise<Note> {
     const now = this.tick();
     const note: Note = {
       id: randomUUID(),
       projectId,
+      title,
       content: initial?.content ?? '',
       revision: initial ? 1 : 0,
       lastAnalyzedRevision: null,
@@ -58,6 +63,14 @@ export class InMemoryNoteRepository implements NoteRepository {
     this.notes.set(id, note);
     this.revisions.push({ noteId: id, revision: note.revision, contentHash: save.contentHash });
     return { status: 'saved', note: { ...note } };
+  }
+
+  async rename(userId: string, id: string, title: string | null): Promise<Note | null> {
+    const current = await this.findById(userId, id);
+    if (!current) return null;
+    const note: Note = { ...current, title, updatedAt: this.tick() };
+    this.notes.set(id, note);
+    return { ...note };
   }
 
   async delete(userId: string, id: string): Promise<boolean> {
