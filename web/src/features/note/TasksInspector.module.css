@@ -1,0 +1,158 @@
+/* Tasks panel `51:312`. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 4px;
+  width: 368px;
+  overflow-y: auto;
+  padding: 18px 8px 24px;
+  border-left: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
+}
+
+.header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 0 4px 0 12px;
+  color: var(--text-primary);
+}
+
+.count {
+  padding: 1px 7px;
+  border-radius: var(--radius-full);
+  background: var(--bg-sunken);
+  color: var(--text-secondary);
+}
+
+.spacer {
+  flex: 1;
+}
+
+.sub {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  padding: 0 0 8px 12px;
+  color: var(--text-tertiary);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Separator `51:324`: a 1px rule inset 40px, after every task. */
+.item::after {
+  content: '';
+  display: block;
+  height: 1px;
+  margin-left: 40px;
+  background: var(--border-subtle);
+}
+
+.empty {
+  padding: 10px 12px;
+  color: var(--text-tertiary);
+}
+
+.newItem {
+  display: block;
+}
+
+.newTask {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 0 10px 12px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-tertiary);
+  text-align: left;
+}
+
+button.newTask {
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+
+button.newTask:hover {
+  color: var(--text-secondary);
+}
+
+.newTaskInput {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text-primary);
+}
+
+.newTaskInput::placeholder {
+  color: var(--text-tertiary);
+}
+
+/* Idea kept `51:335`, reused for suggestions and analysis state. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-sunken);
+}
+
+.overline {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--text-tertiary);
+}
+
+.cardTitle {
+  color: var(--text-primary);
+}
+
+.cardText {
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.changes {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cardActions {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.action {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.dismiss {
+  color: var(--text-secondary);
+}

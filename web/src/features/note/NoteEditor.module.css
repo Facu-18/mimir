@@ -1,0 +1,167 @@
+/* The "Paper" sheet of screen 01 (`51:302`). */
+.paper {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  width: 100%;
+  max-width: 680px;
+  min-height: 100%;
+  margin-inline: auto;
+  border: 1px solid var(--border-subtle);
+  border-bottom: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--bg-surface);
+  box-shadow: var(--elevation-paper);
+}
+
+/* Format bar `57:986`. */
+.formatBar {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.textSize {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  padding: 4px 6px 4px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+  cursor: default;
+}
+
+.divider {
+  width: 1px;
+  height: 16px;
+  background: var(--border-subtle);
+}
+
+.tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: default;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.edited {
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+/* Content `51:303`. */
+.body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 36px 56px 40px;
+}
+
+.gap {
+  height: 6px;
+}
+
+.title {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text-primary);
+  letter-spacing: -0.005em;
+}
+
+.title::placeholder {
+  color: var(--text-tertiary);
+}
+
+.meta {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-bottom: 20px;
+  color: var(--text-tertiary);
+}
+
+/* The textarea sits on a backdrop that draws excerpt underlines and the asked selection. */
+.editor {
+  display: grid;
+  width: 100%;
+}
+
+.backdrop,
+.textarea {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-height: 124px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.backdrop {
+  color: transparent;
+  pointer-events: none;
+  user-select: none;
+}
+
+.textarea {
+  position: relative;
+  z-index: 1;
+  overflow: hidden;
+  resize: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-primary);
+  caret-color: var(--text-primary);
+}
+
+.textarea::placeholder {
+  color: var(--text-tertiary);
+}
+
+.textarea::selection {
+  background: var(--bg-sunken);
+}
+
+.excerpt {
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: var(--text-primary);
+  text-underline-position: from-font;
+}
+
+.selection {
+  border-radius: 4px;
+  background: var(--bg-sunken);
+  color: transparent;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.popoverSlot {
+  position: absolute;
+  z-index: 10;
+  width: 400px;
+}

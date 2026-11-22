@@ -1,6 +1,6 @@
-import { NotePagePlaceholder } from '@/features/note/NotePagePlaceholder';
+import { NoteScreen } from '@/features/note/NoteScreen';
 
 export default async function ProjectNotePage({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
-  return <NotePagePlaceholder projectId={projectId} />;
+  return <NoteScreen projectId={projectId} />;
 }

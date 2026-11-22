@@ -1,0 +1,15 @@
+/* Body `51:300`: the editor column and the 368px tasks inspector. */
+.workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.editorColumn {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 28px 68px 0;
+}
