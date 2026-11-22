@@ -18,12 +18,14 @@ Branch: `feat/frontend` (stacked on `feat/ai-orchestrator`) · Delivery strategy
 
 - [x] T1 · S6 S8 · delegated (context backstop) · backend: project `emoji`, `isFavorite`, `archivedAt` and note `title` (additive migration + DTOs + tests)
 - [x] T2 · S2 S3 S4 S5 S7 · delegated (context backstop) · web foundation: Next.js app in `web/`, tokens, fonts, Figma assets, API client, macOS window shell (wallpaper, window, glass sidebar, toolbar, segmented switch), routing, motion system
-- [ ] T3 · S2–S6 · delegated (parallel) · screen 01 Note editor + inspector tasks, autosave + analyze
-- [ ] T4 · S2–S6 · delegated (parallel) · screen 02 Ask Mimir popover (instruct) + suggestions
+- [x] T3 · S2–S6 · delegated (parallel) · screen 01 Note editor + inspector tasks, autosave + analyze
+- [x] T4 · S2–S6 · delegated (parallel) · screen 02 Ask Mimir popover (instruct) + suggestions
 - [x] T5 · S2–S6 · delegated (parallel) · screen 03 Board with drag-and-drop
 - [ ] T6 · S2–S6 · delegated (parallel) · screen 04 List + task detail inspector
 - [x] T7 · S2–S6 · delegated (parallel) · screen 05 Projects gallery + new project
 - [x] T8 · S2–S5 · delegated (parallel) · screen 06 Settings window (UI; persistence pending)
+- [ ] T9 · S2 S4 S6 · delegated (parallel) · note–task links in task responses, `GET /api/notes/:id/tasks`, `GET /api/ai/info`, and the note inspector wired to them
+- [ ] T10 · S3 S4 S5 · delegated (parallel) · shared polish from wave 1: status-done tokens, lift and scrim tokens, Title style, icon and emoji registry, shake preset, `/settings` without the sidebar, a centered toolbar switch
 
 ## Log
 
@@ -34,3 +36,4 @@ Branch: `feat/frontend` (stacked on `feat/ai-orchestrator`) · Delivery strategy
 - L5 (T8 evidence): Settings window `7f81ea0`. Tests 14/14 (re-run by the parent); the writer ran typecheck, the full suite (89), and the build. Persistence goes to localStorage (pending a backend endpoint), the model status reads "Not checked" (no fake "Connected"), and the suggestion default is "Apply, ask on my edits", matching the backend policy. Pending for the parent after wave 1: a route group so `/settings` renders without `AppShell` (the window floats on the bare desktop, as designed).
 - L6 (T5 evidence): Board `8b3025f`. Board tests 21/21 (re-run by the parent); the writer ran typecheck, the full suite (89), and the build. Live: a mouse drag was persisted, a keyboard move worked, and a forced PATCH failure rolled back with a shake. Pending for the parent after wave 1: a `--primitive-status-done` token (`#7E9A78`, the status tint already in the approved design), registering `status-dot-*`/`icon-more-17` in `icons.ts`, moving the shake into `lib/motion.ts`, a global `--elevation-lift`, and deleting the repo `.playwright-mcp/` folder when all writers finish.
 - L7 (T7 evidence): Projects gallery `4abbfc6`. Projects tests 11/11 (re-run by the parent); the writer ran typecheck, the full suite (89), and the build. Live: favoriting updated the sidebar, archive moved the card, and create made the note and navigated; dev data was restored. Tests were written alongside the code (no RED observed). Pending for the parent: `--primitive-status-done`, `list16` in icons, 📦 in the Emoji map, a Title 20/26 text style, and a scrim token.
+- L8 (T3+T4 evidence): editor + Ask Mimir `1b923d4`. Note and TaskRow tests 29/29 (re-run by the parent); the writer ran typecheck, the full suite (97), and the build. RED was observed (the modules were missing). Live: autosave after 10 s, a 502 analysis shown gracefully with no text lost, and Ask Mimir anchored under the selection with its 502 message. Gap: tasks carry no note links, so the inspector shows every project task and the underlines are mostly missing, and there is no provider name, so T9 was added. Glass blur cannot be verified in Playwright Chromium. Wave 2: T9 and T10 run in parallel on disjoint surfaces; T6 (list + detail) runs after both, because it needs the links and the shared registry.
