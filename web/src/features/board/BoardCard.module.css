@@ -1,0 +1,69 @@
+/* Figma BoardCard `52:478`. */
+.card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  width: 100%;
+  padding: 10px 12px 12px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  box-shadow: var(--elevation-1);
+}
+
+.project {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.initial {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--bg-sunken);
+  color: var(--text-secondary);
+  font-family: var(--font-text);
+  font-size: 10px;
+  font-weight: 510;
+  line-height: 16px;
+}
+
+.secondary {
+  color: var(--text-secondary);
+}
+
+.projectName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ai {
+  display: flex;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.title {
+  width: 100%;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+
+.done .title {
+  color: var(--text-tertiary);
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}

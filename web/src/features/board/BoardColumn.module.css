@@ -1,0 +1,90 @@
+/* Board column (`52:658`). */
+.column {
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  height: 100%;
+  padding: 10px 8px 8px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-muted);
+}
+
+.header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 0 4px 4px 6px;
+}
+
+.dot {
+  display: block;
+  flex-shrink: 0;
+}
+
+.header h2 {
+  white-space: nowrap;
+}
+
+.count {
+  position: relative;
+  display: inline-flex;
+  overflow: hidden;
+  color: var(--text-tertiary);
+}
+
+.countValue {
+  display: inline-block;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.headerButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+}
+
+.headerButton:hover {
+  background: var(--bg-sunken);
+}
+
+.cards {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.item {
+  flex-shrink: 0;
+  border-radius: 10px;
+  touch-action: none;
+  user-select: none;
+}
+
+.item:focus-visible {
+  outline-offset: 2px;
+}
+
+/* The card left behind while its copy is lifted (`52:658` second card, opacity 35%). */
+.source {
+  opacity: 0.35;
+}
+
+/* Drop target `52:825`. */
+.dropTarget {
+  flex-shrink: 0;
+  border: 1.5px dashed var(--border-default);
+  border-radius: 10px;
+}
