@@ -12,6 +12,20 @@ export abstract class DomainError extends Error {
   }
 }
 
+/** The AI provider failed; nothing was applied and the note is unchanged. */
+export class AiUnavailableError extends DomainError {
+  readonly code = 'AI_PROVIDER_ERROR';
+}
+
+/** Another analysis of the same note is still running. */
+export class AnalysisInProgressError extends DomainError {
+  readonly code = 'ANALYSIS_IN_PROGRESS';
+
+  constructor(noteId: string) {
+    super(`Note ${noteId} is already being analyzed`);
+  }
+}
+
 /** The client edited from a revision that is no longer the latest one. */
 export class RevisionConflictError extends DomainError {
   readonly code = 'REVISION_CONFLICT';

@@ -8,7 +8,7 @@ async function main(): Promise<void> {
   loadEnvFile();
   const env = parseEnv();
   const prisma = createPrismaClient(env.DATABASE_URL);
-  const container = buildContainer(prisma);
+  const container = buildContainer(prisma, env);
 
   const localUser = await container.ensureLocalUser.execute({
     name: env.LOCAL_USER_NAME,

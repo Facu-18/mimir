@@ -1,0 +1,101 @@
+import request from 'supertest';
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { AnalysisContext, AnalysisRepository } from '../../src/modules/ai/domain/analysis.js';
+import { createAiModule } from '../../src/modules/ai/index.js';
+import { FakeAiProvider } from '../support/fake-ai-provider.js';
+import { createTestApp } from '../support/test-app.js';
+
+const NOTE_ID = '00000000-0000-4000-8000-0000000000aa';
+
+/** Minimal repository: the full persistence behavior is covered by the Postgres tests. */
+class StubAnalysisRepository implements AnalysisRepository {
+  context: AnalysisContext | null = null;
+  readonly failures: string[] = [];
+
+  async loadContext() {
+    return this.context;
+  }
+  async markAnalyzed() {}
+  async startRun() {
+    return 'run-1';
+  }
+  async failRun(_runId: string, error: string) {
+    this.failures.push(error);
+  }
+  async apply() {
+    return { status: 'applied' as const, created: 1, updated: 0, suggested: 0 };
+  }
+}
+
+function contextAt(revision: number): AnalysisContext {
+  return {
+    note: { id: NOTE_ID, projectId: 'p', content: 'llamar al flete', revision, lastAnalyzedRevision: null, editedAt: new Date() },
+    timezone: 'UTC',
+    currentHash: 'h',
+    lastAnalyzedHash: null,
+    linkedTasks: [],
+    otherTasks: [],
+    pendingSuggestions: [],
+  };
+}
+
+describe('POST /api/notes/:id/analyze', () => {
+  let repository: StubAnalysisRepository;
+  let provider: FakeAiProvider;
+  let app: ReturnType<typeof createTestApp>;
+
+  beforeEach(() => {
+    repository = new StubAnalysisRepository();
+    provider = new FakeAiProvider();
+    app = createTestApp({ modules: [createAiModule({ analyses: repository, provider })] });
+  });
+
+  it('returns the applied outcome', async () => {
+    repository.context = contextAt(1);
+
+    const res = await request(app).post(`/api/notes/${NOTE_ID}/analyze`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ status: 'applied', runId: 'run-1', revision: 1, created: 1, updated: 0, suggested: 0 });
+  });
+
+  it('returns a skipped outcome for an empty note', async () => {
+    repository.context = contextAt(0);
+
+    const res = await request(app).post(`/api/notes/${NOTE_ID}/analyze`);
+
+    expect(res.body).toEqual({ status: 'skipped', reason: 'empty', revision: 0 });
+    expect(provider.prompts).toHaveLength(0);
+  });
+
+  it('answers 502 with the run id when the provider fails', async () => {
+    repository.context = contextAt(1);
+    provider.fail('Anthropic API error 401: invalid x-api-key');
+
+    const res = await request(app).post(`/api/notes/${NOTE_ID}/analyze`);
+
+    expect(res.status).toBe(502);
+    expect(res.body.error).toMatchObject({ code: 'AI_PROVIDER_ERROR', details: { runId: 'run-1' } });
+    expect(repository.failures).toEqual(['Anthropic API error 401: invalid x-api-key']);
+  });
+
+  it('answers 404 for a missing note and 400 for an invalid id', async () => {
+    expect((await request(app).post(`/api/notes/${NOTE_ID}/analyze`)).status).toBe(404);
+    expect((await request(app).post('/api/notes/nope/analyze')).status).toBe(400);
+  });
+
+  it('answers 409 while the same note is being analyzed', async () => {
+    repository.context = contextAt(1);
+    let release!: () => void;
+    provider.beforeReply = () => new Promise<void>((resolve) => (release = resolve));
+
+    const first = request(app).post(`/api/notes/${NOTE_ID}/analyze`).then((r) => r);
+    await expect.poll(() => provider.prompts.length).toBe(1);
+    const second = await request(app).post(`/api/notes/${NOTE_ID}/analyze`);
+    release();
+
+    expect(second.status).toBe(409);
+    expect(second.body.error.code).toBe('ANALYSIS_IN_PROGRESS');
+    expect((await first).status).toBe(200);
+  });
+});

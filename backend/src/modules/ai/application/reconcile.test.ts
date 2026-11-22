@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vitest';
+import type { AnalysisContext, ContextTask } from '../domain/analysis.js';
+import type { AiOperation } from './ai-operations.js';
+import { normalizeTitle, reconcile } from './reconcile.js';
+
+function task(overrides: Partial<ContextTask> = {}): ContextTask {
+  return {
+    id: 'ai-task',
+    title: 'Llamar al flete',
+    description: null,
+    dueDate: null,
+    dueTime: null,
+    priority: null,
+    status: 'PENDING',
+    source: 'AI',
+    manuallyEditedAt: null,
+    sourceExcerpt: 'llamar al flete',
+    ...overrides,
+  };
+}
+
+function context(overrides: Partial<AnalysisContext> = {}): AnalysisContext {
+  return {
+    note: {
+      id: 'note',
+      projectId: 'project',
+      content: '',
+      revision: 2,
+      lastAnalyzedRevision: 1,
+      editedAt: new Date('2026-11-22T13:00:00.000Z'),
+    },
+    timezone: 'UTC',
+    currentHash: 'b',
+    lastAnalyzedHash: 'a',
+    linkedTasks: [],
+    otherTasks: [],
+    pendingSuggestions: [],
+    ...overrides,
+  };
+}
+
+function create(overrides: Partial<Extract<AiOperation, { type: 'create' }>> = {}): AiOperation {
+  return {
+    type: 'create',
+    title: 'Comprar cajas',
+    description: null,
+    dueDate: null,
+    dueTime: null,
+    priority: null,
+    sourceExcerpt: 'comprar cajas mañana',
+    ...overrides,
+  };
+}
+
+function update(overrides: Partial<Extract<AiOperation, { type: 'update' }>> = {}): AiOperation {
+  return {
+    type: 'update',
+    taskId: 'ai-task',
+    title: null,
+    description: null,
+    dueDate: '2026-11-26',
+    dueTime: null,
+    priority: null,
+    sourceExcerpt: 'llamar al flete el jueves',
+    ...overrides,
+  };
+}
+
+describe('reconcile', () => {
+  it('creates new tasks with sanitized fields and keeps absent ones empty', () => {
+    const plan = reconcile(
+      [create({ title: '  Comprar cajas ', dueDate: '2026-11-23', dueTime: '9:00', description: '   ' })],
+      context(),
+    );
+
+    expect(plan.creates).toEqual([
+      {
+        title: 'Comprar cajas',
+        description: null,
+        dueDate: '2026-11-23',
+        dueTime: null,
+        priority: null,
+        sourceExcerpt: 'comprar cajas mañana',
+      },
+    ]);
+  });
+
+  it('never creates a duplicate of an existing or already planned task', () => {
+    const plan = reconcile(
+      [create({ title: 'LLAMAR al flete!' }), create({ title: 'Pagar luz' }), create({ title: 'pagar  luz' })],
+      context({ otherTasks: [task({ id: 'manual', source: 'MANUAL', sourceExcerpt: null })] }),
+    );
+
+    expect(plan.creates.map((c) => c.title)).toEqual(['Pagar luz']);
+    expect(plan.ignored).toBe(2);
+  });
+
+  it('applies updates to AI-owned tasks directly, keeping only real changes', () => {
+    const plan = reconcile([update({ title: 'Llamar al flete' })], context({ linkedTasks: [task()] }));
+
+    expect(plan.updates).toEqual([
+      { taskId: 'ai-task', changes: { dueDate: '2026-11-26' }, sourceExcerpt: 'llamar al flete el jueves' },
+    ]);
+    expect(plan.suggestions).toEqual([]);
+  });
+
+  it('turns updates to manually edited or manual tasks into suggestions', () => {
+    const edited = task({ id: 'edited', manuallyEditedAt: new Date() });
+    const manual = task({ id: 'manual', title: 'Pagar luz', source: 'MANUAL' });
+
+    const plan = reconcile(
+      [update({ taskId: 'edited' }), update({ taskId: 'manual' })],
+      context({ linkedTasks: [edited, manual] }),
+    );
+
+    expect(plan.updates).toEqual([]);
+    expect(plan.suggestions.map((s) => [s.kind, s.taskId, s.changes])).toEqual([
+      ['UPDATE', 'edited', { dueDate: '2026-11-26' }],
+      ['UPDATE', 'manual', { dueDate: '2026-11-26' }],
+    ]);
+  });
+
+  it('ignores updates to tasks not linked to the note, unchanged values, and repeated updates', () => {
+    const plan = reconcile(
+      [
+        update({ taskId: 'not-linked' }),
+        update({ dueDate: null }),
+        update(),
+        update({ dueDate: '2026-11-27' }),
+      ],
+      context({ linkedTasks: [task()], otherTasks: [task({ id: 'not-linked', title: 'Otra' })] }),
+    );
+
+    expect(plan.updates).toHaveLength(1);
+    expect(plan.ignored).toBe(3);
+  });
+
+  it('never clears a field: null in an update keeps the current value', () => {
+    const plan = reconcile(
+      [update({ dueDate: null, dueTime: null, priority: 'HIGH' })],
+      context({ linkedTasks: [task({ dueDate: '2026-11-26', dueTime: '09:00' })] }),
+    );
+
+    expect(plan.updates[0]?.changes).toEqual({ priority: 'HIGH' });
+  });
+
+  it('turns unlinks into suggestions and never deletes', () => {
+    const plan = reconcile(
+      [{ type: 'unlink', taskId: 'ai-task', reason: 'Ya no está en la nota' }],
+      context({ linkedTasks: [task()] }),
+    );
+
+    expect(plan.suggestions).toEqual([
+      { kind: 'UNLINK', taskId: 'ai-task', changes: null, reason: 'Ya no está en la nota', sourceExcerpt: null },
+    ]);
+  });
+
+  it('keeps review flags, dropping task ids that are not in the context', () => {
+    const plan = reconcile(
+      [{ type: 'review', taskId: 'invented-id', reason: 'Fecha ambigua' }],
+      context({ linkedTasks: [task()] }),
+    );
+
+    expect(plan.suggestions).toEqual([
+      { kind: 'REVIEW', taskId: null, changes: null, reason: 'Fecha ambigua', sourceExcerpt: null },
+    ]);
+  });
+
+  it('does not repeat a suggestion that is already pending', () => {
+    const edited = task({ manuallyEditedAt: new Date() });
+
+    const plan = reconcile(
+      [update(), { type: 'review', taskId: null, reason: 'Otra razón' }],
+      context({
+        linkedTasks: [edited],
+        pendingSuggestions: [
+          { kind: 'UPDATE', taskId: 'ai-task', changes: { dueDate: '2026-11-26' } },
+          { kind: 'REVIEW', taskId: null, changes: null },
+        ],
+      }),
+    );
+
+    expect(plan.suggestions).toEqual([]);
+    expect(plan.ignored).toBe(2);
+  });
+});
+
+describe('normalizeTitle', () => {
+  it('ignores case, accents, punctuation, and spacing', () => {
+    expect(normalizeTitle('  Llamá al FLETE!! ')).toBe(normalizeTitle('llama al flete'));
+  });
+});

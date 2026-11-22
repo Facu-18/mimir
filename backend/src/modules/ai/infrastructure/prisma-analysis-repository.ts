@@ -1,0 +1,171 @@
+import { Prisma, type Task as TaskRow } from '../../../generated/prisma/client.js';
+import { fromDbDate, toDbDate } from '../../../shared/infrastructure/calendar-date.js';
+import type { PrismaClient } from '../../../shared/infrastructure/prisma.js';
+import type {
+  AnalysisContext,
+  AnalysisPlan,
+  AnalysisRepository,
+  ApplyOutcome,
+  ContextTask,
+  PendingSuggestion,
+  RunMetrics,
+  RunStart,
+  TaskFieldChanges,
+} from '../domain/analysis.js';
+
+const MAX_OTHER_TASKS = 200;
+
+export class PrismaAnalysisRepository implements AnalysisRepository {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  async loadContext(userId: string, noteId: string): Promise<AnalysisContext | null> {
+    const note = await this.prisma.note.findFirst({
+      where: { id: noteId, project: { userId } },
+      include: { project: { select: { user: { select: { timezone: true } } } } },
+    });
+    if (!note) return null;
+
+    const wanted = [note.revision, ...(note.lastAnalyzedRevision === null ? [] : [note.lastAnalyzedRevision])];
+    const [revisions, links, others, pending] = await Promise.all([
+      this.prisma.noteRevision.findMany({ where: { noteId, revision: { in: wanted } } }),
+      this.prisma.noteTaskLink.findMany({ where: { noteId }, include: { task: true }, orderBy: { createdAt: 'asc' } }),
+      this.prisma.task.findMany({
+        where: { projectId: note.projectId, noteLinks: { none: { noteId } } },
+        orderBy: { createdAt: 'asc' },
+        take: MAX_OTHER_TASKS,
+      }),
+      this.prisma.taskSuggestion.findMany({
+        where: { noteId, status: 'PENDING' },
+        select: { kind: true, taskId: true, changes: true },
+      }),
+    ]);
+    const current = revisions.find((r) => r.revision === note.revision);
+    const analyzed = revisions.find((r) => r.revision === note.lastAnalyzedRevision);
+
+    return {
+      note: {
+        id: note.id,
+        projectId: note.projectId,
+        content: note.content,
+        revision: note.revision,
+        lastAnalyzedRevision: note.lastAnalyzedRevision,
+        // note.updatedAt also moves when an analysis is recorded, so use the revision's time.
+        editedAt: current?.createdAt ?? note.updatedAt,
+      },
+      timezone: note.project.user.timezone,
+      currentHash: current?.contentHash ?? null,
+      lastAnalyzedHash: analyzed?.contentHash ?? null,
+      linkedTasks: links.map((link) => toContextTask(link.task, link.sourceExcerpt)),
+      otherTasks: others.map((task) => toContextTask(task, null)),
+      pendingSuggestions: pending.map(
+        (s): PendingSuggestion => ({ kind: s.kind, taskId: s.taskId, changes: (s.changes as TaskFieldChanges | null) ?? null }),
+      ),
+    };
+  }
+
+  async markAnalyzed(noteId: string, revision: number): Promise<void> {
+    await this.prisma.note.updateMany({ where: { id: noteId, revision }, data: { lastAnalyzedRevision: revision } });
+  }
+
+  async startRun(run: RunStart): Promise<string> {
+    const created = await this.prisma.aiAnalysisRun.create({ data: { ...run, status: 'PENDING' }, select: { id: true } });
+    return created.id;
+  }
+
+  async failRun(runId: string, error: string, metrics: RunMetrics): Promise<void> {
+    await this.prisma.aiAnalysisRun.update({ where: { id: runId }, data: { status: 'FAILED', error, ...metrics } });
+  }
+
+  apply(
+    runId: string,
+    noteId: string,
+    projectId: string,
+    revision: number,
+    plan: AnalysisPlan,
+    metrics: RunMetrics,
+  ): Promise<ApplyOutcome> {
+    return this.prisma.$transaction(async (tx) => {
+      // Lock the note row: a concurrent save waits until this commits, and a save that
+      // already committed shows up here as a newer revision.
+      const [locked] = await tx.$queryRaw<{ revision: number }[]>`
+        SELECT revision FROM notes WHERE id = ${noteId}::uuid FOR UPDATE`;
+      if (!locked || locked.revision !== revision) {
+        await tx.aiAnalysisRun.update({
+          where: { id: runId },
+          data: { status: 'DISCARDED', error: 'Note changed during analysis', ...metrics },
+        });
+        return { status: 'stale', created: 0, updated: 0, suggested: 0 };
+      }
+
+      for (const create of plan.creates) {
+        const { sourceExcerpt, dueDate, ...fields } = create;
+        await tx.task.create({
+          data: {
+            ...fields,
+            dueDate: toDbDate(dueDate),
+            projectId,
+            source: 'AI',
+            noteLinks: { create: { noteId, sourceExcerpt } },
+          },
+        });
+      }
+
+      const suggestions = [...plan.suggestions];
+      let updated = 0;
+      for (const update of plan.updates) {
+        // Re-check ownership under the transaction: a manual edit may have landed meanwhile.
+        const { count } = await tx.task.updateMany({
+          where: { id: update.taskId, projectId, source: 'AI', manuallyEditedAt: null },
+          data: toTaskData(update.changes),
+        });
+        if (count === 1) {
+          updated += 1;
+          await tx.noteTaskLink.updateMany({
+            where: { noteId, taskId: update.taskId },
+            data: { sourceExcerpt: update.sourceExcerpt },
+          });
+        } else {
+          suggestions.push({ kind: 'UPDATE', taskId: update.taskId, changes: update.changes, reason: null, sourceExcerpt: update.sourceExcerpt });
+        }
+      }
+
+      if (suggestions.length > 0) {
+        await tx.taskSuggestion.createMany({
+          data: suggestions.map((s) => ({
+            noteId,
+            analysisRunId: runId,
+            taskId: s.taskId,
+            kind: s.kind,
+            changes: s.changes ? (s.changes as Prisma.InputJsonValue) : Prisma.DbNull,
+            reason: s.reason,
+            sourceExcerpt: s.sourceExcerpt,
+          })),
+        });
+      }
+
+      await tx.note.update({ where: { id: noteId }, data: { lastAnalyzedRevision: revision } });
+      await tx.aiAnalysisRun.update({ where: { id: runId }, data: { status: 'SUCCEEDED', ...metrics } });
+      return { status: 'applied', created: plan.creates.length, updated, suggested: suggestions.length };
+    });
+  }
+}
+
+function toContextTask(task: TaskRow, sourceExcerpt: string | null): ContextTask {
+  return {
+    id: task.id,
+    title: task.title,
+    description: task.description,
+    dueDate: fromDbDate(task.dueDate),
+    dueTime: task.dueTime,
+    priority: task.priority,
+    status: task.status,
+    source: task.source,
+    manuallyEditedAt: task.manuallyEditedAt,
+    sourceExcerpt,
+  };
+}
+
+function toTaskData(changes: TaskFieldChanges): Prisma.TaskUpdateManyMutationInput {
+  const { dueDate, ...rest } = changes;
+  return dueDate === undefined ? rest : { ...rest, dueDate: toDbDate(dueDate) };
+}

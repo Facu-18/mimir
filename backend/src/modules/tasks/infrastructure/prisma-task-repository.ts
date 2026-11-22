@@ -1,4 +1,5 @@
 import { Prisma, type Task as TaskRow } from '../../../generated/prisma/client.js';
+import { fromDbDate, toDbDate } from '../../../shared/infrastructure/calendar-date.js';
 import type { PrismaClient } from '../../../shared/infrastructure/prisma.js';
 import type { NewTask, Task, TaskChanges, TaskFilter, TaskRepository } from '../domain/task.js';
 
@@ -45,11 +46,6 @@ export class PrismaTaskRepository implements TaskRepository {
   }
 }
 
-/** `@db.Date` columns round-trip through a JS Date at UTC midnight. */
-function toDbDate(date: string | null): Date | null {
-  return date === null ? null : new Date(`${date}T00:00:00.000Z`);
-}
-
 function toTask(row: TaskRow): Task {
-  return { ...row, dueDate: row.dueDate ? row.dueDate.toISOString().slice(0, 10) : null };
+  return { ...row, dueDate: fromDbDate(row.dueDate) };
 }

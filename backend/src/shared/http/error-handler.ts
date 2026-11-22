@@ -5,6 +5,8 @@ import { type ErrorBody, ValidationError } from './http-error.js';
 const STATUS_BY_DOMAIN_CODE: Record<string, number> = {
   NOT_FOUND: 404,
   REVISION_CONFLICT: 409,
+  ANALYSIS_IN_PROGRESS: 409,
+  AI_PROVIDER_ERROR: 502,
 };
 
 export const notFoundHandler: RequestHandler = (req, res) => {

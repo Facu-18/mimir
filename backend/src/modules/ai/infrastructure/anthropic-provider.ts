@@ -49,7 +49,9 @@ export class AnthropicProvider implements AiProvider {
       if (error instanceof Anthropic.APIError) {
         throw new AiProviderError(`Anthropic API error ${error.status ?? ''}: ${error.message}`, { cause: error });
       }
-      throw new AiProviderError('Anthropic request failed', { cause: error });
+      // For example a missing API key, which the SDK reports before any request is sent.
+      const detail = error instanceof Error ? `: ${error.message}` : '';
+      throw new AiProviderError(`Anthropic request failed${detail}`, { cause: error });
     }
 
     if (response.stop_reason === 'refusal') throw new AiProviderError('The model declined to analyze this note');
