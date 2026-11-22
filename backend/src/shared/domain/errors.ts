@@ -26,6 +26,15 @@ export class AnalysisInProgressError extends DomainError {
   }
 }
 
+/** The suggestion was already accepted or rejected. */
+export class SuggestionResolvedError extends DomainError {
+  readonly code = 'SUGGESTION_RESOLVED';
+
+  constructor(id: string) {
+    super(`Suggestion ${id} was already resolved`);
+  }
+}
+
 /** The client edited from a revision that is no longer the latest one. */
 export class RevisionConflictError extends DomainError {
   readonly code = 'REVISION_CONFLICT';
