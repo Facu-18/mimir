@@ -5,7 +5,7 @@ import { notesApi } from '@/lib/api/endpoints';
 import { ApiError } from '@/lib/api/http';
 import type { SavedNote } from '@/lib/api/types';
 
-/** README §5: analyze 10 s after the last edit. The save runs at the same moment. */
+/** README §5: analyze 10 s after the last edit (the default; Settings can change it). The save runs at the same moment. */
 export const AUTOSAVE_DELAY_MS = 10_000;
 
 export type SaveState = 'idle' | 'saving' | 'saved' | 'error';
@@ -16,6 +16,8 @@ export interface NoteAutosaveOptions {
   noteId: string;
   initialContent: string;
   initialRevision: number;
+  /** How long to wait after the last edit before saving. A new value applies from the next edit. */
+  delayMs?: number;
   /** Called after a save that created a new revision (the trigger for analysis). */
   onContentSaved?: (note: SavedNote) => void;
   /** Called after every successful save, changed or not, to refresh caches. */
@@ -40,7 +42,14 @@ export interface NoteAutosave {
  * REVISION_CONFLICT it refetches the note and saves the user's text again on the new revision, so
  * typed text is never lost. Any other failure keeps the text dirty for the next save.
  */
-export function useNoteAutosave({ noteId, initialContent, initialRevision, onContentSaved, onSaved }: NoteAutosaveOptions): NoteAutosave {
+export function useNoteAutosave({
+  noteId,
+  initialContent,
+  initialRevision,
+  delayMs = AUTOSAVE_DELAY_MS,
+  onContentSaved,
+  onSaved,
+}: NoteAutosaveOptions): NoteAutosave {
   const [content, setContentState] = useState(initialContent);
   const [saveState, setSaveState] = useState<SaveState>('idle');
   const [revision, setRevision] = useState(initialRevision);
@@ -52,8 +61,10 @@ export function useNoteAutosave({ noteId, initialContent, initialRevision, onCon
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlightRef = useRef<Promise<SaveOutcome> | null>(null);
   const callbacksRef = useRef({ onContentSaved, onSaved });
+  const delayRef = useRef(delayMs);
   useEffect(() => {
     callbacksRef.current = { onContentSaved, onSaved };
+    delayRef.current = delayMs;
   });
 
   const clearTimer = () => {
@@ -114,7 +125,7 @@ export function useNoteAutosave({ noteId, initialContent, initialRevision, onCon
     contentRef.current = next;
     setContentState(next);
     clearTimer();
-    timerRef.current = setTimeout(() => void saveRef.current(), AUTOSAVE_DELAY_MS);
+    timerRef.current = setTimeout(() => void saveRef.current(), delayRef.current);
   }, []);
 
   const dirty = content !== savedContent;

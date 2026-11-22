@@ -1,46 +1,37 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_SETTINGS, parseSettings } from './settings-model';
-import { SETTINGS_STORAGE_KEY, useSettings } from './use-settings';
+import { SETTINGS_STORAGE_KEY, useAnalyzeDelayMs, useSettings } from './use-settings';
 
-afterEach(() => window.localStorage.clear());
+afterEach(() => {
+  vi.restoreAllMocks();
+  window.localStorage.clear();
+});
 
 describe('useSettings', () => {
-  it('starts from the design defaults, with the backend suggestion policy', () => {
+  it('starts from the README default delay of 10 seconds', () => {
     const { result } = renderHook(() => useSettings());
-    expect(result.current.settings).toEqual(DEFAULT_SETTINGS);
-    expect(result.current.settings).toMatchObject({
-      model: 'claude-haiku',
-      analyzeDelaySeconds: 10,
-      fullReviewEvery: 5,
-      suggestionPolicy: 'auto-with-safeguard',
-      neverOverwriteManualEdits: true,
-      keepOriginalDatePhrase: true,
-      deleteTasksWithText: false,
-    });
+    expect(result.current.settings).toEqual({ analyzeDelaySeconds: 10 });
   });
 
   it('persists an update and loads it on the next mount', () => {
     const first = renderHook(() => useSettings());
-    act(() => first.result.current.update({ model: 'qwen-local', deleteTasksWithText: true }));
-    expect(first.result.current.settings.model).toBe('qwen-local');
-    expect(JSON.parse(window.localStorage.getItem(SETTINGS_STORAGE_KEY) ?? '{}')).toMatchObject({
-      model: 'qwen-local',
-      deleteTasksWithText: true,
-    });
+    act(() => first.result.current.update({ analyzeDelaySeconds: 30 }));
+    expect(first.result.current.settings.analyzeDelaySeconds).toBe(30);
+    expect(JSON.parse(window.localStorage.getItem(SETTINGS_STORAGE_KEY) ?? '{}')).toEqual({ analyzeDelaySeconds: 30 });
     first.unmount();
 
     const second = renderHook(() => useSettings());
-    expect(second.result.current.settings).toEqual({ ...DEFAULT_SETTINGS, model: 'qwen-local', deleteTasksWithText: true });
+    expect(second.result.current.settings).toEqual({ analyzeDelaySeconds: 30 });
   });
 
-  it('keeps earlier changes when updates follow each other', () => {
+  it('reads an old stored value that still has the removed fields', () => {
+    window.localStorage.setItem(
+      SETTINGS_STORAGE_KEY,
+      JSON.stringify({ model: 'qwen-local', analyzeDelaySeconds: 60, fullReviewEvery: 3, deleteTasksWithText: true }),
+    );
     const { result } = renderHook(() => useSettings());
-    act(() => {
-      result.current.update({ analyzeDelaySeconds: 30 });
-      result.current.update({ fullReviewEvery: 10 });
-    });
-    expect(result.current.settings).toMatchObject({ analyzeDelaySeconds: 30, fullReviewEvery: 10 });
+    expect(result.current.settings).toEqual({ analyzeDelaySeconds: 60 });
   });
 
   it('falls back to the defaults when the stored value is corrupt', () => {
@@ -58,16 +49,30 @@ describe('useSettings', () => {
     });
     const { result } = renderHook(() => useSettings());
     expect(result.current.settings).toEqual(DEFAULT_SETTINGS);
-    act(() => result.current.update({ keepOriginalDatePhrase: false }));
-    expect(result.current.settings.keepOriginalDatePhrase).toBe(false);
+    act(() => result.current.update({ analyzeDelaySeconds: 5 }));
+    expect(result.current.settings.analyzeDelaySeconds).toBe(5);
+  });
+});
+
+describe('useAnalyzeDelayMs', () => {
+  it('is 10 s by default and follows the stored setting', () => {
+    expect(renderHook(() => useAnalyzeDelayMs()).result.current).toBe(10_000);
+    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ analyzeDelaySeconds: 30 }));
+    expect(renderHook(() => useAnalyzeDelayMs()).result.current).toBe(30_000);
+  });
+
+  it('changes as soon as the setting is updated', () => {
+    const delay = renderHook(() => useAnalyzeDelayMs());
+    const settings = renderHook(() => useSettings());
+    act(() => settings.result.current.update({ analyzeDelaySeconds: 60 }));
+    expect(delay.result.current).toBe(60_000);
   });
 });
 
 describe('parseSettings', () => {
-  it('keeps valid fields and resets invalid ones to their defaults', () => {
-    expect(
-      parseSettings({ model: 'gpt', analyzeDelaySeconds: 60, fullReviewEvery: 7, suggestionPolicy: 'ask-first', deleteTasksWithText: 'yes' }),
-    ).toEqual({ ...DEFAULT_SETTINGS, analyzeDelaySeconds: 60, suggestionPolicy: 'ask-first' });
+  it('keeps a valid delay and resets an invalid one to the default', () => {
+    expect(parseSettings({ analyzeDelaySeconds: 60 })).toEqual({ analyzeDelaySeconds: 60 });
+    expect(parseSettings({ analyzeDelaySeconds: 7 })).toEqual(DEFAULT_SETTINGS);
   });
 
   it('returns the defaults for a value that is not an object', () => {

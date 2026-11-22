@@ -7,6 +7,7 @@ import { useAiInfo, useNoteTasks, useProjects } from '@/lib/api/hooks';
 import { ApiError } from '@/lib/api/http';
 import { queryKeys } from '@/lib/api/query-keys';
 import type { Note, Project, Suggestion, Task } from '@/lib/api/types';
+import { useAnalyzeDelayMs } from '@/features/settings/use-settings';
 import { PagePlaceholder } from '@/features/shell/PagePlaceholder';
 import { usePageToolbar } from '@/features/shell/toolbar/toolbar-context';
 import { DEFAULT_PROJECT_EMOJI } from '@/shared/ui/emoji/Emoji';
@@ -57,10 +58,15 @@ function useProjectNote(projectId: string, newTitle: string | null | undefined) 
   });
 
   const needsNote = notes.isSuccess && notes.data.length === 0 && newTitle !== undefined;
-  const { mutate, isIdle } = create;
+  const { mutate } = create;
+  // One create per project: StrictMode runs effects twice in development, and `isIdle` is still
+  // true on the second run, so a ref (which survives that re-run) remembers the create was sent.
+  const createdForRef = useRef<string | null>(null);
   useEffect(() => {
-    if (needsNote && isIdle) mutate(newTitle ?? null);
-  }, [needsNote, isIdle, mutate, newTitle]);
+    if (!needsNote || createdForRef.current === projectId) return;
+    createdForRef.current = projectId;
+    mutate(newTitle ?? null);
+  }, [needsNote, mutate, newTitle, projectId]);
 
   const failure = notes.error ?? create.error;
   const error = failure
@@ -165,10 +171,12 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
 
   // Saving for an instruction must not start an analysis: both share the server's note lock.
   const holdAnalysisRef = useRef(false);
+  const analyzeDelayMs = useAnalyzeDelayMs();
   const autosave = useNoteAutosave({
     noteId: note.id,
     initialContent: note.content,
     initialRevision: note.revision,
+    delayMs: analyzeDelayMs,
     onSaved: ({ changed: _changed, ...saved }) =>
       queryClient.setQueryData<Note[]>(notesKey, (list) => list?.map((item) => (item.id === saved.id ? saved : item))),
     onContentSaved: () => {

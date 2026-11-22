@@ -13,10 +13,12 @@ export interface ToggleProps {
   onChange: (checked: boolean) => void;
   /** The accessible name; the visible label lives in the row next to it. */
   label: string;
+  /** Locked: shown with the native disabled look, not focusable, and ignores clicks. */
+  disabled?: boolean;
 }
 
 /** The macOS switch: the knob springs across and the track color fades. */
-export function Toggle({ checked, onChange, label }: ToggleProps) {
+export function Toggle({ checked, onChange, label, disabled = false }: ToggleProps) {
   const spring = useSpring('bouncy');
   return (
     <button
@@ -24,6 +26,8 @@ export function Toggle({ checked, onChange, label }: ToggleProps) {
       role="switch"
       aria-checked={checked}
       aria-label={label}
+      aria-disabled={disabled || undefined}
+      disabled={disabled}
       className={cx(styles.track, checked && styles.on)}
       onClick={() => onChange(!checked)}
     >

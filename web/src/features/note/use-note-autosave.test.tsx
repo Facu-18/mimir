@@ -78,6 +78,26 @@ describe('useNoteAutosave', () => {
     expect(onContentSaved).toHaveBeenCalledTimes(1);
   });
 
+  it('waits for the delay it is given, and picks up a new delay for the next edit', async () => {
+    const fetchMock = stubFetch(() => json(200, { ...note('Hola mundo', 4), changed: true }));
+    const hook = renderHook(({ delayMs }) => useNoteAutosave({ noteId: NOTE_ID, initialContent: 'Hola', initialRevision: 3, delayMs }), {
+      initialProps: { delayMs: 30_000 },
+    });
+
+    act(() => hook.result.current.setContent('Hola mundo'));
+    await act(async () => vi.advanceTimersByTime(AUTOSAVE_DELAY_MS));
+    expect(puts(fetchMock)).toHaveLength(0);
+    await act(async () => vi.advanceTimersByTime(20_000));
+    await settle();
+    expect(puts(fetchMock)).toHaveLength(1);
+
+    hook.rerender({ delayMs: 5_000 });
+    act(() => hook.result.current.setContent('Hola mundo!'));
+    await act(async () => vi.advanceTimersByTime(5_000));
+    await settle();
+    expect(puts(fetchMock)).toHaveLength(2);
+  });
+
   it('saves immediately on flush and skips the request when nothing changed', async () => {
     const fetchMock = stubFetch(() => json(200, { ...note('Hola!', 4), changed: true }));
     const { hook } = setup();

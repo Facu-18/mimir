@@ -13,22 +13,36 @@ export interface ProviderCardProps {
   iconSrc: string;
   status: string;
   selected: boolean;
-  onSelect: () => void;
+  /** Not selectable: shown with the native disabled look and skipped by the keyboard. */
+  disabled?: boolean;
+  onSelect?: () => void;
   /** Arrow keys move the choice to the previous or next card, as in a native radio group. */
-  onArrow: (direction: 1 | -1) => void;
+  onArrow?: (direction: 1 | -1) => void;
+  /** Whether Tab reaches this card (the checked card of a radio group, or its first enabled one). */
+  focusable?: boolean;
 }
 
 /** A provider radio card (`Provider/Claude Haiku` `61:1337`): the ring, dot and tile animate on select. */
-export function ProviderCard({ name, description, iconSrc, status, selected, onSelect, onArrow }: ProviderCardProps) {
+export function ProviderCard({
+  name,
+  description,
+  iconSrc,
+  status,
+  selected,
+  disabled = false,
+  onSelect,
+  onArrow,
+  focusable = selected,
+}: ProviderCardProps) {
   const spring = useSpring('bouncy');
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
       event.preventDefault();
-      onArrow(1);
+      onArrow?.(1);
     } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
       event.preventDefault();
-      onArrow(-1);
+      onArrow?.(-1);
     }
   };
 
@@ -37,7 +51,9 @@ export function ProviderCard({ name, description, iconSrc, status, selected, onS
       type="button"
       role="radio"
       aria-checked={selected}
-      tabIndex={selected ? 0 : -1}
+      aria-disabled={disabled || undefined}
+      disabled={disabled}
+      tabIndex={focusable && !disabled ? 0 : -1}
       className={cx(styles.card, selected && styles.selected)}
       onClick={onSelect}
       onKeyDown={onKeyDown}

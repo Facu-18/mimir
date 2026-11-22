@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -14,17 +15,33 @@ function openedFromAnotherPage(opened: boolean) {
   vi.spyOn(window.history, 'length', 'get').mockReturnValue(opened ? 2 : 1);
 }
 
+function renderScreen() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <SettingsScreen />
+    </QueryClientProvider>,
+  );
+}
+
 describe('SettingsScreen', () => {
   beforeEach(() => {
     router.back.mockReset();
     router.push.mockReset();
   });
 
-  afterEach(() => window.localStorage.clear());
+  beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn<typeof fetch>(() => Promise.resolve(new Response(JSON.stringify({ provider: 'anthropic', model: 'claude-haiku-5-5' }), { status: 200, headers: { 'Content-Type': 'application/json' } }))));
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.localStorage.clear();
+  });
 
   it('goes back when Escape is pressed', async () => {
     openedFromAnotherPage(true);
-    render(<SettingsScreen />);
+    renderScreen();
 
     await userEvent.keyboard('{Escape}');
 
@@ -34,7 +51,7 @@ describe('SettingsScreen', () => {
 
   it('goes back when the red close light is clicked', async () => {
     openedFromAnotherPage(true);
-    render(<SettingsScreen />);
+    renderScreen();
 
     await userEvent.click(screen.getByRole('button', { name: 'Close Settings' }));
 
@@ -43,7 +60,7 @@ describe('SettingsScreen', () => {
 
   it('goes home when Settings was opened directly', async () => {
     openedFromAnotherPage(false);
-    render(<SettingsScreen />);
+    renderScreen();
 
     await userEvent.keyboard('{Escape}');
 
@@ -53,7 +70,7 @@ describe('SettingsScreen', () => {
 
   it('lets Escape close an open popup menu without leaving Settings', async () => {
     openedFromAnotherPage(true);
-    render(<SettingsScreen />);
+    renderScreen();
     const popup = screen.getByRole('button', { name: 'Analyze after I stop typing' });
     await userEvent.click(popup);
     expect(popup).toHaveAttribute('aria-expanded', 'true');

@@ -13,13 +13,15 @@ export interface PopupButtonProps<T extends string | number> {
   onChange: (value: T) => void;
   /** The accessible name; the visible label lives in the row next to it. */
   label: string;
+  /** Locked: shown with the native disabled look, not focusable, and never opens. */
+  disabled?: boolean;
 }
 
 /**
  * The macOS popup button (`Popup` `61:1374`): shows the current choice and opens a menu that
  * scales and fades out of the button.
  */
-export function PopupButton<T extends string | number>({ value, options, onChange, label }: PopupButtonProps<T>) {
+export function PopupButton<T extends string | number>({ value, options, onChange, label, disabled = false }: PopupButtonProps<T>) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -75,6 +77,8 @@ export function PopupButton<T extends string | number>({ value, options, onChang
         type="button"
         className={`text-body ${styles.button}`}
         aria-label={label}
+        aria-disabled={disabled || undefined}
+        disabled={disabled}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}

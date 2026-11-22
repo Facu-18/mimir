@@ -63,3 +63,14 @@
   font-size: 12px;
   text-align: center;
 }
+
+/* Locked: the native disabled look, dimmed and inert. */
+.button:disabled {
+  color: var(--text-tertiary);
+  cursor: default;
+  opacity: 0.6;
+}
+
+.button:disabled:active {
+  background: var(--bg-surface);
+}

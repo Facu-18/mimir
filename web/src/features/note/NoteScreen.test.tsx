@@ -1,9 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MotionConfig } from 'motion/react';
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { SETTINGS_STORAGE_KEY } from '@/features/settings/use-settings';
 import { ToolbarProvider, useToolbarConfig } from '@/features/shell/toolbar/toolbar-context';
+import { queryKeys } from '@/lib/api/query-keys';
 import { NoteScreen } from './NoteScreen';
 
 const CONTENT = 'Mañana tengo que implementar la feature. El jueves debo ajustar el frontend de Darío.';
@@ -70,7 +73,9 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
+  window.localStorage.clear();
 });
 
 /** Stands in for the shell toolbar: its subtitle and primary action. */
@@ -88,9 +93,10 @@ function ToolbarProbe() {
   );
 }
 
-function renderScreen() {
+function renderScreen({ strict = false, seed }: { strict?: boolean; seed?: (client: QueryClient) => void } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  seed?.(client);
+  const tree = (
     <QueryClientProvider client={client}>
       <MotionConfig transition={{ duration: 0 }} reducedMotion="always">
         <ToolbarProvider>
@@ -98,8 +104,9 @@ function renderScreen() {
           <NoteScreen projectId="p1" />
         </ToolbarProvider>
       </MotionConfig>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  return render(strict ? <StrictMode>{tree}</StrictMode> : tree);
 }
 
 async function selectText(text: string) {
@@ -264,5 +271,47 @@ describe('NoteScreen', () => {
     await waitFor(() => expect(calls.some((call) => call.key === 'POST /api/notes/n1/analyze')).toBe(true));
     const put = calls.find((call) => call.key === 'PUT /api/notes/n1/content');
     expect(put?.body).toEqual({ content: `${CONTENT} Hola`, baseRevision: 2 });
+  });
+
+  it('creates exactly one note for a project without notes, even under StrictMode', async () => {
+    let notes: unknown[] = [];
+    routes['GET /api/projects/p1/notes'] = () => ({ status: 200, body: { data: notes } });
+    routes['POST /api/projects/p1/notes'] = () => {
+      notes = [note];
+      return { status: 201, body: note };
+    };
+    // Other screens (the gallery) cache each project's notes, so the note is missing on the first render.
+    renderScreen({
+      strict: true,
+      seed: (client) => {
+        client.setQueryData(queryKeys.projects.list({}), [project]);
+        client.setQueryData(queryKeys.notes.byProject('p1'), []);
+      },
+    });
+
+    await screen.findByRole('textbox', { name: 'Note' });
+    // Give a second (duplicate) effect run every chance to fire its request.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(calls.filter((call) => call.key === 'POST /api/projects/p1/notes')).toHaveLength(1);
+  });
+
+  it('autosaves after the delay chosen in Settings, not after 10 s', async () => {
+    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ analyzeDelaySeconds: 30 }));
+    routes['PUT /api/notes/n1/content'] = (body) => ({
+      status: 200,
+      body: { ...note, content: (body as { content: string }).content, revision: 3, changed: true },
+    });
+    routes['POST /api/notes/n1/analyze'] = () => ({ status: 200, body: { status: 'skipped', reason: 'unchanged', revision: 3 } });
+    renderScreen();
+    const editor = await screen.findByRole('textbox', { name: 'Note' });
+
+    vi.useFakeTimers();
+    fireEvent.change(editor, { target: { value: `${CONTENT} Hola` } });
+    await act(async () => vi.advanceTimersByTime(10_000));
+    expect(calls.some((call) => call.key === 'PUT /api/notes/n1/content')).toBe(false);
+
+    await act(async () => vi.advanceTimersByTime(20_000));
+    vi.useRealTimers();
+    await waitFor(() => expect(calls.some((call) => call.key === 'PUT /api/notes/n1/content')).toBe(true));
   });
 });

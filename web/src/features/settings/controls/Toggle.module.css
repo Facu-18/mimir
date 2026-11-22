@@ -30,3 +30,9 @@
     transition: none;
   }
 }
+
+/* Locked: the native disabled look, dimmed and inert. */
+.track:disabled {
+  cursor: default;
+  opacity: 0.5;
+}

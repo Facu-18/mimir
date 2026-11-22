@@ -1,72 +1,91 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { useAiInfo } from '@/lib/api';
 import { type IconName, icons } from '@/shared/ui/icon/icons';
 import { PopupButton } from './controls/PopupButton';
 import { ProviderCard } from './controls/ProviderCard';
 import { Toggle } from './controls/Toggle';
 import styles from './MimirAiPane.module.css';
-import {
-  analyzeDelayOptions,
-  fullReviewOptions,
-  type ModelId,
-  type Settings,
-  suggestionPolicyOptions,
-} from './settings-model';
+import { analyzeDelayOptions, type Option, type Settings } from './settings-model';
 
-/**
- * Provider status. Nothing in the API reports whether Claude or Ollama is reachable, so the
- * screen never claims "Connected" (the design's sample state): it says it has not checked.
- */
-const UNVERIFIED_STATUS = 'Not checked';
+const NOT_AVAILABLE = 'Not available yet';
 
-const providers: readonly { id: ModelId; name: string; description: string; icon: IconName }[] = [
+interface Provider {
+  id: string;
+  /** The `provider` that `GET /api/ai/info` reports when this one analyzes notes; none if it does not exist yet. */
+  apiProvider: string | null;
+  name: string;
+  description: string;
+  icon: IconName;
+}
+
+const providers: readonly Provider[] = [
   {
     id: 'claude-haiku',
+    apiProvider: 'anthropic',
     name: 'Claude Haiku',
     description: 'Cloud · fast and accurate. Your note changes are sent to Anthropic.',
     icon: 'cloud17',
   },
   {
     id: 'qwen-local',
+    apiProvider: null,
     name: 'Qwen · local',
     description: 'Runs on this Mac through Ollama. Nothing leaves your computer.',
     icon: 'cpu17',
   },
 ];
 
+/*
+ * Locked rows: they show what the backend always does, so they offer exactly one choice.
+ * Full reviews are post-MVP (README §11); the policy and edit rules live in
+ * `backend/src/modules/ai/application/reconcile.ts`.
+ */
+const fullReviewOptions: readonly Option<string>[] = [{ value: 'none', label: NOT_AVAILABLE }];
+const suggestionPolicyOptions: readonly Option<string>[] = [{ value: 'auto-with-safeguard', label: 'Apply, ask on my edits' }];
+const ignore = () => undefined;
+
 export interface MimirAiPaneProps {
   settings: Settings;
   onChange: (patch: Partial<Settings>) => void;
 }
 
-/** The "Mimir AI" preference pane (`61:1333`): model, analysis, and edit-safety settings. */
+/**
+ * The "Mimir AI" preference pane (`61:1333`). Only the analysis delay is a choice; the model
+ * comes from the API, and the other rows are locked to what the backend really does (S6).
+ */
 export function MimirAiPane({ settings, onChange }: MimirAiPaneProps) {
-  const selectModelAt = (index: number) => {
-    const provider = providers[(index + providers.length) % providers.length];
-    if (!provider) return;
-    onChange({ model: provider.id });
-    // Keep keyboard focus on the newly checked card, as a native radio group does.
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-provider="${provider.id}"] [role="radio"]`)?.focus());
+  const aiInfo = useAiInfo();
+  const inUse = aiInfo.data?.provider;
+
+  const statusOf = (provider: Provider) => {
+    if (provider.apiProvider === null) return NOT_AVAILABLE;
+    if (inUse === provider.apiProvider) return 'In use';
+    if (aiInfo.isPending) return 'Checking…';
+    return aiInfo.isError ? 'Not checked' : 'Not in use';
   };
 
   return (
     <div className={styles.pane}>
       <Group title="Model" titleId="settings-model">
         <div role="radiogroup" aria-labelledby="settings-model" className={styles.providers}>
-          {providers.map((provider, index) => (
-            <div key={provider.id} data-provider={provider.id} className={styles.provider}>
-              <ProviderCard
-                name={provider.name}
-                description={provider.description}
-                iconSrc={icons[provider.icon].src}
-                status={UNVERIFIED_STATUS}
-                selected={settings.model === provider.id}
-                onSelect={() => onChange({ model: provider.id })}
-                onArrow={(direction) => selectModelAt(index + direction)}
-              />
-            </div>
-          ))}
+          {providers.map((provider) => {
+            const selected = provider.apiProvider !== null && inUse === provider.apiProvider;
+            return (
+              <div key={provider.id} data-provider={provider.id} className={styles.provider}>
+                <ProviderCard
+                  name={provider.name}
+                  description={provider.description}
+                  iconSrc={icons[provider.icon].src}
+                  status={statusOf(provider)}
+                  selected={selected}
+                  disabled={provider.apiProvider === null}
+                  focusable={provider.apiProvider !== null}
+                />
+              </div>
+            );
+          })}
         </div>
       </Group>
 
@@ -85,19 +104,15 @@ export function MimirAiPane({ settings, onChange }: MimirAiPaneProps) {
             />
           </Row>
           <Row label="Full review of the note" hint="Catches missed tasks, duplicates and wrong dates">
-            <PopupButton
-              label="Full review of the note"
-              value={settings.fullReviewEvery}
-              options={fullReviewOptions}
-              onChange={(fullReviewEvery) => onChange({ fullReviewEvery })}
-            />
+            <PopupButton label="Full review of the note" value="none" options={fullReviewOptions} onChange={ignore} disabled />
           </Row>
-          <Row label="When Mimir suggests changes">
+          <Row label="When Mimir suggests changes" hint="This is how Mimir works today">
             <PopupButton
               label="When Mimir suggests changes"
-              value={settings.suggestionPolicy}
+              value="auto-with-safeguard"
               options={suggestionPolicyOptions}
-              onChange={(suggestionPolicy) => onChange({ suggestionPolicy })}
+              onChange={ignore}
+              disabled
             />
           </Row>
         </div>
@@ -106,25 +121,13 @@ export function MimirAiPane({ settings, onChange }: MimirAiPaneProps) {
       <Group title="Your edits" titleId="settings-edits">
         <div className={styles.box}>
           <Row label="Never overwrite my manual edits" hint="Differences show up as suggestions">
-            <Toggle
-              label="Never overwrite my manual edits"
-              checked={settings.neverOverwriteManualEdits}
-              onChange={(neverOverwriteManualEdits) => onChange({ neverOverwriteManualEdits })}
-            />
+            <Toggle label="Never overwrite my manual edits" checked onChange={ignore} disabled />
           </Row>
           <Row label="Keep the original phrase on dates" hint="For example “el jueves” → Thu, Nov 26">
-            <Toggle
-              label="Keep the original phrase on dates"
-              checked={settings.keepOriginalDatePhrase}
-              onChange={(keepOriginalDatePhrase) => onChange({ keepOriginalDatePhrase })}
-            />
+            <Toggle label="Keep the original phrase on dates" checked onChange={ignore} disabled />
           </Row>
           <Row label="Delete tasks when I delete text">
-            <Toggle
-              label="Delete tasks when I delete text"
-              checked={settings.deleteTasksWithText}
-              onChange={(deleteTasksWithText) => onChange({ deleteTasksWithText })}
-            />
+            <Toggle label="Delete tasks when I delete text" checked={false} onChange={ignore} disabled />
           </Row>
         </div>
       </Group>
