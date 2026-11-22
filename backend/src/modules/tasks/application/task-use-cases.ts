@@ -1,0 +1,70 @@
+import { NotFoundError } from '../../../shared/domain/errors.js';
+import type { NewTask, Task, TaskChanges, TaskFilter, TaskRepository } from '../domain/task.js';
+
+export type ManualTaskInput = Omit<NewTask, 'projectId' | 'source'>;
+
+export class CreateTask {
+  constructor(private readonly tasks: TaskRepository) {}
+
+  /** Tasks created through the API are manual; AI tasks come from the analysis pipeline. */
+  async execute(userId: string, projectId: string, input: ManualTaskInput): Promise<Task> {
+    if (!(await this.tasks.projectExists(userId, projectId))) throw new NotFoundError('Project', projectId);
+    return this.tasks.create({ ...input, projectId, source: 'MANUAL' });
+  }
+}
+
+export class ListTasks {
+  constructor(private readonly tasks: TaskRepository) {}
+
+  async execute(userId: string, projectId: string, filter: TaskFilter): Promise<Task[]> {
+    if (!(await this.tasks.projectExists(userId, projectId))) throw new NotFoundError('Project', projectId);
+    return this.tasks.listByProject(userId, projectId, filter);
+  }
+}
+
+export class GetTask {
+  constructor(private readonly tasks: TaskRepository) {}
+
+  async execute(userId: string, id: string): Promise<Task> {
+    const task = await this.tasks.findById(userId, id);
+    if (!task) throw new NotFoundError('Task', id);
+    return task;
+  }
+}
+
+export class UpdateTask {
+  constructor(private readonly tasks: TaskRepository) {}
+
+  /** Also covers status changes, such as moving a card between Kanban columns. */
+  async execute(userId: string, id: string, changes: TaskChanges): Promise<Task> {
+    const task = await this.tasks.update(userId, id, changes);
+    if (!task) throw new NotFoundError('Task', id);
+    return task;
+  }
+}
+
+export class DeleteTask {
+  constructor(private readonly tasks: TaskRepository) {}
+
+  async execute(userId: string, id: string): Promise<void> {
+    if (!(await this.tasks.delete(userId, id))) throw new NotFoundError('Task', id);
+  }
+}
+
+export interface TaskUseCases {
+  create: CreateTask;
+  list: ListTasks;
+  get: GetTask;
+  update: UpdateTask;
+  delete: DeleteTask;
+}
+
+export function createTaskUseCases(tasks: TaskRepository): TaskUseCases {
+  return {
+    create: new CreateTask(tasks),
+    list: new ListTasks(tasks),
+    get: new GetTask(tasks),
+    update: new UpdateTask(tasks),
+    delete: new DeleteTask(tasks),
+  };
+}
