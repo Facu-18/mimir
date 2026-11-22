@@ -1,0 +1,9 @@
+/* The same warm wallpaper as the shell's desktop (stone tokens only), behind the floating window. */
+.desktop {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 40px 24px;
+  background: radial-gradient(120% 90% at 50% 30%, var(--bg-surface-muted) 0%, var(--bg-app) 55%, var(--bg-sunken) 100%);
+}

@@ -1,0 +1,106 @@
+/*
+ * `06 · Settings · AI` (61:1292): 680 wide, surface-muted, radius 12, the window shadow.
+ * Figma's shadow is 0 22px 56px; the shared `--elevation-window` token (22px 28px) is reused.
+ */
+.window {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 680px;
+  max-width: 100%;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface-muted);
+  box-shadow: var(--elevation-window);
+  overflow: hidden;
+}
+
+/* `Titlebar` (61:1293): app background, subtle bottom border, padding 12 0 8, gap 6. */
+.titlebar {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 0 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-app);
+}
+
+.trafficLights {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  display: block;
+}
+
+/* `Tabs` (61:1299): gap 4. */
+.tabs {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* `Tab/*`: padding 6 12 5, gap 3, radius 8; secondary label unless selected. */
+.tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 12px 5px;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  transition: color 150ms ease;
+}
+
+.tabSelected {
+  color: var(--text-primary);
+}
+
+/* The sliding selection (`Tab/Mimir AI` fill `bg/sunken`). */
+.tabBackground {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+}
+
+.tabIcon,
+.tabLabel {
+  position: relative;
+  z-index: 1;
+}
+
+.tabIcon {
+  display: block;
+}
+
+.tabLabel {
+  white-space: nowrap;
+}
+
+/* Clips the crossfade while the height springs; popup menus stay inside the pane. */
+.paneViewport {
+  overflow: hidden;
+}
+
+.paneMeasure {
+  position: relative;
+}
+
+.pane {
+  width: 100%;
+}
+
+.placeholder {
+  padding: 56px 28px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab {
+    transition: none;
+  }
+}

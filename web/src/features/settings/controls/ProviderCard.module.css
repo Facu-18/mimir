@@ -1,0 +1,114 @@
+/*
+ * `Provider/*` (61:1337, 61:1349): white card, radius 12, Elevation/1, padding 12 14, gap 6.
+ * The border is an inset ring (1px subtle, 1.5px ink when selected) so selection never shifts layout.
+ */
+.card {
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 12.5px 15.5px;
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--border-subtle), var(--elevation-1);
+  text-align: left;
+  transition: box-shadow 180ms ease;
+}
+
+.selected {
+  box-shadow: inset 0 0 0 1.5px var(--bg-inverse), var(--elevation-1);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.tile {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+  color: var(--text-secondary);
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+.selected .tile {
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+}
+
+.glyph {
+  display: block;
+  width: 17px;
+  height: 17px;
+  background-color: currentColor;
+  mask-image: var(--glyph-src);
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+}
+
+/* Radio `Ellipse` (61:1344): 16px; off is a 1.5px default ring, on is an 8px ink dot. */
+.radio {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-left: auto;
+  border: 1.5px solid var(--border-default);
+  border-radius: var(--radius-full);
+  transition: border-color 180ms ease;
+}
+
+.selected .radio {
+  border-color: transparent;
+}
+
+.radioDot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--bg-inverse);
+}
+
+.description {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--text-secondary);
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-secondary);
+}
+
+/* The neutral status dot (61:1368); the design's green "Connected" dot needs a verified status. */
+.statusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-full);
+  background: var(--text-tertiary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .tile,
+  .radio {
+    transition: none;
+  }
+}

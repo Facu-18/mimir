@@ -1,0 +1,64 @@
+/* `Content` (61:1333): padding 22 28 28, groups 18 apart. */
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 22px 28px 28px;
+}
+
+/* `Group/*`: title, then content 6px below. */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.providers {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.provider {
+  display: flex;
+  flex: 1 0 0;
+  min-width: 0;
+}
+
+/* `Box` (61:1372): white, subtle border, radius 10 (not a radius token in Figma). */
+.box {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-surface);
+}
+
+/* `Row/*`: padding 10 12 10 14, gap 12, a subtle divider between rows. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.row:last-child {
+  border-bottom: 0;
+}
+
+.label {
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.hint,
+.footnote {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--text-tertiary);
+}

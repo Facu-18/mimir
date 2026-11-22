@@ -1,0 +1,65 @@
+.root {
+  position: relative;
+  flex-shrink: 0;
+}
+
+/* `Popup` (61:1374): white, default border, radius 6, Elevation/1, padding 4 6 4 10, gap 6. */
+.button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 10px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  box-shadow: var(--elevation-1);
+  white-space: nowrap;
+}
+
+.button:active {
+  background: var(--bg-surface-muted);
+}
+
+.chevron {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* The menu is not in Figma; it follows the macOS menu look with the existing tokens. */
+.menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 100%;
+  padding: 5px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface);
+  box-shadow: var(--elevation-paper);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 6px;
+  border-radius: 5px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.item:hover,
+.item:focus-visible {
+  outline: none;
+  background: var(--bg-app);
+}
+
+.check {
+  width: 12px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  text-align: center;
+}

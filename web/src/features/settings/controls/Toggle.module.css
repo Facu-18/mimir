@@ -1,0 +1,32 @@
+/* `Toggle/On` / `Toggle/Off` (61:1399, 61:1411): 38x22 pill, 18px white knob. */
+.track {
+  position: relative;
+  flex-shrink: 0;
+  width: 38px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  background: var(--bg-sunken);
+  transition: background-color 180ms ease;
+}
+
+.on {
+  background: var(--bg-inverse);
+}
+
+.knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
+  /* The Figma knob shadow (0 1px 2px, 18%), tinted with the ink token instead of black. */
+  box-shadow: 0 1px 2px rgb(42 41 45 / 0.18);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    transition: none;
+  }
+}
