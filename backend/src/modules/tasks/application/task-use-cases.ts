@@ -1,5 +1,5 @@
 import { NotFoundError } from '../../../shared/domain/errors.js';
-import type { NewTask, Task, TaskChanges, TaskFilter, TaskRepository } from '../domain/task.js';
+import { CONTENT_FIELDS, type NewTask, type Task, type TaskChanges, type TaskFilter, type TaskRepository } from '../domain/task.js';
 
 export type ManualTaskInput = Omit<NewTask, 'projectId' | 'source'>;
 
@@ -33,11 +33,18 @@ export class GetTask {
 }
 
 export class UpdateTask {
-  constructor(private readonly tasks: TaskRepository) {}
+  constructor(
+    private readonly tasks: TaskRepository,
+    private readonly now: () => Date = () => new Date(),
+  ) {}
 
-  /** Also covers status changes, such as moving a card between Kanban columns. */
+  /**
+   * A manual edit. Also covers status changes, such as moving a card between Kanban
+   * columns, which do not mark the task as manually edited (the AI never changes status).
+   */
   async execute(userId: string, id: string, changes: TaskChanges): Promise<Task> {
-    const task = await this.tasks.update(userId, id, changes);
+    const editsContent = CONTENT_FIELDS.some((field) => changes[field] !== undefined);
+    const task = await this.tasks.update(userId, id, editsContent ? { ...changes, manuallyEditedAt: this.now() } : changes);
     if (!task) throw new NotFoundError('Task', id);
     return task;
   }

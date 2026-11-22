@@ -151,6 +151,18 @@ describe('Tasks API', () => {
       expect(res.body).toMatchObject({ status: 'IN_PROGRESS', title: 'Llamar al flete' });
     });
 
+    it('marks a content edit as manual, but not a status move', async () => {
+      const task = await createTask();
+      expect((await request(app).get(`/api/tasks/${task.id}`)).body.manuallyEditedAt).toBeNull();
+
+      const moved = await request(app).patch(`/api/tasks/${task.id}`).send({ status: 'COMPLETED' });
+      const edited = await request(app).patch(`/api/tasks/${task.id}`).send({ title: 'Llamar al flete hoy' });
+
+      expect(moved.body.manuallyEditedAt).toBeNull();
+      expect(edited.body.manuallyEditedAt).toEqual(expect.any(String));
+      expect(Number.isNaN(Date.parse(edited.body.manuallyEditedAt))).toBe(false);
+    });
+
     it('updates only the fields sent and clears fields sent as null', async () => {
       const task = await createTask({ title: 'T', dueDate: '2026-11-26', dueTime: '09:30', priority: 'LOW' });
 

@@ -18,9 +18,14 @@ export interface Task {
   status: TaskStatus;
   priority: TaskPriority | null;
   source: TaskSource;
+  /** When the user last edited the task's content by hand; the AI only suggests changes after that. */
+  manuallyEditedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
 }
+
+/** Fields whose manual change protects the task from automatic AI updates. Status is not one of them. */
+export const CONTENT_FIELDS = ['title', 'description', 'dueDate', 'dueTime', 'priority'] as const;
 
 export interface NewTask {
   projectId: string;
@@ -40,6 +45,7 @@ export interface TaskChanges {
   dueTime?: string | null;
   status?: TaskStatus;
   priority?: TaskPriority | null;
+  manuallyEditedAt?: Date;
 }
 
 export interface TaskFilter {

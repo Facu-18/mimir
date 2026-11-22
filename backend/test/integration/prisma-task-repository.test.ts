@@ -70,6 +70,15 @@ describe('PrismaTaskRepository', () => {
     expect(updated).toMatchObject({ dueDate: '2026-11-27', dueTime: null, status: 'IN_PROGRESS', title: 'T' });
   });
 
+  it('persists the manual-edit timestamp', async () => {
+    const created = await tasks.create(newTask());
+    const editedAt = new Date('2026-11-22T12:00:00.000Z');
+
+    await tasks.update(owner, created.id, { title: 'Edited', manuallyEditedAt: editedAt });
+
+    expect((await tasks.findById(owner, created.id))?.manuallyEditedAt).toEqual(editedAt);
+  });
+
   it("hides another user's task from every operation", async () => {
     const created = await tasks.create(newTask({ title: 'Mine' }));
 

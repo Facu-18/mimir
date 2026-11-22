@@ -54,6 +54,7 @@ export interface TaskResponseDto {
   status: Task['status'];
   priority: Task['priority'];
   source: Task['source'];
+  manuallyEditedAt: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -69,6 +70,7 @@ export function toTaskResponse(task: Task): TaskResponseDto {
     status: task.status,
     priority: task.priority,
     source: task.source,
+    manuallyEditedAt: task.manuallyEditedAt?.toISOString() ?? null,
     createdAt: task.createdAt.toISOString(),
     updatedAt: task.updatedAt.toISOString(),
   };

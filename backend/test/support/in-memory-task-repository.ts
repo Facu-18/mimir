@@ -24,7 +24,7 @@ export class InMemoryTaskRepository implements TaskRepository {
 
   async create(input: NewTask): Promise<Task> {
     const now = this.tick();
-    const task: Task = { id: randomUUID(), ...input, createdAt: now, updatedAt: now };
+    const task: Task = { id: randomUUID(), ...input, manuallyEditedAt: null, createdAt: now, updatedAt: now };
     this.tasks.set(task.id, task);
     return { ...task };
   }

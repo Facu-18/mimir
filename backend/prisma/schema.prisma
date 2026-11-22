@@ -42,6 +42,19 @@ enum AnalysisStatus {
   DISCARDED
 }
 
+// AI changes that are never applied automatically (user decision: "automático con resguardo").
+enum SuggestionKind {
+  UPDATE // change to a task the user edited by hand, or that is not AI-owned
+  UNLINK // the task's text left the note; never deleted automatically
+  REVIEW // the model flagged something for the user to look at
+}
+
+enum SuggestionStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
 model User {
   id          String    @id @default(uuid()) @db.Uuid
   name        String
@@ -71,17 +84,18 @@ model Project {
 }
 
 model Note {
-  id                   String          @id @default(uuid()) @db.Uuid
-  projectId            String          @map("project_id") @db.Uuid
-  content              String          @default("")
-  revision             Int             @default(0)
-  lastAnalyzedRevision Int?            @map("last_analyzed_revision")
-  createdAt            DateTime        @default(now()) @map("created_at")
-  updatedAt            DateTime        @updatedAt @map("updated_at")
-  project              Project         @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  id                   String           @id @default(uuid()) @db.Uuid
+  projectId            String           @map("project_id") @db.Uuid
+  content              String           @default("")
+  revision             Int              @default(0)
+  lastAnalyzedRevision Int?             @map("last_analyzed_revision")
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+  project              Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
   revisions            NoteRevision[]
   taskLinks            NoteTaskLink[]
   analysisRuns         AiAnalysisRun[]
+  suggestions          TaskSuggestion[]
 
   @@index([projectId])
   @@map("notes")
@@ -101,21 +115,24 @@ model NoteRevision {
 }
 
 model Task {
-  id          String         @id @default(uuid()) @db.Uuid
-  projectId   String         @map("project_id") @db.Uuid
-  title       String
-  description String?
+  id               String           @id @default(uuid()) @db.Uuid
+  projectId        String           @map("project_id") @db.Uuid
+  title            String
+  description      String?
   // Calendar date without time zone; absent dates stay null (never invented).
-  dueDate     DateTime?      @map("due_date") @db.Date
+  dueDate          DateTime?        @map("due_date") @db.Date
   // Wall-clock "HH:mm", interpreted in the owner's time zone.
-  dueTime     String?        @map("due_time") @db.VarChar(5)
-  status      TaskStatus     @default(PENDING)
-  priority    TaskPriority?
-  source      TaskSource     @default(MANUAL)
-  createdAt   DateTime       @default(now()) @map("created_at")
-  updatedAt   DateTime       @updatedAt @map("updated_at")
-  project     Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  noteLinks   NoteTaskLink[]
+  dueTime          String?          @map("due_time") @db.VarChar(5)
+  status           TaskStatus       @default(PENDING)
+  priority         TaskPriority?
+  source           TaskSource       @default(MANUAL)
+  // Set when the user edits the task by hand; the AI then only suggests changes to it.
+  manuallyEditedAt DateTime?        @map("manually_edited_at")
+  createdAt        DateTime         @default(now()) @map("created_at")
+  updatedAt        DateTime         @updatedAt @map("updated_at")
+  project          Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  noteLinks        NoteTaskLink[]
+  suggestions      TaskSuggestion[]
 
   @@index([projectId, status])
   @@map("tasks")
@@ -137,21 +154,43 @@ model NoteTaskLink {
 }
 
 model AiAnalysisRun {
-  id               String         @id @default(uuid()) @db.Uuid
-  noteId           String         @map("note_id") @db.Uuid
+  id               String           @id @default(uuid()) @db.Uuid
+  noteId           String           @map("note_id") @db.Uuid
   revision         Int
   mode             AnalysisMode
   provider         String
   model            String
-  status           AnalysisStatus @default(PENDING)
-  inputTokens      Int?           @map("input_tokens")
-  outputTokens     Int?           @map("output_tokens")
-  latencyMs        Int?           @map("latency_ms")
-  estimatedCostUsd Decimal?       @map("estimated_cost_usd") @db.Decimal(12, 6)
+  status           AnalysisStatus   @default(PENDING)
+  inputTokens      Int?             @map("input_tokens")
+  outputTokens     Int?             @map("output_tokens")
+  latencyMs        Int?             @map("latency_ms")
+  estimatedCostUsd Decimal?         @map("estimated_cost_usd") @db.Decimal(12, 6)
   error            String?
-  createdAt        DateTime       @default(now()) @map("created_at")
-  note             Note           @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  createdAt        DateTime         @default(now()) @map("created_at")
+  note             Note             @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  suggestions      TaskSuggestion[]
 
   @@index([noteId, revision])
   @@map("ai_analysis_runs")
+}
+
+model TaskSuggestion {
+  id            String           @id @default(uuid()) @db.Uuid
+  noteId        String           @map("note_id") @db.Uuid
+  taskId        String?          @map("task_id") @db.Uuid
+  analysisRunId String           @map("analysis_run_id") @db.Uuid
+  kind          SuggestionKind
+  // Proposed field changes for UPDATE; null for UNLINK and REVIEW.
+  changes       Json?
+  reason        String?
+  sourceExcerpt String?          @map("source_excerpt")
+  status        SuggestionStatus @default(PENDING)
+  createdAt     DateTime         @default(now()) @map("created_at")
+  resolvedAt    DateTime?        @map("resolved_at")
+  note          Note             @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  task          Task?            @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  analysisRun   AiAnalysisRun    @relation(fields: [analysisRunId], references: [id], onDelete: Cascade)
+
+  @@index([noteId, status])
+  @@map("task_suggestions")
 }

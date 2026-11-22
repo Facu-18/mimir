@@ -1,0 +1,31 @@
+# ai-orchestrator
+
+Objective: turn a saved note into structured tasks with Claude Haiku, behind a swappable provider interface, following the "automatic with safeguard" policy.
+Branch: `feat/ai-orchestrator` (stacked on `feat/backend-foundation`) · Delivery strategy: `ask-on-risk` · Test runner: Vitest (`pnpm --dir backend test`, `test:integration`).
+
+## Specs
+
+- S1 (user decision, option 1): "Automático con resguardo (recomendado): la IA crea tareas nuevas y actualiza las suyas directamente, marcadas como IA. Si una tarea la editaste vos a mano, o el cambio sería desvincular o borrar, queda como sugerencia para que la aceptes o la rechaces. Respeta la regla de no pisar ediciones manuales."
+- S2 (README §8): AI Orchestrator (builds context, calls a provider, validates output) and AI Providers (swappable adapters for Claude Haiku and Qwen). The MVP integrates one provider: Claude Haiku (`claude-haiku-5-5`) through the official `@anthropic-ai/sdk`.
+- S3 (README §12.2): "No gastar tokens si nada cambió: comprobar revisión y hash."
+- S4 (README §12.3, §12.4): "No inventar información: los atributos ausentes permanecen vacíos." and "No duplicar tareas: reconciliar los resultados con las tareas existentes."
+- S5 (README §12.7): "No aplicar resultados obsoletos: verificar la revisión de la nota antes de guardar operaciones de IA."
+- S6 (README §12.9): "No perder la información por fallos de IA: el guardado de notas y tareas manuales debe funcionar independientemente."
+- S7 (README §6.4, §9): log tokens, latency, failures, and estimated cost for each run in `ai_analysis_runs`, and limit concurrency (one analysis at a time per note).
+- S8 (README §12, relative dates): resolve relative dates from the note's edit time and the user's time zone, and keep the original phrase on the note–task link (`source_excerpt`).
+- S9 (assumption): the MVP analyzes the whole note (mode `FULL`). Block diffing and periodic full reviews are post-MVP (README §11). The AI does not change task status. An analysis is triggered explicitly with `POST /api/notes/:id/analyze`, which the frontend calls after the 10 s debounce or on save.
+
+## Tasks
+
+- [x] T1 · S1 · inline · schema: `tasks.manually_edited_at` (set by manual PATCH) and a `task_suggestions` table · first commit on this branch
+- [ ] T2 · S2 S4 · inline · provider port, AI operations schema, Anthropic Haiku adapter, fake provider for tests
+- [ ] T3 · S1 S3 S4 S5 S6 S7 S8 · inline · analyze use case and endpoint: skip unchanged, apply with stale check, log runs
+- [ ] T4 · S1 · inline · suggestions API: list, accept, reject
+- [ ] T5 · pending · contextual instruction on selected text (README §4.6), a later feature
+
+## Log
+
+- L1 (2026-11-22, user via Telegram): "vamos con orquestador de ia"
+- L2 (2026-11-22, user via Telegram, answering the auto-apply vs confirm question): "1"
+- L3: No Anthropic credentials on this machine (`ANTHROPIC_API_KEY` is unset and `ant` is not installed). Tests use a fake provider, and a live Haiku call waits until the user sets the key. Every task is inline because each unit depends on the previous one.
+- L4 (T1 evidence): additive migration `ai_suggestions` (a nullable column and a new table, no data changed). A manual PATCH sets `manuallyEditedAt` only when it changes a content field (title, description, dueDate, dueTime, priority), so a Kanban status move does not lock the task against the AI. `pnpm test` 55/55; `pnpm test:integration` 20/20. Risk: none.
