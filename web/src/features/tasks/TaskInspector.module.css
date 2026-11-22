@@ -1,0 +1,339 @@
+/* Task detail (`53:1013`): 360px, muted surface, 20px padding, 16px between blocks. */
+.inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 360px;
+  height: 100%;
+  padding: 20px 20px 16px;
+  overflow-y: auto;
+  background: var(--bg-surface-muted);
+}
+
+.titleRow {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.circle {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  cursor: pointer;
+}
+
+.circle:focus-visible {
+  outline: 2px solid var(--border-default);
+  outline-offset: 1px;
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-primary);
+  resize: none;
+  field-sizing: content;
+  overflow-wrap: anywhere;
+}
+
+.title:focus-visible {
+  outline: 2px solid var(--border-default);
+  outline-offset: 2px;
+}
+
+/* Form (`53:1017`): a white grouped table, 10px radius, subtle separators. */
+.form {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  background: var(--bg-surface);
+}
+
+.field {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: 39px;
+  padding: 9px 10px 9px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.fieldLast {
+  border-bottom: 0;
+}
+
+.field:focus-within {
+  background: var(--bg-surface-muted);
+}
+
+.fieldLabel {
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.fieldSpacer {
+  flex: 1;
+}
+
+.control {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.select {
+  appearance: none;
+  max-width: 180px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: right;
+  text-align-last: right;
+  cursor: pointer;
+}
+
+.select[data-empty='true'],
+.pickerValue[data-empty='true'] {
+  color: var(--text-tertiary);
+}
+
+.select:focus-visible {
+  outline: none;
+}
+
+.picker {
+  position: relative;
+  display: flex;
+}
+
+.pickerValue {
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+/* The native input covers the value: a click opens the system picker. */
+.pickerInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pickerInput::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  cursor: pointer;
+}
+
+.clear {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.field:hover .clear,
+.field:focus-within .clear {
+  opacity: 1;
+}
+
+.clear:hover {
+  color: var(--text-secondary);
+}
+
+.readonly {
+  color: var(--text-primary);
+  cursor: default;
+  white-space: nowrap;
+}
+
+/* Notes, Activity (`53:1064`, `53:1081`). */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.overline {
+  color: var(--text-tertiary);
+}
+
+.notes {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-primary);
+  resize: none;
+  field-sizing: content;
+  min-height: 40px;
+}
+
+.notes::placeholder {
+  color: var(--text-tertiary);
+}
+
+.notes:focus-visible {
+  outline: 2px solid var(--border-default);
+  outline-offset: 2px;
+}
+
+/* From your note (`53:1067`). */
+.source {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sourceHeader {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.openNote {
+  display: inline-flex;
+  gap: 2px;
+  align-items: center;
+  margin-left: auto;
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.openNote:hover {
+  text-decoration: underline;
+}
+
+.link {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.excerpt {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+}
+
+.excerptBar {
+  flex-shrink: 0;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--text-tertiary);
+}
+
+.excerptText,
+.resolved,
+.eventTitle,
+.eventTime,
+.protected {
+  font-family: var(--font-text);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+}
+
+.excerptText {
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.resolved {
+  color: var(--text-tertiary);
+}
+
+.activity {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.eventText {
+  display: flex;
+  flex-direction: column;
+}
+
+.eventTitle {
+  color: var(--text-primary);
+}
+
+.eventTime {
+  color: var(--text-tertiary);
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* Footer (`53:1104`). */
+.footer {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+/* No danger tint exists in the tokens yet (Figma uses primitive/status/danger), so the label uses
+   the primary text color and the Figma trash icon keeps its own tint. */
+.delete {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.delete:focus-visible {
+  outline: 2px solid var(--border-default);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.protected {
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--text-tertiary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

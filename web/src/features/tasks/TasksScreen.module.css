@@ -1,0 +1,133 @@
+/* Screen 04 body (`53:705`): the list, a 1px separator, and the 360px inspector. */
+.screen {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  background: var(--bg-surface);
+}
+
+.list {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  outline: none;
+}
+
+/* List (`53:863`): 20px between groups, 20px top, 24px sides. */
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 24px 32px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+}
+
+.groupHeader {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 0 0 6px 12px;
+}
+
+.groupTitle {
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.groupSubtitle {
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  cursor: default;
+}
+
+/* Separator (`53:886`): 1px subtle line inset 40px, between rows. Hidden next to the selection. */
+.item + .item::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 40px;
+  height: 1px;
+  background: var(--border-subtle);
+  content: '';
+}
+
+.item[aria-selected='true']::before,
+.item[aria-selected='true'] + .item::before {
+  opacity: 0;
+}
+
+/* The selected row's sunken fill (`53:910`), moved between rows with a shared layout id. */
+.highlight {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+}
+
+.row {
+  position: relative;
+}
+
+.empty {
+  padding: 0 12px;
+  color: var(--text-tertiary);
+}
+
+.toggleCompleted {
+  align-self: flex-start;
+  margin-left: 12px;
+  padding: 2px 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-tertiary);
+  cursor: pointer;
+}
+
+.toggleCompleted:hover {
+  background: var(--bg-surface-muted);
+  color: var(--text-secondary);
+}
+
+.toggleCompleted:focus-visible {
+  outline: 2px solid var(--border-default);
+}
+
+/* Inspector slot: animates its width so the list reflows; the panel inside stays 360px. */
+.inspector {
+  flex-shrink: 0;
+  overflow: hidden;
+  border-left: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
+}
+
+.message {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  text-align: center;
+}
+
+.messageBody {
+  max-width: 360px;
+  color: var(--text-secondary);
+}

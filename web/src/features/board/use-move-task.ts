@@ -21,7 +21,7 @@ export interface UseMoveTaskOptions {
  * Moves a task to another column. The cache changes synchronously, before the PATCH starts, so
  * the card is already in its new column when dnd-kit measures the drop target for its drop
  * animation. A failed PATCH restores only that task's previous status, so other moves made
- * meanwhile survive; settling refetches the project's tasks either way.
+ * meanwhile survive; settling refetches every task query either way.
  */
 export function useMoveTask({ onRollback }: UseMoveTaskOptions = {}) {
   const queryClient = useQueryClient();
@@ -39,8 +39,9 @@ export function useMoveTask({ onRollback }: UseMoveTaskOptions = {}) {
       );
       onRollback?.(task.id);
     },
-    onSettled: (_data, _error, { task }) =>
-      queryClient.invalidateQueries({ queryKey: queryKeys.tasks.byProject(task.projectId) }),
+    // Every task query, not only the project's list: note inspectors and the task list show
+    // the same task and must see the new status too.
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all }),
   });
 
   const { mutate } = mutation;

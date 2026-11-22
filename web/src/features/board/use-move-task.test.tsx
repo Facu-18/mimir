@@ -91,6 +91,19 @@ describe('useMoveTask', () => {
     expect(statusOf('t2')).toBe('COMPLETED');
   });
 
+  it('invalidates every task query, so note inspectors and the list refresh after a move', async () => {
+    const { client, result } = setup((init) =>
+      init?.method === 'PATCH' ? json({ ...task, status: 'IN_PROGRESS' }) : json({ data: [task, other] }),
+    );
+    const noteKey = queryKeys.tasks.byNote('n1');
+    client.setQueryData<Task[]>(noteKey, [task]);
+
+    act(() => result.current.move(task, 'IN_PROGRESS'));
+
+    await waitFor(() => expect(result.current.isPending).toBe(false));
+    await waitFor(() => expect(client.getQueryState(noteKey)?.isInvalidated).toBe(true));
+  });
+
   it('sends nothing when the task already has that status', () => {
     const { fetchMock, result } = setup(() => json({}));
     act(() => result.current.move(task, 'PENDING'));
