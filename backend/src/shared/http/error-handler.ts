@@ -1,0 +1,53 @@
+import type { ErrorRequestHandler, RequestHandler } from 'express';
+import { DomainError } from '../domain/errors.js';
+import { type ErrorBody, ValidationError } from './http-error.js';
+
+const STATUS_BY_DOMAIN_CODE: Record<string, number> = {
+  NOT_FOUND: 404,
+};
+
+export const notFoundHandler: RequestHandler = (req, res) => {
+  const body: ErrorBody = {
+    error: { code: 'ROUTE_NOT_FOUND', message: `Route ${req.method} ${req.path} does not exist` },
+  };
+  res.status(404).json(body);
+};
+
+export function createErrorHandler(logger: Pick<Console, 'error'> = console): ErrorRequestHandler {
+  return (error: unknown, _req, res, _next) => {
+    if (error instanceof ValidationError) {
+      const body: ErrorBody = {
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: error.message,
+          details: error.issues.map((issue) => ({ path: issue.path.join('.'), message: issue.message })),
+        },
+      };
+      res.status(400).json(body);
+      return;
+    }
+
+    if (error instanceof DomainError) {
+      const body: ErrorBody = { error: { code: error.code, message: error.message } };
+      res.status(STATUS_BY_DOMAIN_CODE[error.code] ?? 422).json(body);
+      return;
+    }
+
+    // Malformed JSON bodies come from express.json() with a 4xx status.
+    if (isClientHttpError(error)) {
+      const body: ErrorBody = { error: { code: 'BAD_REQUEST', message: 'Malformed request body' } };
+      res.status(error.status).json(body);
+      return;
+    }
+
+    logger.error(error);
+    const body: ErrorBody = { error: { code: 'INTERNAL_ERROR', message: 'Unexpected server error' } };
+    res.status(500).json(body);
+  };
+}
+
+function isClientHttpError(error: unknown): error is { status: number } {
+  if (typeof error !== 'object' || error === null || !('status' in error)) return false;
+  const { status } = error;
+  return typeof status === 'number' && status >= 400 && status < 500;
+}
