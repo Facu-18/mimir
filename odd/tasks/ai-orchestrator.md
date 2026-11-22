@@ -18,7 +18,7 @@ Branch: `feat/ai-orchestrator` (stacked on `feat/backend-foundation`) · Deliver
 ## Tasks
 
 - [x] T1 · S1 · inline · schema: `tasks.manually_edited_at` (set by manual PATCH) and a `task_suggestions` table · first commit on this branch
-- [ ] T2 · S2 S4 · inline · provider port, AI operations schema, Anthropic Haiku adapter, fake provider for tests
+- [x] T2 · S2 S4 · inline · provider port, AI operations schema, Anthropic Haiku adapter, fake provider for tests · second commit on this branch
 - [ ] T3 · S1 S3 S4 S5 S6 S7 S8 · inline · analyze use case and endpoint: skip unchanged, apply with stale check, log runs
 - [ ] T4 · S1 · inline · suggestions API: list, accept, reject
 - [ ] T5 · pending · contextual instruction on selected text (README §4.6), a later feature
@@ -29,3 +29,4 @@ Branch: `feat/ai-orchestrator` (stacked on `feat/backend-foundation`) · Deliver
 - L2 (2026-11-22, user via Telegram, answering the auto-apply vs confirm question): "1"
 - L3: No Anthropic credentials on this machine (`ANTHROPIC_API_KEY` is unset and `ant` is not installed). Tests use a fake provider, and a live Haiku call waits until the user sets the key. Every task is inline because each unit depends on the previous one.
 - L4 (T1 evidence): additive migration `ai_suggestions` (a nullable column and a new table, no data changed). A manual PATCH sets `manuallyEditedAt` only when it changes a content field (title, description, dueDate, dueTime, priority), so a Kanban status move does not lock the task against the AI. `pnpm test` 55/55; `pnpm test:integration` 20/20. Risk: none.
+- L5 (T2 evidence): `AiProvider` port and `AnthropicProvider` (`@anthropic-ai/sdk` 1.12, `messages.create` with `output_config.format` from `zodOutputFormat`, `effort: medium` set explicitly). It errors on `refusal`, `max_tokens`, invalid JSON, and API errors. I switched from `parse()` because it threw on a truncated reply before `stop_reason` could be read (that test was RED first). Date and time sanitizers empty any invalid value instead of guessing. The prompt keeps a stable system message and resolves the reference date-time in the user's zone. `pnpm test` 68/68 (the adapter is tested through the real SDK with a stubbed `fetch`). Not yet tested against the live API, because there is no key.
