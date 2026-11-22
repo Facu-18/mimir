@@ -7,10 +7,10 @@ import { useProjects, useTasksOfProjects } from '@/lib/api/hooks';
 import type { Project, Task, UpdateTaskInput } from '@/lib/api/types';
 import { springs, useSpring } from '@/lib/motion';
 import { cx } from '@/shared/lib/cx';
+import { Emoji } from '@/shared/ui/emoji/Emoji';
 import { formatTaskDate } from '@/shared/ui/task-row/format-date';
 import { TaskRow } from '@/shared/ui/task-row/TaskRow';
 import { useDeleteTask, useNotesOfProjects, useUpdateTask } from './api';
-import { GroupEmoji } from './assets';
 import { NewTaskPopover } from './NewTaskPopover';
 import { groupTasks, visibleTasks } from './task-groups';
 import { TaskInspector } from './TaskInspector';
@@ -181,7 +181,7 @@ export function TasksScreen({ now: fixedNow }: TasksScreenProps = {}) {
                   exit={{ opacity: 0, transition: { duration: 0.15 } }}
                 >
                   <header className={styles.groupHeader}>
-                    {group.emoji && <GroupEmoji emoji={group.emoji} />}
+                    {group.emoji && <Emoji emoji={group.emoji} size={22} />}
                     <h2 className={cx('text-title', styles.groupTitle)}>{group.title}</h2>
                     {group.subtitle && <span className={cx('text-caption', styles.groupSubtitle)}>{group.subtitle}</span>}
                   </header>

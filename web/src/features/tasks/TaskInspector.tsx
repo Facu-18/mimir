@@ -6,7 +6,7 @@ import { routes } from '@/features/shell/navigation';
 import type { Task, TaskPriority, TaskStatus, UpdateTaskInput } from '@/lib/api/types';
 import { cx } from '@/shared/lib/cx';
 import { Icon } from '@/shared/ui/icon/Icon';
-import { LocalIcon, type LocalIconName } from './assets';
+import type { IconName } from '@/shared/ui/icon/icons';
 import { activityOf, formatDay, relativePhrase } from './task-details';
 import styles from './TaskInspector.module.css';
 
@@ -114,11 +114,11 @@ export function TaskInspector({ task, projectName, noteTitle, onUpdate, onDelete
       {task.links.length > 0 && (
         <section className={styles.source} aria-label="From your note">
           <div className={styles.sourceHeader}>
-            <LocalIcon name="ai12" />
+            <Icon name="ai12" />
             <h3 className={cx('text-overline', styles.overline)}>From your note</h3>
             <Link href={routes.projectNote(task.projectId)} className={cx('text-caption', styles.openNote)}>
               Open note
-              <LocalIcon name="chevronRight11" />
+              <Icon name="chevronRight11" />
             </Link>
           </div>
           {task.links.map((link, index) => {
@@ -148,7 +148,7 @@ export function TaskInspector({ task, projectName, noteTitle, onUpdate, onDelete
         <ul className={styles.activity}>
           {activity.map((entry) => (
             <li key={entry.id} className={styles.event}>
-              <LocalIcon name={entry.actor === 'mimir' ? 'ai14' : 'user14'} />
+              <Icon name={entry.actor === 'mimir' ? 'ai14' : 'user14'} />
               <div className={styles.eventText}>
                 <p className={styles.eventTitle}>{entry.text}</p>
                 <p className={styles.eventTime}>{entry.at}</p>
@@ -162,7 +162,7 @@ export function TaskInspector({ task, projectName, noteTitle, onUpdate, onDelete
 
       <footer className={styles.footer}>
         <button type="button" className={cx('text-body', styles.delete)} onClick={onDelete}>
-          <LocalIcon name="trash16" />
+          <Icon name="trash16" />
           Delete task
         </button>
         {task.manuallyEditedAt && <p className={styles.protected}>Edited by you · won’t be overwritten by Mimir</p>}
@@ -172,15 +172,15 @@ export function TaskInspector({ task, projectName, noteTitle, onUpdate, onDelete
 }
 
 function StatusRing({ status }: { status: TaskStatus }) {
-  if (status === 'IN_PROGRESS') return <LocalIcon name="ringProgress20" />;
+  if (status === 'IN_PROGRESS') return <Icon name="ringProgress20" />;
   return <Icon name={status === 'COMPLETED' ? 'checkDone' : 'checkTodo'} />;
 }
 
-function Field({ icon, label, last = false, children }: { icon: LocalIconName; label: string; last?: boolean; children: (id: string) => ReactNode }) {
+function Field({ icon, label, last = false, children }: { icon: IconName; label: string; last?: boolean; children: (id: string) => ReactNode }) {
   const id = useId();
   return (
     <div className={cx(styles.field, last && styles.fieldLast)}>
-      <LocalIcon name={icon} />
+      <Icon name={icon} />
       <label htmlFor={id} className={cx('text-body', styles.fieldLabel)}>
         {label}
       </label>
@@ -207,7 +207,7 @@ function SelectControl({ id, value, options, onChange }: { id: string; value: st
           </option>
         ))}
       </select>
-      <LocalIcon name="chevronDown12" />
+      <Icon name="chevronDown12" />
     </span>
   );
 }
@@ -263,7 +263,7 @@ function PickerControl({
           }}
         />
       </span>
-      <LocalIcon name="chevronDown12" />
+      <Icon name="chevronDown12" />
     </span>
   );
 }

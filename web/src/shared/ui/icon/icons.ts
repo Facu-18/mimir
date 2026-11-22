@@ -55,6 +55,18 @@ export const icons = {
   cloud17: { src: '/figma/icon-cloud-17.svg', size: 17 },
   cpu17: { src: '/figma/icon-cpu-17.svg', size: 17 },
   chevronDownPopup: { src: '/figma/icon-chevron-down-popup.svg', size: 14 },
+  flag16: { src: '/figma/icon-flag-16.svg', size: 16 },
+  calendar16: { src: '/figma/icon-calendar-16.svg', size: 16 },
+  clock16: { src: '/figma/icon-clock-16.svg', size: 16 },
+  folder16: { src: '/figma/icon-folder-16.svg', size: 16 },
+  chevronDown12: { src: '/figma/icon-chevron-down-12.svg', size: 12 },
+  chevronRight11: { src: '/figma/icon-chevron-right-11.svg', size: 11 },
+  ai12: { src: '/figma/icon-ai-12.svg', size: 12 },
+  ai14: { src: '/figma/icon-ai-14.svg', size: 14 },
+  user14: { src: '/figma/icon-user-14.svg', size: 14 },
+  trash16: { src: '/figma/icon-trash-16.svg', size: 16 },
+  /** The task inspector's 20px in-progress ring (`53:1015`). */
+  ringProgress20: { src: '/figma/status-ring-progress-20.svg', size: 20 },
 } as const satisfies Record<string, { src: string; size: number | readonly [number, number] }>;
 
 export type IconName = keyof typeof icons;
