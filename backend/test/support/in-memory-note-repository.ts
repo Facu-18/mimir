@@ -1,0 +1,72 @@
+import { randomUUID } from 'node:crypto';
+import type { ContentSave, Note, NoteRepository, SaveContentResult } from '../../src/modules/notes/domain/note.js';
+
+interface StoredRevision {
+  noteId: string;
+  revision: number;
+  contentHash: string;
+}
+
+/** Test double with the same owner scoping and compare-and-set contract as the Prisma adapter. */
+export class InMemoryNoteRepository implements NoteRepository {
+  readonly revisions: StoredRevision[] = [];
+  private readonly projectOwners = new Map<string, string>();
+  private readonly notes = new Map<string, Note>();
+  private clock = Date.parse('2026-01-01T00:00:00.000Z');
+
+  addProject(userId: string, projectId: string = randomUUID()): string {
+    this.projectOwners.set(projectId, userId);
+    return projectId;
+  }
+
+  async projectExists(userId: string, projectId: string): Promise<boolean> {
+    return this.projectOwners.get(projectId) === userId;
+  }
+
+  async create(projectId: string, initial: { content: string; contentHash: string } | null): Promise<Note> {
+    const now = this.tick();
+    const note: Note = {
+      id: randomUUID(),
+      projectId,
+      content: initial?.content ?? '',
+      revision: initial ? 1 : 0,
+      lastAnalyzedRevision: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.notes.set(note.id, note);
+    if (initial) this.revisions.push({ noteId: note.id, revision: 1, contentHash: initial.contentHash });
+    return { ...note };
+  }
+
+  async listByProject(userId: string, projectId: string): Promise<Note[]> {
+    if (!(await this.projectExists(userId, projectId))) return [];
+    return [...this.notes.values()].filter((n) => n.projectId === projectId).map((n) => ({ ...n }));
+  }
+
+  async findById(userId: string, id: string): Promise<Note | null> {
+    const note = this.notes.get(id);
+    return note && this.projectOwners.get(note.projectId) === userId ? { ...note } : null;
+  }
+
+  async saveContent(userId: string, id: string, save: ContentSave): Promise<SaveContentResult> {
+    const current = await this.findById(userId, id);
+    if (!current) return { status: 'not_found' };
+    if (current.revision !== save.baseRevision) return { status: 'conflict', currentRevision: current.revision };
+
+    const note: Note = { ...current, content: save.content, revision: current.revision + 1, updatedAt: this.tick() };
+    this.notes.set(id, note);
+    this.revisions.push({ noteId: id, revision: note.revision, contentHash: save.contentHash });
+    return { status: 'saved', note: { ...note } };
+  }
+
+  async delete(userId: string, id: string): Promise<boolean> {
+    if (!(await this.findById(userId, id))) return false;
+    return this.notes.delete(id);
+  }
+
+  private tick(): Date {
+    this.clock += 1000;
+    return new Date(this.clock);
+  }
+}

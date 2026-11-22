@@ -16,14 +16,17 @@ Branch: `feat/backend-foundation` · Delivery strategy: `ask-on-risk` · Test ru
 
 - [x] T1 · S1 S2 S3 S4 · inline · foundation: tooling, Docker DB, Prisma schema + migration, Express app, error handling, health check · `14a1f35`
 - [x] T2 · S3 S5 S6 · inline · Projects module CRUD with unit and HTTP tests · see the commit after `14a1f35`
-- [ ] T3 · S3 · pending · Notes module: save a note and its revisions (revision + content hash)
+- [x] T3 · S3 · inline · Notes module: save a note and its revisions (revision + content hash) · see the commit after `dbd1b3c`
 - [ ] T4 · S3 · pending · Tasks module: manual CRUD and status changes (Pending / In progress / Completed)
 
 ## Log
 
 - L1 (2026-11-22, user): "perfecto aca esta el diseño que vamos a seguir https://www.figma.com/design/9qpc8ypjTvEoHTm86kt1nS/mimir?node-id=8-130&m=dev&t=XQUyt8d2rtEg69ky-1 para web empecemos con el backend typescript, con express, prisma , pgsql podes levantar una bd en docker, arquitecura limpia controllers, dto, y division por modulos empecemos"
+- L2: The Figma design is for the web frontend and is not needed for T1–T4. Route is inline for every task: there are no parallel independent units yet.
 - L3 (T1 evidence): `pnpm typecheck` clean; `pnpm test` 5/5; `pnpm test:integration` 2/2; built `node dist/main.js` answered `/health` → `{"status":"ok","database":"up"}`. Writing `.env*` is denied by permission settings, so config has local defaults instead.
 - L4 (T2 evidence): `pnpm test` 19/19; `pnpm test:integration` 6/6 (including the cascade to notes and tasks); a real-server smoke test ran create → list → patch → delete (204) → get (404). The tests were written next to the code and passed on the first run, so no RED was observed.
 - L5 (review): `gentle-ai review assess` rated `14a1f35` high (process_boundary: the test global setup spawns `prisma migrate deploy`). The preflight STATUS asks for an `intended_untracked_selection` JSON whose exact v1 format is undocumented, so the review is pending and not guessed.
-- Next: T3 Notes module.
-- L2: The Figma design is for the web frontend and is not needed for T1–T4. Route is inline for every task: there are no parallel independent units yet.
+- L6 (2026-11-22, user): "vamos con t3 cuando termines avisame por telegram"
+- L7 (T3 design): notes are a collection per project (the MVP uses one, which keeps it extensible). `PUT /api/notes/:id/content {content, baseRevision}` compares and sets on the revision. Identical content (by SHA-256) returns `changed:false` with no revision, a stale base returns 409 `REVISION_CONFLICT` with `currentRevision`, and each change appends a `note_revisions` row. Max content length is 100,000 characters. Risk: item 4 (concurrency) → independent verifier.
+- L8 (T3 evidence): `pnpm typecheck` clean; `pnpm test` 36/36; `pnpm test:integration` 13/13. A mutation check that removed the revision guard made 2 tests fail (RED), and restoring it made them pass. A real-server smoke test saved rev 1, a stale save got 409 with `currentRevision: 1`, and one revision row exists.
+- L9 (T3 verify): an independent verifier found no blockers. 10 rounds of 20 concurrent same-base saves and 12 chained workers ran against `mimir_test` with exactly one winner per base, no gaps in history, and Projects responses unchanged. Advisories: the identical-content check reads outside the transaction (it can answer `changed:false` one revision behind, with no data lost), and the length limit counts UTF-16 units. Next: T4 Tasks module.

@@ -4,6 +4,7 @@ import { type ErrorBody, ValidationError } from './http-error.js';
 
 const STATUS_BY_DOMAIN_CODE: Record<string, number> = {
   NOT_FOUND: 404,
+  REVISION_CONFLICT: 409,
 };
 
 export const notFoundHandler: RequestHandler = (req, res) => {
@@ -29,6 +30,7 @@ export function createErrorHandler(logger: Pick<Console, 'error'> = console): Er
 
     if (error instanceof DomainError) {
       const body: ErrorBody = { error: { code: error.code, message: error.message } };
+      if (error.details !== undefined) body.error.details = error.details;
       res.status(STATUS_BY_DOMAIN_CODE[error.code] ?? 422).json(body);
       return;
     }
