@@ -1,7 +1,9 @@
 import type { ModuleRoute } from './app.js';
 import type { Env } from './config/env.js';
 import { createAiModule } from './modules/ai/index.js';
+import type { AiProvider } from './modules/ai/domain/ai-provider.js';
 import { AnthropicProvider } from './modules/ai/infrastructure/anthropic-provider.js';
+import { LmStudioProvider } from './modules/ai/infrastructure/lmstudio-provider.js';
 import { PrismaAnalysisRepository } from './modules/ai/infrastructure/prisma-analysis-repository.js';
 import { createNotesModule } from './modules/notes/index.js';
 import { PrismaNoteRepository } from './modules/notes/infrastructure/prisma-note-repository.js';
@@ -19,10 +21,7 @@ import type { PrismaClient } from './shared/infrastructure/prisma.js';
 export function buildContainer(prisma: PrismaClient, env: Env) {
   const userRepository = new PrismaUserRepository(prisma);
 
-  const provider = new AnthropicProvider({
-    model: env.AI_MODEL,
-    pricing: { inputPerMTok: env.AI_INPUT_PRICE_PER_MTOK, outputPerMTok: env.AI_OUTPUT_PRICE_PER_MTOK },
-  });
+  const provider = createAiProvider(env);
 
   const modules: ModuleRoute[] = [
     createProjectsModule(new PrismaProjectRepository(prisma)),
@@ -36,4 +35,20 @@ export function buildContainer(prisma: PrismaClient, env: Env) {
     ensureLocalUser: new EnsureLocalUser(userRepository),
     modules,
   };
+}
+
+/** Picks the model adapter from AI_PROVIDER. Both implement the same AiProvider port. */
+export function createAiProvider(env: Env): AiProvider {
+  const pricing = { inputPerMTok: env.AI_INPUT_PRICE_PER_MTOK, outputPerMTok: env.AI_OUTPUT_PRICE_PER_MTOK };
+  switch (env.AI_PROVIDER) {
+    case 'anthropic':
+      return new AnthropicProvider({ model: env.AI_MODEL, pricing });
+    case 'lmstudio':
+      return new LmStudioProvider({
+        baseUrl: env.LMSTUDIO_BASE_URL,
+        model: env.AI_MODEL,
+        pricing,
+        timeoutMs: env.AI_TIMEOUT_MS,
+      });
+  }
 }
