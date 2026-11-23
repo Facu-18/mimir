@@ -21,6 +21,8 @@ export interface PromptInput {
   /** The note's last edit, as a local date-time in the user's zone, e.g. "2026-11-22 (Sunday) 10:15". */
   referenceDateTime: string;
   timezone: string;
+  /** Today and the next days with their weekdays (`formatUpcomingCalendar`), one per line. */
+  calendar: string;
   linkedTasks: PromptTask[];
   /** Other tasks in the project, so the model does not create duplicates of them. */
   otherTasks: PromptTask[];
@@ -38,6 +40,7 @@ Return operations that reconcile the note with the existing tasks:
 Rules:
 - Never invent information. If the note does not state a date, time, description, or priority, use null.
 - Resolve relative dates ("mañana", "el jueves", "next week") against the reference date and time zone given, and output dueDate as YYYY-MM-DD and dueTime as 24-hour HH:mm.
+- Look relative dates up in the calendar given; never compute a weekday yourself. "el jueves" is the first Thursday in the calendar after today.
 - sourceExcerpt must be the exact text from the note that the task comes from, keeping the original wording of relative dates.
 - Never create a task that duplicates an existing one, linked or not. Prefer "update" or no operation.
 - Use only task ids that appear in the context. Do not change task status.
@@ -52,6 +55,7 @@ export function buildAnalysisPrompt(input: PromptInput): AnalysisPrompt {
     `Reference date and time (when the note was last edited): ${input.referenceDateTime}`,
     `Time zone: ${input.timezone}`,
     '',
+    ...calendarBlock(input.calendar),
     'Tasks linked to this note (JSON, one per line):',
     input.linkedTasks.length ? input.linkedTasks.map(formatTask).join('\n') : '(none)',
     '',
@@ -77,7 +81,7 @@ Return operations that carry out the instruction and nothing else:
 
 Rules:
 - Touch only the tasks listed as in scope. Never change other tasks or the note.
-- Never invent information. If neither the fragment nor the instruction states a value, use null. For a missing date, look for it in the fragment, resolved against the reference date and time zone; if there is none, return "review".
+- Never invent information. If neither the fragment nor the instruction states a value, use null. For a missing date, look for it in the fragment, resolved against the reference date and time zone by looking it up in the calendar given (never compute a weekday yourself); if there is none, return "review".
 - Output dueDate as YYYY-MM-DD and dueTime as 24-hour HH:mm. Do not change task status.
 - sourceExcerpt must be text from the selected fragment.`;
 
@@ -86,6 +90,7 @@ export interface InstructionPromptInput {
   instruction: string;
   referenceDateTime: string;
   timezone: string;
+  calendar: string;
   /** Linked tasks whose source overlaps the selection: the only ones that may change. */
   scopedTasks: PromptTask[];
 }
@@ -96,6 +101,7 @@ export function buildInstructionPrompt(input: InstructionPromptInput): AnalysisP
     `Reference date and time (when the note was last edited): ${input.referenceDateTime}`,
     `Time zone: ${input.timezone}`,
     '',
+    ...calendarBlock(input.calendar),
     'Tasks in scope (JSON, one per line):',
     input.scopedTasks.length ? input.scopedTasks.map(formatTask).join('\n') : '(none: the fragment has no task yet)',
     '',
@@ -129,6 +135,7 @@ export function toPromptInput(context: AnalysisContext): PromptInput {
     noteContent: context.note.content,
     referenceDateTime: formatReferenceDateTime(context.note.editedAt, context.timezone),
     timezone: context.timezone,
+    calendar: formatUpcomingCalendar(context.note.editedAt, context.timezone),
     linkedTasks: context.linkedTasks.map(toPromptTask),
     otherTasks: context.otherTasks.slice(0, MAX_OTHER_TASKS).map(toPromptTask),
   };
@@ -148,4 +155,33 @@ export function formatReferenceDateTime(instant: Date, timezone: string): string
   }).formatToParts(instant);
   const get = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? '';
   return `${get('year')}-${get('month')}-${get('day')} (${get('weekday')}) ${get('hour')}:${get('minute')}`;
+}
+
+function calendarBlock(calendar: string): string[] {
+  return ['Calendar (look relative dates up here):', '<calendar>', calendar, '</calendar>', ''];
+}
+
+const WEEKDAYS_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const WEEKDAYS_ES = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+
+/**
+ * Today (in the user's zone) and the next `days` days, one per line:
+ * "Thursday / jueves = 2026-11-26". Small local models get weekday arithmetic wrong, so the
+ * prompt hands them the answers. Naming the weekday in the notes' language as well as English
+ * lets the model match "el jueves" directly; with English names only, Qwen 2.5 7B still
+ * picked the wrong Thursday in a live check.
+ */
+export function formatUpcomingCalendar(instant: Date, timezone: string, days = 14): string {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(instant);
+  const get = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value);
+  // Calendar-date math in UTC, so no zone or DST shift can skip or repeat a day.
+  const today = Date.UTC(get('year'), get('month') - 1, get('day'));
+  const lines: string[] = [];
+  for (let offset = 0; offset <= days; offset++) {
+    const date = new Date(today + offset * 86_400_000);
+    const label = offset === 0 ? ' (today / hoy)' : offset === 1 ? ' (tomorrow / mañana)' : '';
+    const weekday = date.getUTCDay();
+    lines.push(`${WEEKDAYS_EN[weekday]} / ${WEEKDAYS_ES[weekday]}${label} = ${date.toISOString().slice(0, 10)}`);
+  }
+  return lines.join('\n');
 }

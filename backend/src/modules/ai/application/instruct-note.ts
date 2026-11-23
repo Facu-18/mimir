@@ -1,6 +1,6 @@
 import { NotFoundError, RevisionConflictError, SelectionNotFoundError } from '../../../shared/domain/errors.js';
 import type { AnalysisRepository } from '../domain/analysis.js';
-import { buildInstructionPrompt, formatReferenceDateTime, toPromptTask } from './analysis-prompt.js';
+import { buildInstructionPrompt, formatReferenceDateTime, formatUpcomingCalendar, toPromptTask } from './analysis-prompt.js';
 import type { AnalysisRunner, NoteLocks } from './analysis-runner.js';
 import { locateSelection, selectInstructionScope } from './instruction-scope.js';
 
@@ -53,6 +53,7 @@ export class InstructNote {
       instruction: request.instruction,
       referenceDateTime: formatReferenceDateTime(note.editedAt, context.timezone),
       timezone: context.timezone,
+      calendar: formatUpcomingCalendar(note.editedAt, context.timezone),
       scopedTasks: scoped.map(toPromptTask),
     });
 

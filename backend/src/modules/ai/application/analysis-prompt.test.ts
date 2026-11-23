@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildAnalysisPrompt, formatReferenceDateTime } from './analysis-prompt.js';
+import { buildAnalysisPrompt, buildInstructionPrompt, formatReferenceDateTime, formatUpcomingCalendar } from './analysis-prompt.js';
 
 describe('formatReferenceDateTime', () => {
   it("renders the instant in the user's time zone, including the weekday", () => {
@@ -17,6 +17,7 @@ describe('buildAnalysisPrompt', () => {
       noteContent: 'mañana llamar al flete',
       referenceDateTime: '2026-11-22 (Sunday) 10:15',
       timezone: 'America/Argentina/Buenos_Aires',
+      calendar: '',
       linkedTasks: [],
       otherTasks: [],
     });
@@ -24,6 +25,7 @@ describe('buildAnalysisPrompt', () => {
       noteContent: 'otra nota',
       referenceDateTime: '2027-01-01 (Friday) 08:00',
       timezone: 'UTC',
+      calendar: '',
       linkedTasks: [],
       otherTasks: [],
     });
@@ -50,11 +52,48 @@ describe('buildAnalysisPrompt', () => {
       noteContent: 'x',
       referenceDateTime: 'r',
       timezone: 'UTC',
+      calendar: '',
       linkedTasks: [task],
       otherTasks: [{ ...task, id: 'task-2', sourceExcerpt: null }],
     });
 
     expect(prompt.user).toContain('"id":"task-1"');
     expect(prompt.user).toContain('"id":"task-2"');
+  });
+});
+
+describe('formatUpcomingCalendar', () => {
+  it("lists today and the next 14 days with weekdays, in the user's time zone", () => {
+    // Monday 2026-11-23 02:30 UTC is still Sunday the 22nd in Buenos Aires.
+    const instant = new Date('2026-11-23T02:30:00Z');
+
+    const utc = formatUpcomingCalendar(instant, 'UTC').split('\n');
+    expect(utc).toHaveLength(15);
+    expect(utc[0]).toBe('Monday / lunes (today / hoy) = 2026-11-23');
+    expect(utc[1]).toBe('Tuesday / martes (tomorrow / mañana) = 2026-11-24');
+    expect(utc[3]).toBe('Thursday / jueves = 2026-11-26');
+    expect(utc[14]).toBe('Monday / lunes = 2026-12-07');
+
+    const local = formatUpcomingCalendar(instant, 'America/Argentina/Buenos_Aires').split('\n');
+    expect(local[0]).toBe('Sunday / domingo (today / hoy) = 2026-11-22');
+    expect(local[4]).toBe('Thursday / jueves = 2026-11-26');
+  });
+
+  it('crosses a year boundary', () => {
+    const lines = formatUpcomingCalendar(new Date('2026-12-30T12:00:00Z'), 'UTC').split('\n');
+    expect(lines[2]).toBe('Friday / viernes = 2027-01-01');
+  });
+});
+
+describe('calendar in prompts', () => {
+  it('gives both prompts the calendar so the model looks dates up instead of computing them', () => {
+    const calendar = '2026-11-23 Monday (today)\n2026-11-26 Thursday';
+    const analysis = buildAnalysisPrompt({ noteContent: 'x', referenceDateTime: 'r', timezone: 'UTC', calendar, linkedTasks: [], otherTasks: [] });
+    const instruction = buildInstructionPrompt({ selection: 's', instruction: 'i', referenceDateTime: 'r', timezone: 'UTC', calendar, scopedTasks: [] });
+
+    for (const prompt of [analysis, instruction]) {
+      expect(prompt.user).toContain(`<calendar>\n${calendar}\n</calendar>`);
+      expect(prompt.system).toContain('calendar');
+    }
   });
 });
