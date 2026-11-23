@@ -56,19 +56,38 @@ function ToolbarProbe() {
   );
 }
 
-function renderBoard() {
+function renderBoard(projectId?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <ToolbarProvider>
         <ToolbarProbe />
-        <BoardScreen />
+        <BoardScreen {...(projectId && { projectId })} />
       </ToolbarProvider>
     </QueryClientProvider>,
   );
 }
 
 describe('BoardScreen', () => {
+  it('shows only the picked project and never fetches the other projects', async () => {
+    const fetchMock = stubApi();
+    renderBoard('p2');
+
+    const progress = await screen.findByRole('region', { name: 'In progress' });
+    await within(progress).findByText('Implementar viaje express con QR');
+    expect(screen.queryByText('Ajustar frontend del negocio de Darío')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'To do' })).getByLabelText('0 tasks')).toHaveTextContent('0');
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain('/api/projects/p1/tasks');
+  });
+
+  it('says so when the picked project is archived or gone', async () => {
+    stubApi();
+    renderBoard('p3');
+
+    expect(await screen.findByRole('heading', { name: 'Project not found' })).toBeInTheDocument();
+    expect(screen.queryByText('Archived project task')).not.toBeInTheDocument();
+  });
+
   it('shows the active projects’ tasks in To do, In progress, and Done with their counts', async () => {
     const fetchMock = stubApi();
     renderBoard();

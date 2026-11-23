@@ -45,7 +45,9 @@ function ShellLayout({ children }: { children: ReactNode }) {
           pathname={data.pathname}
           counts={{ projects: data.projectsCount, tasks: data.openTasksCount }}
           favorites={data.favorites}
+          projects={data.activeProjects}
           activeProjectId={data.routeProjectId}
+          currentProjectId={data.currentProjectId}
           onToggleSidebar={toggleSidebar}
         />
       </motion.div>

@@ -27,6 +27,8 @@ describe('routes', () => {
     expect(existsSync(at('(app)/tasks/page.tsx'))).toBe(true);
     expect(existsSync(at('(app)/projects/page.tsx'))).toBe(true);
     expect(existsSync(at('(app)/projects/[projectId]/note/page.tsx'))).toBe(true);
+    expect(existsSync(at('(app)/projects/[projectId]/board/page.tsx'))).toBe(true);
+    expect(existsSync(at('(app)/projects/[projectId]/tasks/page.tsx'))).toBe(true);
     expect(existsSync(at('(app)/settings/page.tsx'))).toBe(true);
     // No free-floating windows: nothing else sits next to the group.
     expect(readdirSync(appDir).filter((entry) => !entry.endsWith('.test.tsx')).sort()).toEqual(['(app)', 'layout.tsx']);

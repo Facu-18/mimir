@@ -200,3 +200,49 @@
     transition: none;
   }
 }
+
+/* Projects row with its disclosure chevron: the chevron sits over the row's right end, so the count moves left of it. */
+.disclosureGroup {
+  display: flex;
+  flex-direction: column;
+}
+
+.disclosureRow {
+  position: relative;
+}
+
+.withDisclosure {
+  padding-right: 36px;
+}
+
+.disclosure {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-top: -11px;
+  border-radius: var(--radius-sm);
+  color: var(--text-tertiary);
+}
+
+.disclosure:hover {
+  background: var(--bg-sunken);
+}
+
+.disclosureIcon {
+  display: flex;
+}
+
+/* The project list under Projects, indented under the folder icon. */
+.projectList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 2px 0 0 14px;
+  list-style: none;
+  overflow: hidden;
+}

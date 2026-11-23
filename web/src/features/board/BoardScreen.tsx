@@ -24,6 +24,7 @@ import { createPortal } from 'react-dom';
 import { useProjects, useTasksOfProjects } from '@/lib/api/hooks';
 import { SHAKE_MS, useSpring } from '@/lib/motion';
 import type { Task, TaskStatus } from '@/lib/api/types';
+import { ProjectScopePicker } from '@/features/shell/ProjectScopePicker';
 import { usePageToolbar } from '@/features/shell/toolbar/toolbar-context';
 import { BoardCard } from './BoardCard';
 import { BoardColumn } from './BoardColumn';
@@ -87,13 +88,23 @@ const dropAnimation: DropAnimation = {
   },
 };
 
-/** Screen 03 (`52:479`): every active project's tasks in To do, In progress, and Done columns. */
-export function BoardScreen() {
+export interface BoardScreenProps {
+  /** Shows only this project; undefined shows every active project. */
+  projectId?: string;
+}
+
+/**
+ * Screen 03 (`52:479`): the tasks of one project, or of every active project, in To do,
+ * In progress, and Done columns.
+ */
+export function BoardScreen({ projectId }: BoardScreenProps = {}) {
   const projectsQuery = useProjects();
   const activeProjects = useMemo(
-    () => (projectsQuery.data ?? []).filter((project) => project.archivedAt === null),
-    [projectsQuery.data],
+    () =>
+      (projectsQuery.data ?? []).filter((project) => project.archivedAt === null && (projectId === undefined || project.id === projectId)),
+    [projectsQuery.data, projectId],
   );
+  const scopePicker = useMemo(() => <ProjectScopePicker projectId={projectId} view="board" />, [projectId]);
   const { tasks, isPending: tasksPending } = useTasksOfProjects(activeProjects);
   const byId = useMemo(() => projectsById(activeProjects), [activeProjects]);
   const projectName = useCallback((projectId: string) => byId.get(projectId)?.name ?? 'Project', [byId]);
@@ -135,7 +146,8 @@ export function BoardScreen() {
 
   usePageToolbar({
     title: 'Board',
-    subtitle: boardSubtitle(loaded ? tasks.length : undefined),
+    accessory: scopePicker,
+    subtitle: boardSubtitle(loaded ? tasks.length : undefined, projectId !== undefined),
     primaryAction: {
       label: 'New task',
       icon: 'plusInverse',
@@ -177,6 +189,9 @@ export function BoardScreen() {
 
   if (projectsQuery.isError) {
     return <BoardMessage heading="The board could not load">Check that the Mimir API is running, then reload.</BoardMessage>;
+  }
+  if (projectsQuery.isSuccess && projectId !== undefined && activeProjects.length === 0) {
+    return <BoardMessage heading="Project not found">It may be archived or deleted. Pick another project in the selector above.</BoardMessage>;
   }
   if (projectsQuery.isSuccess && activeProjects.length === 0) {
     return <BoardMessage heading="No projects yet">Create a project to start collecting tasks on the board.</BoardMessage>;

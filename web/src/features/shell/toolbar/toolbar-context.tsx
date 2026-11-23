@@ -20,6 +20,8 @@ export interface ToolbarConfig {
    * it (for example the Projects Gallery / List switch); `null` leaves it empty.
    */
   center?: 'views' | ReactNode;
+  /** A control right after the title, such as the project selector of Board and Tasks. */
+  accessory?: ReactNode;
 }
 
 export const DEFAULT_TOOLBAR: ToolbarConfig = { title: 'Mimir' };
@@ -59,7 +61,7 @@ export function usePageToolbar(config: ToolbarConfig): void {
     onClickRef.current = config.primaryAction?.onClick;
   });
 
-  const { title, subtitle, primaryAction, center } = config;
+  const { title, subtitle, primaryAction, center, accessory } = config;
   const actionLabel = primaryAction?.label;
   const actionIcon = primaryAction?.icon;
   const actionDisabled = primaryAction?.disabled;
@@ -67,6 +69,7 @@ export function usePageToolbar(config: ToolbarConfig): void {
   useEffect(() => {
     const next: ToolbarConfig = { title, center };
     if (subtitle !== undefined) next.subtitle = subtitle;
+    if (accessory !== undefined) next.accessory = accessory;
     if (actionLabel !== undefined) {
       next.primaryAction = {
         label: actionLabel,
@@ -76,7 +79,7 @@ export function usePageToolbar(config: ToolbarConfig): void {
       };
     }
     setConfig(next);
-  }, [setConfig, title, subtitle, center, actionLabel, actionIcon, actionDisabled]);
+  }, [setConfig, title, subtitle, center, accessory, actionLabel, actionIcon, actionDisabled]);
 
   useEffect(() => () => setConfig(null), [setConfig]);
 }

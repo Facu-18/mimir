@@ -4,7 +4,10 @@ import { AnimatePresence, motion } from 'motion/react';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { useSpring } from '@/lib/motion';
 import { Icon } from '@/shared/ui/icon/Icon';
-import type { Option } from '../settings-model';
+export interface Option<T> {
+  value: T;
+  label: string;
+}
 import styles from './PopupButton.module.css';
 
 export interface PopupButtonProps<T extends string | number> {
@@ -15,13 +18,15 @@ export interface PopupButtonProps<T extends string | number> {
   label: string;
   /** Locked: shown with the native disabled look, not focusable, and never opens. */
   disabled?: boolean;
+  /** The button edge the menu lines up with: `end` for a trailing control, `start` for a leading one. */
+  align?: 'start' | 'end';
 }
 
 /**
  * The macOS popup button (`Popup` `61:1374`): shows the current choice and opens a menu that
  * scales and fades out of the button.
  */
-export function PopupButton<T extends string | number>({ value, options, onChange, label, disabled = false }: PopupButtonProps<T>) {
+export function PopupButton<T extends string | number>({ value, options, onChange, label, disabled = false, align = 'end' }: PopupButtonProps<T>) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -101,8 +106,8 @@ export function PopupButton<T extends string | number>({ value, options, onChang
             id={menuId}
             role="menu"
             aria-label={label}
-            className={styles.menu}
-            style={{ transformOrigin: 'top right' }}
+            className={align === 'start' ? `${styles.menu} ${styles.menuStart}` : styles.menu}
+            style={{ transformOrigin: align === 'start' ? 'top left' : 'top right' }}
             initial={{ opacity: 0, scale: 0.94, y: -4 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: -2, transition: { duration: 0.12 } }}

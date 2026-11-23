@@ -11,17 +11,19 @@ export interface ProjectItemProps {
   active: boolean;
   /** The design's "Unsynced" dot (`12:52`). */
   showDot?: boolean;
+  /** Shared-layout id of the highlight; each list of projects slides its own. */
+  selectionId?: string;
 }
 
 /** Figma ProjectItem `12:58`: an 18px emoji image and the project name. */
-export function ProjectItem({ href, name, emoji, active, showDot = false }: ProjectItemProps) {
+export function ProjectItem({ href, name, emoji, active, showDot = false, selectionId = 'sidebar-project-selection' }: ProjectItemProps) {
   return (
     <SidebarLink
       kind="project"
       href={href}
       label={name}
       active={active}
-      selectionId="sidebar-project-selection"
+      selectionId={selectionId}
       leading={<Emoji emoji={emoji ?? DEFAULT_PROJECT_EMOJI} size={18} />}
       trailing={showDot && <Icon name="dotUnsynced" />}
     />

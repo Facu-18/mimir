@@ -3,7 +3,7 @@
 import type { ReactNode } from 'react';
 import { useAiInfo } from '@/lib/api';
 import { type IconName, icons } from '@/shared/ui/icon/icons';
-import { PopupButton } from './controls/PopupButton';
+import { PopupButton } from '@/shared/ui/popup-button/PopupButton';
 import { ProviderCard } from './controls/ProviderCard';
 import { Toggle } from './controls/Toggle';
 import styles from './MimirAiPane.module.css';

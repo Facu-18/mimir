@@ -48,6 +48,7 @@ export function Toolbar({ config, viewSwitch, leading }: ToolbarProps) {
           <h1 className="text-heading">{config.title}</h1>
           {config.subtitle && <p className={`text-caption ${styles.subtitle}`}>{config.subtitle}</p>}
         </div>
+        {config.accessory && <div className={styles.accessory}>{config.accessory}</div>}
       </div>
 
       <div className={styles.center} data-toolbar-column="center">

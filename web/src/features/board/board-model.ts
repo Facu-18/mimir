@@ -50,9 +50,10 @@ export function projectInitial(name: string): string {
 }
 
 /** The toolbar subtitle: "All projects · 8 tasks". */
-export function boardSubtitle(taskCount: number | undefined): string {
-  if (taskCount === undefined) return 'All projects';
-  return `All projects · ${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`;
+export function boardSubtitle(taskCount: number | undefined, scoped = false): string | undefined {
+  const count = taskCount === undefined ? undefined : `${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`;
+  if (scoped) return count;
+  return count === undefined ? 'All projects' : `All projects · ${count}`;
 }
 
 export function projectsById(projects: readonly Project[]): Map<string, Project> {

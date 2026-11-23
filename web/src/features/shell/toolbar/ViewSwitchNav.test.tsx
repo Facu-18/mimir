@@ -23,14 +23,30 @@ describe('ViewSwitchNav', () => {
     expect(screen.getByRole('radio', { name: 'Board' })).toHaveAttribute('aria-checked', 'false');
   });
 
-  it('changes the route when another view is clicked', async () => {
+  it('keeps the project of the route when another view is clicked', async () => {
     render(<ViewSwitchNav projectId="p1" />);
 
     await userEvent.click(screen.getByRole('radio', { name: 'Board' }));
-    expect(navigation.push).toHaveBeenCalledWith('/board');
+    expect(navigation.push).toHaveBeenCalledWith('/projects/p1/board');
 
     await userEvent.click(screen.getByRole('radio', { name: 'List' }));
+    expect(navigation.push).toHaveBeenCalledWith('/projects/p1/tasks');
+  });
+
+  it('stays on all projects when switching from the all-projects board', async () => {
+    navigation.pathname = '/board';
+    render(<ViewSwitchNav projectId="p1" />);
+
+    await userEvent.click(screen.getByRole('radio', { name: 'List' }));
+
     expect(navigation.push).toHaveBeenCalledWith('/tasks');
+  });
+
+  it('marks the board view on a project board', () => {
+    navigation.pathname = '/projects/p1/board';
+    render(<ViewSwitchNav projectId="p1" />);
+
+    expect(screen.getByRole('radio', { name: 'Board' })).toHaveAttribute('aria-checked', 'true');
   });
 
   it('opens the current project note from another view', async () => {

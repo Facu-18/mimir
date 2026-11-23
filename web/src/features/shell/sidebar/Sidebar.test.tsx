@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '../AppShell';
 
@@ -89,8 +90,9 @@ describe('Sidebar', () => {
 
     expect(screen.getByRole('link', { name: /^Projects/ })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Home' })).not.toHaveAttribute('aria-current');
-    expect(await screen.findByRole('link', { name: 'Personal notes' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'Express QR trip' })).not.toHaveAttribute('aria-current');
+    const favorites = screen.getByRole('region', { name: 'Favorites' });
+    expect(await within(favorites).findByRole('link', { name: 'Personal notes' })).toHaveAttribute('aria-current', 'page');
+    expect(within(favorites).getByRole('link', { name: 'Express QR trip' })).not.toHaveAttribute('aria-current');
   });
 
   it('marks Board as active on the board route', async () => {
@@ -99,7 +101,52 @@ describe('Sidebar', () => {
 
     expect(screen.getByRole('link', { name: 'Board' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: /^Projects/ })).not.toHaveAttribute('aria-current');
-    await screen.findByRole('link', { name: 'Personal notes' });
-    expect(screen.getByRole('link', { name: 'Personal notes' })).not.toHaveAttribute('aria-current');
+    const favorites = screen.getByRole('region', { name: 'Favorites' });
+    expect(await within(favorites).findByRole('link', { name: 'Personal notes' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('lists the active projects under Projects and marks the one you are in', async () => {
+    renderShell();
+    const list = screen.getByRole('list', { name: 'Project list' });
+
+    const links = await within(list).findAllByRole('link');
+    expect(links.map((link) => link.textContent?.replace('🦊', ''))).toEqual(['Personal notes', 'Express QR trip', 'Side quest', 'Not a favorite']);
+    expect(within(list).getByRole('link', { name: 'Personal notes' })).toHaveAttribute('aria-current', 'page');
+    expect(within(list).getByRole('link', { name: 'Express QR trip' })).not.toHaveAttribute('aria-current');
+    expect(within(list).queryByText('Landing v1')).not.toBeInTheDocument();
+  });
+
+  it('opens a picked project in the view you are on', async () => {
+    navigation.pathname = '/projects/p1/board';
+    renderShell();
+    const list = screen.getByRole('list', { name: 'Project list' });
+
+    expect(await within(list).findByRole('link', { name: 'Express QR trip' })).toHaveAttribute('href', '/projects/p2/board');
+    expect(within(list).getByRole('link', { name: 'Personal notes' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('collapses and expands the project list', async () => {
+    const user = userEvent.setup();
+    renderShell();
+    const toggle = screen.getByRole('button', { name: 'Hide project list' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(toggle);
+
+    expect(screen.getByRole('button', { name: 'Show project list' })).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Project list' })).not.toBeInTheDocument());
+  });
+
+  it('points Board and Tasks at the project you are in, and keeps them active on its views', async () => {
+    renderShell();
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Board' })).toHaveAttribute('href', '/projects/p1/board'));
+    expect(screen.getByRole('link', { name: /^Tasks/ })).toHaveAttribute('href', '/projects/p1/tasks');
+  });
+
+  it('marks Tasks as active on a project task list', () => {
+    navigation.pathname = '/projects/p2/tasks';
+    renderShell();
+    expect(screen.getByRole('link', { name: /^Tasks/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: /^Projects/ })).not.toHaveAttribute('aria-current');
   });
 });

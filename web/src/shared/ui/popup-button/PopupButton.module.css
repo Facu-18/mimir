@@ -74,3 +74,9 @@
 .button:disabled:active {
   background: var(--bg-surface);
 }
+
+/* A leading popup (for example the toolbar project selector) opens toward the content. */
+.menuStart {
+  right: auto;
+  left: 0;
+}

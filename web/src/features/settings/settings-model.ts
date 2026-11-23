@@ -15,10 +15,9 @@ export interface Settings {
   analyzeDelaySeconds: number;
 }
 
-export interface Option<T> {
-  value: T;
-  label: string;
-}
+import type { Option } from '@/shared/ui/popup-button/PopupButton';
+
+export type { Option };
 
 export const analyzeDelayOptions: readonly Option<number>[] = [
   { value: 5, label: '5 seconds' },

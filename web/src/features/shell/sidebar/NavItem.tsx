@@ -19,16 +19,17 @@ export interface SidebarLinkProps {
   trailing?: ReactNode;
   /** `nav` rows are 36px tall (NavItem `11:12`); `project` rows are 34px (ProjectItem `12:58`). */
   kind: 'nav' | 'project';
+  className?: string | undefined;
 }
 
 /** One sidebar row. The active row carries the sliding `bg/sunken` highlight. */
-export function SidebarLink({ href, label, active, selectionId, leading, trailing, kind }: SidebarLinkProps) {
+export function SidebarLink({ href, label, active, selectionId, leading, trailing, kind, className }: SidebarLinkProps) {
   const spring = useSpring('snappy');
   return (
     <MotionLink
       href={href}
       aria-current={active ? 'page' : undefined}
-      className={cx(styles.item, kind === 'nav' ? styles.navItem : styles.projectItem, active && styles.active)}
+      className={cx(styles.item, kind === 'nav' ? styles.navItem : styles.projectItem, active && styles.active, className)}
       {...pressable}
     >
       {active && <motion.span layoutId={selectionId} className={styles.selection} transition={spring} />}
@@ -45,10 +46,11 @@ export interface NavItemProps {
   active: boolean;
   icon: ReactNode;
   count?: number | undefined;
+  className?: string | undefined;
 }
 
 /** Figma NavItem `11:12`: icon, label, and an optional count. */
-export function NavItem({ href, label, active, icon, count }: NavItemProps) {
+export function NavItem({ href, label, active, icon, count, className }: NavItemProps) {
   return (
     <SidebarLink
       kind="nav"
@@ -56,6 +58,7 @@ export function NavItem({ href, label, active, icon, count }: NavItemProps) {
       label={label}
       active={active}
       selectionId="sidebar-nav-selection"
+      className={className}
       leading={icon}
       trailing={count !== undefined && <span className={cx('text-caption', styles.count)}>{count}</span>}
     />

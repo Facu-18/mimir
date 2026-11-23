@@ -92,13 +92,13 @@ function ToolbarProbe() {
   );
 }
 
-function renderTasks() {
+function renderTasks(projectId?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={client}>
       <ToolbarProvider>
         <ToolbarProbe />
-        <TasksScreen now={NOW} />
+        <TasksScreen now={NOW} {...(projectId && { projectId })} />
       </ToolbarProvider>
     </QueryClientProvider>,
   );
@@ -114,6 +114,22 @@ async function openTask(title: string) {
 }
 
 describe('TasksScreen', () => {
+  it('lists only the picked project, with its own toolbar counts', async () => {
+    stubApi();
+    renderTasks('p2');
+
+    expect(await screen.findByText('Verificar versión mobile vs web')).toBeInTheDocument();
+    expect(screen.queryByText('Revisar propuesta del cliente')).not.toBeInTheDocument();
+    expect(screen.getByTestId('toolbar')).toHaveTextContent('Tasks / 2 tasks / New task');
+  });
+
+  it('says so when the picked project is archived or gone', async () => {
+    stubApi();
+    renderTasks('p3');
+
+    expect(await screen.findByRole('heading', { name: 'Project not found' })).toBeInTheDocument();
+  });
+
   it('groups the active projects’ open tasks by date, with the toolbar counts', async () => {
     stubApi();
     renderTasks();

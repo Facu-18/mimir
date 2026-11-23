@@ -1,7 +1,7 @@
 'use client';
 
 import { usePathname, useRouter } from 'next/navigation';
-import { type ViewId, viewEntries, viewFromPath, viewHref } from '../navigation';
+import { projectIdFromPath, type ViewId, viewEntries, viewFromPath, viewHref } from '../navigation';
 import { ViewSwitch } from './ViewSwitch';
 
 export interface ViewSwitchNavProps {
@@ -9,14 +9,20 @@ export interface ViewSwitchNavProps {
   projectId: string | undefined;
 }
 
-/** Connects the Note / Board / List switch to the router. */
+/**
+ * Connects the Note / Board / List switch to the router. Board and List keep the project in
+ * the URL, so a project's note switches to that project's board; from the all-projects board
+ * the list also shows all projects.
+ */
 export function ViewSwitchNav({ projectId }: ViewSwitchNavProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const options = viewEntries.map((entry) => ({ ...entry, disabled: viewHref(entry.id, projectId) === undefined }));
+  const scopeProjectId = projectIdFromPath(pathname);
+  const hrefOf = (view: ViewId) => viewHref(view, view === 'note' ? projectId : scopeProjectId);
+  const options = viewEntries.map((entry) => ({ ...entry, disabled: hrefOf(entry.id) === undefined }));
 
   const navigate = (view: ViewId) => {
-    const href = viewHref(view, projectId);
+    const href = hrefOf(view);
     if (href) router.push(href);
   };
 

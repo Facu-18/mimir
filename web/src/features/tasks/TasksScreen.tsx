@@ -2,6 +2,7 @@
 
 import { AnimatePresence, LayoutGroup, motion, type Variants } from 'motion/react';
 import { type KeyboardEvent, type MouseEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ProjectScopePicker } from '@/features/shell/ProjectScopePicker';
 import { usePageToolbar } from '@/features/shell/toolbar/toolbar-context';
 import { useProjects, useTasksOfProjects } from '@/lib/api/hooks';
 import type { Project, Task, UpdateTaskInput } from '@/lib/api/types';
@@ -33,15 +34,19 @@ const plural = (count: number, word: string) => `${count} ${word}${count === 1 ?
 export interface TasksScreenProps {
   /** The clock the groups are computed from; tests pin it. */
   now?: Date;
+  /** Shows only this project; undefined shows every active project. */
+  projectId?: string;
 }
 
-/** Screen 04 (`53:683`): every active project's tasks grouped by date, with a detail inspector. */
-export function TasksScreen({ now: fixedNow }: TasksScreenProps = {}) {
+/** Screen 04 (`53:683`): one project's tasks, or every active project's, grouped by date, with a detail inspector. */
+export function TasksScreen({ now: fixedNow, projectId }: TasksScreenProps = {}) {
   const projectsQuery = useProjects();
   const activeProjects = useMemo(
-    () => (projectsQuery.data ?? []).filter((project) => project.archivedAt === null),
-    [projectsQuery.data],
+    () =>
+      (projectsQuery.data ?? []).filter((project) => project.archivedAt === null && (projectId === undefined || project.id === projectId)),
+    [projectsQuery.data, projectId],
   );
+  const scopePicker = useMemo(() => <ProjectScopePicker projectId={projectId} view="list" />, [projectId]);
   const { tasks, isPending: tasksPending } = useTasksOfProjects(activeProjects);
   const notes = useNotesOfProjects(activeProjects);
   const projectsById = useMemo(() => new Map(activeProjects.map((project) => [project.id, project])), [activeProjects]);
@@ -111,8 +116,13 @@ export function TasksScreen({ now: fixedNow }: TasksScreenProps = {}) {
   }, []);
 
   usePageToolbar({
-    title: 'All tasks',
-    subtitle: loaded ? `${plural(tasks.length, 'task')} · ${plural(activeProjects.length, 'project')}` : undefined,
+    title: projectId === undefined ? 'All tasks' : 'Tasks',
+    subtitle: !loaded
+      ? undefined
+      : projectId === undefined
+        ? `${plural(tasks.length, 'task')} · ${plural(activeProjects.length, 'project')}`
+        : plural(tasks.length, 'task'),
+    accessory: scopePicker,
     primaryAction: {
       label: 'New task',
       icon: 'plusInverse',
@@ -153,6 +163,9 @@ export function TasksScreen({ now: fixedNow }: TasksScreenProps = {}) {
 
   if (projectsQuery.isError) {
     return <Message heading="Your tasks could not load">Check that the Mimir API is running, then reload.</Message>;
+  }
+  if (projectsQuery.isSuccess && projectId !== undefined && activeProjects.length === 0) {
+    return <Message heading="Project not found">It may be archived or deleted. Pick another project in the selector above.</Message>;
   }
   if (projectsQuery.isSuccess && activeProjects.length === 0) {
     return <Message heading="No projects yet">Create a project to start collecting tasks.</Message>;
