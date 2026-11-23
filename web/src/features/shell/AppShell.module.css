@@ -1,15 +1,13 @@
-/* The wallpaper behind this window is `Desktop` in the root layout. */
-
-/* Window `13:120`: radius 12 and the window shadow. Transparent, so the sidebar shows the desktop. */
+/*
+ * Window `13:120`, minus the macOS chrome: in the browser the app is the whole viewport, with no
+ * desktop around it, no rounded corners and no window shadow. Below the minimum size the page scrolls.
+ */
 .window {
   display: flex;
-  flex: 1;
   min-width: var(--window-min-width);
   min-height: var(--window-min-height);
-  height: calc(100vh - 2 * var(--window-margin));
+  height: 100dvh;
   overflow: hidden;
-  border-radius: var(--radius-md);
-  box-shadow: var(--elevation-window);
 }
 
 .sidebarSlot {

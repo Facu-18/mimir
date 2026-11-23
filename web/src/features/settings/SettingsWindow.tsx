@@ -49,18 +49,11 @@ function useMeasuredHeight<T extends HTMLElement>() {
 }
 
 /**
- * The macOS Settings window (screen 06 `61:1292`): the title follows the selected tab, the
- * selection background slides between tabs, and panes crossfade while the window springs to
- * the new height.
+ * The Settings panes (screen 06 `61:1292`, without its window chrome): the title follows the
+ * selected tab, the selection background slides between tabs, and panes crossfade while the
+ * pane area springs to the new height.
  */
-export function SettingsWindow({
-  initialTab = 'mimir-ai',
-  onClose,
-}: {
-  initialTab?: SettingsTabId;
-  /** Called by the red close light; without it the lights stay decorative. */
-  onClose?: () => void;
-}) {
+export function SettingsWindow({ initialTab = 'mimir-ai' }: { initialTab?: SettingsTabId }) {
   const [tab, setTab] = useState<SettingsTabId>(initialTab);
   const { settings, update } = useSettings();
   const snappy = useSpring('snappy');
@@ -82,12 +75,6 @@ export function SettingsWindow({
   return (
     <section className={styles.window} aria-labelledby="settings-window-title">
       <header className={styles.titlebar}>
-        <div className={styles.trafficLights}>
-          <Icon name="trafficLights" />
-          {onClose && (
-            <button type="button" aria-label="Close Settings" title="Close" className={styles.closeLight} onClick={onClose} />
-          )}
-        </div>
         <h2 id="settings-window-title" className="text-body-strong">
           {current?.label}
         </h2>

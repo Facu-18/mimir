@@ -26,7 +26,6 @@ export function Sidebar({ pathname, counts, favorites, activeProjectId, onToggle
   return (
     <nav aria-label="Sidebar" className={styles.sidebar}>
       <div className={styles.header}>
-        <Icon name="trafficLights" />
         <span className={styles.spacer} />
         <button type="button" aria-label="Hide sidebar" title="Hide sidebar" className={styles.headerButton} onClick={onToggleSidebar}>
           <Icon name="sidebar" />
@@ -77,10 +76,21 @@ export function Sidebar({ pathname, counts, favorites, activeProjectId, onToggle
 
       <span className={styles.fill} />
 
-      <Link href={routes.projects} className={cx('text-body', styles.newProject)}>
-        <Icon name="plus17" />
-        New Project
-      </Link>
+      <div className={styles.footer}>
+        <Link href={routes.projects} className={cx('text-body', styles.newProject)}>
+          <Icon name="plus17" />
+          New Project
+        </Link>
+        <Link
+          href={routes.settings}
+          aria-label="Settings"
+          title="Settings"
+          aria-current={isNavActive(routes.settings, pathname) ? 'page' : undefined}
+          className={styles.settingsLink}
+        >
+          <Icon name="settings23" />
+        </Link>
+      </div>
     </nav>
   );
 }

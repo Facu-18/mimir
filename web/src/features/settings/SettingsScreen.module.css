@@ -1,11 +1,6 @@
-/*
- * The bare desktop of screen 06: the window floats centered, 60px below the top of the screen
- * (`61:1292` at y 60), counting the desktop's own `--window-margin`.
- */
+/* The preference panes fill the page content area; the panes keep Figma's 680px reading width. */
 .stage {
   display: flex;
   flex: 1;
-  align-items: flex-start;
-  justify-content: center;
-  padding-top: calc(60px - var(--window-margin));
+  flex-direction: column;
 }

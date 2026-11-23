@@ -1,4 +1,4 @@
-/* Figma Sidebar `12:59`: 256px, `bg/app` at 62% over the wallpaper with a 20px backdrop blur. */
+/* Figma Sidebar `12:59`: 256px, `bg/app` at 62% with a 20px backdrop blur over the page background. */
 .sidebar {
   display: flex;
   flex-direction: column;
@@ -165,12 +165,38 @@
   border-radius: var(--radius-sm);
 }
 
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+}
+
 /* New project `50:342` */
 .newProject {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-shrink: 0;
   padding: 6px 0 6px 12px;
   color: var(--text-secondary);
+}
+
+/* Settings lives inside the app, since the browser has no macOS menu bar to open it from. */
+.settingsLink {
+  display: flex;
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  opacity: 0.7;
+  transition: opacity 150ms ease;
+}
+
+.settingsLink:hover,
+.settingsLink[aria-current='page'] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settingsLink {
+    transition: none;
+  }
 }

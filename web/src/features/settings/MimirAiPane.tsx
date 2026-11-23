@@ -30,9 +30,9 @@ const providers: readonly Provider[] = [
   },
   {
     id: 'qwen-local',
-    apiProvider: null,
+    apiProvider: 'lmstudio',
     name: 'Qwen · local',
-    description: 'Runs on this Mac through Ollama. Nothing leaves your computer.',
+    description: 'Runs in LM Studio on your own network. Your notes never reach the cloud.',
     icon: 'cpu17',
   },
 ];

@@ -3,8 +3,8 @@ import { render, screen } from '@testing-library/react';
 import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { Desktop } from '@/features/shell/Desktop';
-import SettingsPage from './(desktop)/settings/page';
+import { AppShell } from '@/features/shell/AppShell';
+import SettingsPage from './(app)/settings/page';
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/settings',
@@ -15,46 +15,42 @@ vi.mock('next/navigation', () => ({
 const appDir = join(process.cwd(), 'src', 'app');
 const at = (path: string) => join(appDir, path);
 
-describe('route groups', () => {
+describe('routes', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('keeps every URL: the groups add no path segment', () => {
+  it('keeps every URL inside the one (app) group, Settings included', () => {
+    expect(existsSync(at('(app)/layout.tsx'))).toBe(true);
     expect(existsSync(at('(app)/page.tsx'))).toBe(true);
     expect(existsSync(at('(app)/board/page.tsx'))).toBe(true);
     expect(existsSync(at('(app)/tasks/page.tsx'))).toBe(true);
     expect(existsSync(at('(app)/projects/page.tsx'))).toBe(true);
     expect(existsSync(at('(app)/projects/[projectId]/note/page.tsx'))).toBe(true);
-    expect(existsSync(at('(desktop)/settings/page.tsx'))).toBe(true);
-    // Only the groups and the root layout sit at the top, so no route is reachable twice.
-    expect(readdirSync(appDir).filter((entry) => !entry.endsWith('.test.tsx')).sort()).toEqual(['(app)', '(desktop)', 'layout.tsx']);
+    expect(existsSync(at('(app)/settings/page.tsx'))).toBe(true);
+    // No free-floating windows: nothing else sits next to the group.
+    expect(readdirSync(appDir).filter((entry) => !entry.endsWith('.test.tsx')).sort()).toEqual(['(app)', 'layout.tsx']);
   });
 
-  it('wraps only the (app) group in the main window', () => {
-    expect(existsSync(at('(app)/layout.tsx'))).toBe(true);
-    expect(existsSync(at('(desktop)/layout.tsx'))).toBe(false);
-  });
-
-  it('renders /settings on the bare desktop, without the sidebar or the toolbar', () => {
-    // The Mimir AI pane reads the model in use from /api/ai/info.
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(async () => Response.json({ provider: 'anthropic', model: 'claude-haiku-5-5' })),
-    );
+  it('renders /settings inside the app frame, with the sidebar and no traffic lights', () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/api/ai/info') return Response.json({ provider: 'lmstudio', model: 'qwen/qwen3-8b' });
+      return Response.json([]);
+    }));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(
+    const { container } = render(
       <QueryClientProvider client={client}>
-        <Desktop>
+        <AppShell>
           <SettingsPage />
-        </Desktop>
+        </AppShell>
       </QueryClientProvider>,
     );
 
+    expect(screen.getByRole('navigation', { name: 'Sidebar' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('region', { name: 'Mimir AI' })).toBeInTheDocument();
-    expect(screen.queryByRole('navigation', { name: 'Sidebar' })).not.toBeInTheDocument();
-    // The main window's toolbar title is the page's only h1.
-    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
-    expect(screen.getByTestId('desktop')).toContainElement(screen.getByRole('region', { name: 'Mimir AI' }));
+    expect(container.querySelector('img[src*="traffic-lights"]')).toBeNull();
   });
 });

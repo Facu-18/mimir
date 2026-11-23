@@ -35,7 +35,6 @@ export const icons = {
   list: { src: '/figma/icon-list.svg', size: 17 },
   dotSeparator: { src: '/figma/dot-separator.svg', size: 3 },
   dotUnsynced: { src: '/figma/dot-unsynced.svg', size: 6 },
-  trafficLights: { src: '/figma/traffic-lights.svg', size: [52, 12] },
   list16: { src: '/figma/icon-list-16.svg', size: 16 },
   more17: { src: '/figma/icon-more-17.svg', size: 17 },
   statusDotTodo: { src: '/figma/status-dot-todo.svg', size: 8 },

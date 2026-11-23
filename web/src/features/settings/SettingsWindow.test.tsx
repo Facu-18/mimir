@@ -49,17 +49,25 @@ describe('SettingsWindow', () => {
     expect(screen.queryByText('Connected')).not.toBeInTheDocument();
   });
 
-  it('shows the model the API reports as in use, and Qwen as not available', async () => {
+  it('shows Claude as in use when the API reports anthropic, and the local model as not in use', async () => {
     renderWindow();
     const claude = screen.getByRole('radio', { name: /Claude Haiku/ });
     expect(await within(claude).findByText('In use')).toBeInTheDocument();
     expect(claude).toHaveAttribute('aria-checked', 'true');
 
     const qwen = screen.getByRole('radio', { name: /Qwen · local/ });
-    expect(qwen).toBeDisabled();
-    expect(qwen).toHaveAttribute('aria-disabled', 'true');
+    expect(qwen).not.toBeDisabled();
     expect(qwen).toHaveAttribute('aria-checked', 'false');
-    expect(within(qwen).getByText('Not available yet')).toBeInTheDocument();
+    expect(within(qwen).getByText('Not in use')).toBeInTheDocument();
+  });
+
+  it('shows the local model as in use when the API reports LM Studio', async () => {
+    aiInfo = () => json(200, { provider: 'lmstudio', model: 'qwen/qwen3-8b' });
+    renderWindow();
+    const qwen = screen.getByRole('radio', { name: /Qwen · local/ });
+    expect(await within(qwen).findByText('In use')).toBeInTheDocument();
+    expect(qwen).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: /Claude Haiku/ })).toHaveAttribute('aria-checked', 'false');
   });
 
   it('does not claim a model is in use when the API cannot say', async () => {
@@ -71,7 +79,7 @@ describe('SettingsWindow', () => {
     expect(screen.queryByText('In use')).not.toBeInTheDocument();
   });
 
-  it('does not let Qwen be selected, and stores no model choice', async () => {
+  it('does not switch models from the browser, and stores no model choice', async () => {
     const user = userEvent.setup();
     renderWindow();
     await within(screen.getByRole('radio', { name: /Claude Haiku/ })).findByText('In use');

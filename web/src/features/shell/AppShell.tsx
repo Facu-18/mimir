@@ -15,7 +15,7 @@ import { useShellData } from './use-shell-data';
 /** Matches `--sidebar-width` in tokens.css; motion animates numbers, not CSS variables. */
 const SIDEBAR_WIDTH = 256;
 
-/** The main macOS window (on the root layout's desktop): glass sidebar, unified toolbar, page content. */
+/** The app frame, filling the browser: glass sidebar, unified toolbar, page content. */
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <ToolbarProvider>
@@ -56,12 +56,9 @@ function ShellLayout({ children }: { children: ReactNode }) {
           viewSwitch={<ViewSwitchNav projectId={data.currentProjectId} />}
           leading={
             sidebarOpen ? undefined : (
-              <>
-                <Icon name="trafficLights" />
-                <button type="button" aria-label="Show sidebar" title="Show sidebar" className={styles.showSidebar} onClick={toggleSidebar}>
-                  <Icon name="sidebar" />
-                </button>
-              </>
+              <button type="button" aria-label="Show sidebar" title="Show sidebar" className={styles.showSidebar} onClick={toggleSidebar}>
+                <Icon name="sidebar" />
+              </button>
             )
           }
         />

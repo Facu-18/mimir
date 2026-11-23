@@ -1,17 +1,13 @@
 /*
- * `06 · Settings · AI` (61:1292): 680 wide, surface-muted, radius 12, the window shadow.
- * Figma's shadow is 0 22px 56px; the shared `--elevation-window` token (22px 28px) is reused.
+ * `06 · Settings · AI` (61:1292) as a page: no window frame, radius or shadow. The tab bar spans
+ * the content area and the panes keep Figma's 680px width, centered.
  */
 .window {
   position: relative;
   display: flex;
+  flex: 1;
   flex-direction: column;
-  width: 680px;
-  max-width: 100%;
-  border-radius: var(--radius-md);
   background: var(--bg-surface-muted);
-  box-shadow: var(--elevation-window);
-  overflow: hidden;
 }
 
 /* `Titlebar` (61:1293): app background, subtle bottom border, padding 12 0 8, gap 6. */
@@ -24,32 +20,6 @@
   padding: 12px 0 8px;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--bg-app);
-}
-
-.trafficLights {
-  position: absolute;
-  top: 16px;
-  left: 16px;
-  display: block;
-}
-
-/* An invisible hit area over the red light (the first 12px of the traffic lights). */
-.closeLight {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 12px;
-  height: 12px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-full);
-  background: transparent;
-  cursor: default;
-}
-
-.closeLight:focus-visible {
-  outline: 2px solid var(--text-secondary);
-  outline-offset: 2px;
 }
 
 /* `Tabs` (61:1299): gap 4. */
@@ -101,6 +71,9 @@
 
 /* Clips the crossfade while the height springs; popup menus stay inside the pane. */
 .paneViewport {
+  width: 680px;
+  max-width: 100%;
+  margin: 0 auto;
   overflow: hidden;
 }
 
