@@ -40,8 +40,16 @@ const reviewOperation = z.object({
   reason: z.string(),
 });
 
+const ideaOperation = z.object({
+  type: z.literal('idea'),
+  text: z.string().describe('The idea, short, in the note language'),
+  sourceExcerpt: z.string().describe('The exact note text this idea comes from'),
+});
+
 export const aiOperationsSchema = z.object({
-  operations: z.array(z.discriminatedUnion('type', [createOperation, updateOperation, unlinkOperation, reviewOperation])),
+  operations: z.array(
+    z.discriminatedUnion('type', [createOperation, updateOperation, unlinkOperation, reviewOperation, ideaOperation]),
+  ),
 });
 
 export type AiOperations = z.infer<typeof aiOperationsSchema>;

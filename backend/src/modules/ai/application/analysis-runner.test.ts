@@ -17,7 +17,7 @@ class RecordingAnalysisRepository implements AnalysisRepository {
   async failRun() {}
   async apply(_runId: string, _noteId: string, _projectId: string, _revision: number, plan: AnalysisPlan) {
     this.plans.push(plan);
-    return { status: 'applied' as const, created: plan.creates.length, updated: 0, suggested: 0 };
+    return { status: 'applied' as const, created: plan.creates.length, updated: 0, suggested: 0, ideas: plan.ideas.length };
   }
 }
 
@@ -36,6 +36,7 @@ const context: AnalysisContext = {
   linkedTasks: [],
   otherTasks: [],
   pendingSuggestions: [],
+  ideas: [],
 };
 
 describe('AnalysisRunner', () => {

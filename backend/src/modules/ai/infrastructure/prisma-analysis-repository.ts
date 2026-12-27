@@ -26,7 +26,7 @@ export class PrismaAnalysisRepository implements AnalysisRepository {
     if (!note) return null;
 
     const wanted = [note.revision, ...(note.lastAnalyzedRevision === null ? [] : [note.lastAnalyzedRevision])];
-    const [revisions, links, others, pending] = await Promise.all([
+    const [revisions, links, others, pending, ideas] = await Promise.all([
       this.prisma.noteRevision.findMany({ where: { noteId, revision: { in: wanted } } }),
       this.prisma.noteTaskLink.findMany({ where: { noteId }, include: { task: true }, orderBy: { createdAt: 'asc' } }),
       this.prisma.task.findMany({
@@ -37,6 +37,12 @@ export class PrismaAnalysisRepository implements AnalysisRepository {
       this.prisma.taskSuggestion.findMany({
         where: { noteId, status: 'PENDING' },
         select: { kind: true, taskId: true, changes: true },
+      }),
+      // Every status: converted and dismissed ideas must never come back.
+      this.prisma.idea.findMany({
+        where: { noteId },
+        select: { text: true, sourceExcerpt: true, status: true },
+        orderBy: { createdAt: 'asc' },
       }),
     ]);
     const current = revisions.find((r) => r.revision === note.revision);
@@ -60,6 +66,7 @@ export class PrismaAnalysisRepository implements AnalysisRepository {
       pendingSuggestions: pending.map(
         (s): PendingSuggestion => ({ kind: s.kind, taskId: s.taskId, changes: (s.changes as TaskFieldChanges | null) ?? null }),
       ),
+      ideas,
     };
   }
 
@@ -94,7 +101,7 @@ export class PrismaAnalysisRepository implements AnalysisRepository {
           where: { id: runId },
           data: { status: 'DISCARDED', error: 'Note changed during analysis', ...metrics },
         });
-        return { status: 'stale', created: 0, updated: 0, suggested: 0 };
+        return { status: 'stale', created: 0, updated: 0, suggested: 0, ideas: 0 };
       }
 
       const instructed = plan.intent === 'instruction';
@@ -156,10 +163,14 @@ export class PrismaAnalysisRepository implements AnalysisRepository {
         });
       }
 
+      if (plan.ideas.length > 0) {
+        await tx.idea.createMany({ data: plan.ideas.map((idea) => ({ noteId, text: idea.text, sourceExcerpt: idea.sourceExcerpt })) });
+      }
+
       // An instruction looks at one fragment only, so the note does not count as analyzed.
       if (!instructed) await tx.note.update({ where: { id: noteId }, data: { lastAnalyzedRevision: revision } });
       await tx.aiAnalysisRun.update({ where: { id: runId }, data: { status: 'SUCCEEDED', ...metrics } });
-      return { status: 'applied', created: plan.creates.length, updated, suggested: suggestions.length };
+      return { status: 'applied', created: plan.creates.length, updated, suggested: suggestions.length, ideas: plan.ideas.length };
     });
   }
 }

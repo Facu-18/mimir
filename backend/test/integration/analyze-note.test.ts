@@ -297,4 +297,61 @@ describe('AnalyzeNote (Postgres)', () => {
     await expect(analyze.execute(stranger, note.id)).rejects.toThrow(NotFoundError);
     expect(provider.prompts).toHaveLength(0);
   });
+
+  describe('ideas', () => {
+    const IDEA = {
+      type: 'idea' as const,
+      text: 'Probar una vista más compacta del panel',
+      sourceExcerpt: 'Idea: probar una vista más compacta del panel.',
+    };
+    const CONTENT = 'el 23/11 llamar al flete. Idea: probar una vista más compacta del panel.';
+
+    it('keeps new ideas as KEPT in the same transaction as the tasks', async () => {
+      const note = await noteWith(CONTENT);
+      provider.reply([CREATE_FLETE, IDEA]);
+
+      const outcome = await analyze.execute(owner, note.id);
+
+      expect(outcome).toMatchObject({ status: 'applied', created: 1, ideas: 1 });
+      expect(await prisma.idea.findMany()).toEqual([
+        expect.objectContaining({ noteId: note.id, text: IDEA.text, sourceExcerpt: IDEA.sourceExcerpt, status: 'KEPT', taskId: null }),
+      ]);
+      expect(await prisma.task.count()).toBe(1);
+    });
+
+    it('never stores an idea again, even after it was dismissed, and shows stored ideas to the model', async () => {
+      const note = await noteWith(CONTENT);
+      provider.reply([IDEA]);
+      await analyze.execute(owner, note.id);
+      await prisma.idea.updateMany({ data: { status: 'DISMISSED' } });
+      await save(note.id, `${CONTENT} Comprar cajas.`);
+
+      const outcome = await analyze.execute(owner, note.id);
+
+      expect(outcome).toMatchObject({ status: 'applied', ideas: 0 });
+      expect(await prisma.idea.count()).toBe(1);
+      expect(provider.prompts[1]?.user).toContain('- Probar una vista más compacta del panel');
+    });
+
+    it('writes no idea when the note changes during the analysis', async () => {
+      const note = await noteWith(CONTENT);
+      provider.reply([IDEA]);
+      provider.beforeReply = () => save(note.id, 'otra cosa');
+
+      expect(await analyze.execute(owner, note.id)).toMatchObject({ status: 'discarded' });
+      expect(await prisma.idea.count()).toBe(0);
+    });
+
+    it('keeps ideas when their text is deleted from the note', async () => {
+      const note = await noteWith(CONTENT);
+      provider.reply([IDEA]);
+      await analyze.execute(owner, note.id);
+      await save(note.id, 'el 23/11 llamar al flete.');
+      provider.reply([]);
+
+      await analyze.execute(owner, note.id);
+
+      expect(await prisma.idea.findMany()).toEqual([expect.objectContaining({ status: 'KEPT' })]);
+    });
+  });
 });

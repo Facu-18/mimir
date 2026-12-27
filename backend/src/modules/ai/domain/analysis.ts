@@ -22,6 +22,15 @@ export interface PendingSuggestion {
   changes: TaskFieldChanges | null;
 }
 
+export type IdeaStatus = 'KEPT' | 'CONVERTED' | 'DISMISSED';
+
+/** An idea already stored for the note, in any status, so the AI never proposes it again. */
+export interface ContextIdea {
+  text: string;
+  sourceExcerpt: string;
+  status: IdeaStatus;
+}
+
 export interface AnalysisContext {
   note: {
     id: string;
@@ -39,6 +48,7 @@ export interface AnalysisContext {
   linkedTasks: ContextTask[];
   otherTasks: ContextTask[];
   pendingSuggestions: PendingSuggestion[];
+  ideas: ContextIdea[];
 }
 
 export interface TaskFieldChanges {
@@ -72,6 +82,11 @@ export interface PlannedSuggestion {
   sourceExcerpt: string | null;
 }
 
+export interface PlannedIdea {
+  text: string;
+  sourceExcerpt: string;
+}
+
 /** What one analysis will do, after reconciling the model's operations with stored state. */
 export interface AnalysisPlan {
   /**
@@ -85,6 +100,8 @@ export interface AnalysisPlan {
   /** Automatic updates to AI-owned tasks the user never edited by hand. */
   updates: PlannedUpdate[];
   suggestions: PlannedSuggestion[];
+  /** New ideas to keep as KEPT; always empty for an instruction. */
+  ideas: PlannedIdea[];
   /** Operations dropped: duplicates, unknown task ids, or no real change. */
   ignored: number;
 }
@@ -109,6 +126,7 @@ export interface ApplyOutcome {
   created: number;
   updated: number;
   suggested: number;
+  ideas: number;
 }
 
 /** Port implemented by infrastructure. Every lookup is scoped to the note's owner. */

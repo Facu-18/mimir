@@ -3,6 +3,8 @@ import type { AnalysisContext, ContextTask } from '../domain/analysis.js';
 
 /** Caps how many unlinked project tasks go into the prompt for duplicate detection. */
 const MAX_OTHER_TASKS = 200;
+/** Caps how many stored ideas go into the prompt, keeping the newest. */
+const MAX_IDEAS = 100;
 
 export interface PromptTask {
   id: string;
@@ -26,6 +28,8 @@ export interface PromptInput {
   linkedTasks: PromptTask[];
   /** Other tasks in the project, so the model does not create duplicates of them. */
   otherTasks: PromptTask[];
+  /** Texts of the note's stored ideas in any status, so the model does not propose them again. */
+  ideas: string[];
 }
 
 const SYSTEM = `You turn a person's free-form note into a list of tasks for a task manager.
@@ -36,6 +40,7 @@ Return operations that reconcile the note with the existing tasks:
 - "update": the note now says something different about a linked task (for example a new date). Only send fields that changed; use null for every field that stays the same.
 - "unlink": a linked task whose text is no longer in the note.
 - "review": something ambiguous the person should look at, such as two tasks that look like duplicates.
+- "idea": a thought with no commitment ("Idea: …", "quizás", "podríamos probar", "estaría bueno"). text is the idea, short.
 
 Rules:
 - Never invent information. If the note does not state a date, time, description, or priority, use null.
@@ -44,6 +49,7 @@ Rules:
 - sourceExcerpt must be the exact text from the note that the task comes from, keeping the original wording of relative dates.
 - Never create a task that duplicates an existing one, linked or not. Prefer "update" or no operation.
 - When the note adds or changes a date, time, or detail of a task already listed as linked, send "update" with that task's id, never a new "create".
+- Never send both a task and an idea for the same text. Never repeat a listed idea.
 - Use only task ids that appear in the context. Do not change task status.
 - If the note contains no actionable tasks and nothing changed, return an empty operations list.`;
 
@@ -62,6 +68,9 @@ export function buildAnalysisPrompt(input: PromptInput): AnalysisPrompt {
     '',
     'Other tasks in the same project (JSON, one per line):',
     input.otherTasks.length ? input.otherTasks.map(formatTask).join('\n') : '(none)',
+    '',
+    'Ideas already kept, converted, or dismissed (never repeat them):',
+    input.ideas.length ? input.ideas.map((idea) => `- ${idea}`).join('\n') : '(none)',
     '',
     '<note>',
     input.noteContent,
@@ -139,6 +148,7 @@ export function toPromptInput(context: AnalysisContext): PromptInput {
     calendar: formatUpcomingCalendar(context.note.editedAt, context.timezone),
     linkedTasks: context.linkedTasks.map(toPromptTask),
     otherTasks: context.otherTasks.slice(0, MAX_OTHER_TASKS).map(toPromptTask),
+    ideas: context.ideas.slice(-MAX_IDEAS).map((idea) => idea.text),
   };
 }
 

@@ -35,6 +35,7 @@ function context(overrides: Partial<AnalysisContext> = {}): AnalysisContext {
     linkedTasks: [],
     otherTasks: [],
     pendingSuggestions: [],
+    ideas: [],
     ...overrides,
   };
 }
@@ -340,6 +341,74 @@ describe('reconcile folding a create into a linked task', () => {
     expect(plan.updates).toEqual([]);
     expect(plan.suggestions).toEqual([]);
     expect(plan.ignored).toBe(2);
+  });
+});
+
+function idea(overrides: Partial<Extract<AiOperation, { type: 'idea' }>> = {}): AiOperation {
+  return {
+    type: 'idea',
+    text: 'Probar una vista más compacta del panel',
+    sourceExcerpt: 'Idea: probar una vista más compacta del panel.',
+    ...overrides,
+  };
+}
+
+describe('reconcile ideas', () => {
+  it('keeps a new idea with sanitized text and its verbatim excerpt', () => {
+    const plan = reconcile([idea({ text: '  Probar una vista más compacta del panel ' })], context());
+
+    expect(plan.ideas).toEqual([
+      { text: 'Probar una vista más compacta del panel', sourceExcerpt: 'Idea: probar una vista más compacta del panel.' },
+    ]);
+    expect(plan.creates).toEqual([]);
+    expect(plan.ignored).toBe(0);
+  });
+
+  it('drops blank ideas and repeated ideas in the same run', () => {
+    const plan = reconcile([idea(), idea({ text: 'PROBAR una vista mas compacta del panel!', sourceExcerpt: 'otra cosa distinta' }), idea({ text: '  ' })], context());
+
+    expect(plan.ideas).toHaveLength(1);
+    expect(plan.ignored).toBe(2);
+  });
+
+  it.each(['KEPT', 'CONVERTED', 'DISMISSED'] as const)('never repeats an existing %s idea, by text or by excerpt', (status) => {
+    const existing = { text: 'Probar una vista más compacta del panel', sourceExcerpt: 'probar una vista más compacta', status };
+
+    const plan = reconcile(
+      [idea(), idea({ text: 'Vista compacta', sourceExcerpt: 'Idea: probar una vista más compacta del panel.' })],
+      context({ ideas: [existing] }),
+    );
+
+    expect(plan.ideas).toEqual([]);
+    expect(plan.ignored).toBe(2);
+  });
+
+  it('drops an idea whose excerpt overlaps a linked task or a task created in the same run', () => {
+    const plan = reconcile(
+      [
+        idea({ text: 'Flete', sourceExcerpt: 'quizás llamar al flete' }),
+        create({ title: 'Comprar cajas', sourceExcerpt: 'comprar cajas mañana' }),
+        idea({ text: 'Cajas', sourceExcerpt: 'comprar cajas' }),
+      ],
+      context({ linkedTasks: [task()] }),
+    );
+
+    expect(plan.creates).toHaveLength(1);
+    expect(plan.ideas).toEqual([]);
+    expect(plan.ignored).toBe(2);
+  });
+
+  it('keeps an idea whose excerpt shares fewer than 8 normalized characters', () => {
+    const plan = reconcile([idea({ text: 'Luz', sourceExcerpt: 'luz' })], context({ linkedTasks: [task({ sourceExcerpt: 'pagar la luz' })] }));
+
+    expect(plan.ideas).toEqual([{ text: 'Luz', sourceExcerpt: 'luz' }]);
+  });
+
+  it('never keeps ideas from a contextual instruction', () => {
+    const plan = reconcile([idea()], context({ linkedTasks: [task()] }), { instructionScope: new Set(['ai-task']) });
+
+    expect(plan.ideas).toEqual([]);
+    expect(plan.ignored).toBe(1);
   });
 });
 

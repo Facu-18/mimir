@@ -23,7 +23,7 @@ class StubAnalysisRepository implements AnalysisRepository {
     this.failures.push(error);
   }
   async apply() {
-    return { status: 'applied' as const, created: 1, updated: 0, suggested: 0 };
+    return { status: 'applied' as const, created: 1, updated: 0, suggested: 0, ideas: 1 };
   }
 }
 
@@ -36,6 +36,7 @@ function contextAt(revision: number): AnalysisContext {
     linkedTasks: [],
     otherTasks: [],
     pendingSuggestions: [],
+    ideas: [],
   };
 }
 
@@ -56,7 +57,7 @@ describe('POST /api/notes/:id/analyze', () => {
     const res = await request(app).post(`/api/notes/${NOTE_ID}/analyze`);
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'applied', runId: 'run-1', revision: 1, created: 1, updated: 0, suggested: 0 });
+    expect(res.body).toEqual({ status: 'applied', runId: 'run-1', revision: 1, created: 1, updated: 0, suggested: 0, ideas: 1 });
   });
 
   it('returns a skipped outcome for an empty note', async () => {

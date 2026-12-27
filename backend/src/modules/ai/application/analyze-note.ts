@@ -6,7 +6,7 @@ import type { AnalysisRunner, NoteLocks } from './analysis-runner.js';
 export type AnalysisOutcome =
   | { status: 'skipped'; reason: 'empty' | 'unchanged'; revision: number }
   | { status: 'discarded'; runId: string; revision: number }
-  | { status: 'applied'; runId: string; revision: number; created: number; updated: number; suggested: number };
+  | { status: 'applied'; runId: string; revision: number; created: number; updated: number; suggested: number; ideas: number };
 
 export class AnalyzeNote {
   constructor(
@@ -44,6 +44,7 @@ export class AnalyzeNote {
       created: outcome.created,
       updated: outcome.updated,
       suggested: outcome.suggested,
+      ideas: outcome.ideas,
     };
   }
 }

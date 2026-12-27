@@ -5,6 +5,8 @@ import type { AiProvider } from './modules/ai/domain/ai-provider.js';
 import { AnthropicProvider } from './modules/ai/infrastructure/anthropic-provider.js';
 import { LmStudioProvider } from './modules/ai/infrastructure/lmstudio-provider.js';
 import { PrismaAnalysisRepository } from './modules/ai/infrastructure/prisma-analysis-repository.js';
+import { createIdeasModule } from './modules/ideas/index.js';
+import { PrismaIdeaRepository } from './modules/ideas/infrastructure/prisma-idea-repository.js';
 import { createNotesModule } from './modules/notes/index.js';
 import { PrismaNoteRepository } from './modules/notes/infrastructure/prisma-note-repository.js';
 import { createProjectsModule } from './modules/projects/index.js';
@@ -29,6 +31,7 @@ export function buildContainer(prisma: PrismaClient, env: Env) {
     createTasksModule(new PrismaTaskRepository(prisma)),
     createAiModule({ analyses: new PrismaAnalysisRepository(prisma), provider }),
     createSuggestionsModule(new PrismaSuggestionRepository(prisma)),
+    createIdeasModule(new PrismaIdeaRepository(prisma)),
   ];
 
   return {

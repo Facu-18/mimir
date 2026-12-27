@@ -20,6 +20,7 @@ describe('buildAnalysisPrompt', () => {
       calendar: '',
       linkedTasks: [],
       otherTasks: [],
+      ideas: [],
     });
     const b = buildAnalysisPrompt({
       noteContent: 'otra nota',
@@ -28,6 +29,7 @@ describe('buildAnalysisPrompt', () => {
       calendar: '',
       linkedTasks: [],
       otherTasks: [],
+      ideas: [],
     });
 
     expect(a.system).toBe(b.system);
@@ -44,6 +46,7 @@ describe('buildAnalysisPrompt', () => {
       calendar: '',
       linkedTasks: [],
       otherTasks: [],
+      ideas: [],
     });
 
     expect(system).toContain(
@@ -70,10 +73,36 @@ describe('buildAnalysisPrompt', () => {
       calendar: '',
       linkedTasks: [task],
       otherTasks: [{ ...task, id: 'task-2', sourceExcerpt: null }],
+      ideas: [],
     });
 
     expect(prompt.user).toContain('"id":"task-1"');
     expect(prompt.user).toContain('"id":"task-2"');
+  });
+});
+
+describe('ideas in the analysis prompt', () => {
+  const base = { noteContent: 'x', referenceDateTime: 'r', timezone: 'UTC', calendar: '', linkedTasks: [], otherTasks: [] };
+
+  it('tells the model to keep non-committal thoughts as ideas, never as tasks too', () => {
+    const { system } = buildAnalysisPrompt({ ...base, ideas: [] });
+
+    expect(system).toContain('"idea"');
+    expect(system).toContain('Never send both a task and an idea for the same text');
+  });
+
+  it('lists stored ideas so the model does not repeat them', () => {
+    const prompt = buildAnalysisPrompt({ ...base, ideas: ['Probar una vista compacta', 'Usar colores'] });
+    const empty = buildAnalysisPrompt({ ...base, ideas: [] });
+
+    expect(prompt.user).toContain('Ideas already kept, converted, or dismissed (never repeat them):\n- Probar una vista compacta\n- Usar colores');
+    expect(empty.user).toContain('Ideas already kept, converted, or dismissed (never repeat them):\n(none)');
+  });
+
+  it('never offers ideas to a contextual instruction', () => {
+    const { system } = buildInstructionPrompt({ selection: 's', instruction: 'i', referenceDateTime: 'r', timezone: 'UTC', calendar: '', scopedTasks: [] });
+
+    expect(system).not.toContain('"idea"');
   });
 });
 
@@ -103,7 +132,7 @@ describe('formatUpcomingCalendar', () => {
 describe('calendar in prompts', () => {
   it('gives both prompts the calendar so the model looks dates up instead of computing them', () => {
     const calendar = '2026-11-23 Monday (today)\n2026-11-26 Thursday';
-    const analysis = buildAnalysisPrompt({ noteContent: 'x', referenceDateTime: 'r', timezone: 'UTC', calendar, linkedTasks: [], otherTasks: [] });
+    const analysis = buildAnalysisPrompt({ noteContent: 'x', referenceDateTime: 'r', timezone: 'UTC', calendar, linkedTasks: [], otherTasks: [], ideas: [] });
     const instruction = buildInstructionPrompt({ selection: 's', instruction: 'i', referenceDateTime: 'r', timezone: 'UTC', calendar, scopedTasks: [] });
 
     for (const prompt of [analysis, instruction]) {

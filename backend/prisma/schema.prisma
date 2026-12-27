@@ -55,6 +55,13 @@ enum SuggestionStatus {
   REJECTED
 }
 
+// Thoughts with no commitment the AI keeps apart from tasks.
+enum IdeaStatus {
+  KEPT // shown to the user
+  CONVERTED // turned into a task by the user
+  DISMISSED // the user threw it away; never proposed again
+}
+
 model User {
   id          String    @id @default(uuid()) @db.Uuid
   name        String
@@ -100,6 +107,7 @@ model Note {
   taskLinks            NoteTaskLink[]
   analysisRuns         AiAnalysisRun[]
   suggestions          TaskSuggestion[]
+  ideas                Idea[]
 
   @@index([projectId])
   @@map("notes")
@@ -137,6 +145,7 @@ model Task {
   project          Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
   noteLinks        NoteTaskLink[]
   suggestions      TaskSuggestion[]
+  ideas            Idea[]
 
   @@index([projectId, status])
   @@map("tasks")
@@ -197,4 +206,22 @@ model TaskSuggestion {
 
   @@index([noteId, status])
   @@map("task_suggestions")
+}
+
+model Idea {
+  id            String     @id @default(uuid()) @db.Uuid
+  noteId        String     @map("note_id") @db.Uuid
+  text          String
+  // Verbatim note text the idea comes from.
+  sourceExcerpt String     @map("source_excerpt")
+  status        IdeaStatus @default(KEPT)
+  // The task the idea became, once CONVERTED.
+  taskId        String?    @map("task_id") @db.Uuid
+  createdAt     DateTime   @default(now()) @map("created_at")
+  updatedAt     DateTime   @updatedAt @map("updated_at")
+  note          Note       @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  task          Task?      @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([noteId, status])
+  @@map("ideas")
 }

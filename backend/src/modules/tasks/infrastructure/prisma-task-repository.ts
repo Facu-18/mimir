@@ -1,7 +1,7 @@
 import { Prisma } from '../../../generated/prisma/client.js';
 import { fromDbDate, toDbDate } from '../../../shared/infrastructure/calendar-date.js';
 import type { PrismaClient } from '../../../shared/infrastructure/prisma.js';
-import type { NewTask, Task, TaskChanges, TaskFilter, TaskRepository } from '../domain/task.js';
+import type { NewTask, Task, TaskChanges, TaskFilter, TaskLink, TaskRepository } from '../domain/task.js';
 
 /** Loads each task's note links in the same query, oldest first. */
 const withLinks = {
@@ -24,12 +24,8 @@ export class PrismaTaskRepository implements TaskRepository {
     return (await this.prisma.note.count({ where: { id: noteId, project: { userId } } })) > 0;
   }
 
-  async create(task: NewTask): Promise<Task> {
-    const row = await this.prisma.task.create({
-      data: { ...task, dueDate: toDbDate(task.dueDate) },
-      include: withLinks,
-    });
-    return toTask(row);
+  create(task: NewTask): Promise<Task> {
+    return createTask(this.prisma, task);
   }
 
   async listByProject(userId: string, projectId: string, filter: TaskFilter): Promise<Task[]> {
@@ -71,6 +67,22 @@ export class PrismaTaskRepository implements TaskRepository {
     const { count } = await this.prisma.task.deleteMany({ where: { id, project: { userId } } });
     return count > 0;
   }
+}
+
+/**
+ * Creates a task, optionally linked to a note, with the client or transaction given.
+ * Shared with other modules (converting an idea) so every task is written the same way.
+ */
+export async function createTask(db: Prisma.TransactionClient, task: NewTask, link?: TaskLink): Promise<Task> {
+  const row = await db.task.create({
+    data: {
+      ...task,
+      dueDate: toDbDate(task.dueDate),
+      ...(link ? { noteLinks: { create: { noteId: link.noteId, sourceExcerpt: link.sourceExcerpt } } } : {}),
+    },
+    include: withLinks,
+  });
+  return toTask(row);
 }
 
 function toTask({ noteLinks, ...row }: TaskRow): Task {

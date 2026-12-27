@@ -42,7 +42,14 @@ export interface ReconcileOptions {
  */
 export function reconcile(operations: AiOperation[], context: AnalysisContext, options: ReconcileOptions = {}): AnalysisPlan {
   const scope = options.instructionScope;
-  const plan: AnalysisPlan = { intent: scope ? 'instruction' : 'analysis', creates: [], updates: [], suggestions: [], ignored: 0 };
+  const plan: AnalysisPlan = {
+    intent: scope ? 'instruction' : 'analysis',
+    creates: [],
+    updates: [],
+    suggestions: [],
+    ideas: [],
+    ignored: 0,
+  };
   const linked = new Map(
     context.linkedTasks.filter((task) => !scope || scope.has(task.id)).map((task) => [task.id, task]),
   );
@@ -50,6 +57,7 @@ export function reconcile(operations: AiOperation[], context: AnalysisContext, o
   const canApplyDirectly = (task: ContextTask) => (scope ? true : isAiOwned(task));
   const seenTitles = new Set([...context.linkedTasks, ...context.otherTasks].map((task) => normalizeTitle(task.title)));
   const updatedTaskIds = new Set<string>();
+  const ideaOperations: Extract<AiOperation, { type: 'idea' }>[] = [];
 
   const suggest = (suggestion: PlannedSuggestion) => {
     const repeated =
@@ -154,7 +162,35 @@ export function reconcile(operations: AiOperation[], context: AnalysisContext, o
         });
         break;
       }
+
+      case 'idea': {
+        // An instruction changes tasks of one fragment; it never keeps ideas.
+        if (scope) plan.ignored += 1;
+        else ideaOperations.push(operation);
+        break;
+      }
     }
+  }
+
+  // Ideas go last, so a task created in this run wins over an idea about the same text.
+  for (const operation of ideaOperations) {
+    const text = sanitizeText(operation.text, TITLE_MAX);
+    const key = text === null ? '' : normalizeTitle(text);
+    if (text === null || key === '') {
+      plan.ignored += 1;
+      continue;
+    }
+    const sourceExcerpt = sanitizeText(operation.sourceExcerpt, EXCERPT_MAX) ?? text;
+    const ideas = [...context.ideas, ...plan.ideas];
+    const taskExcerpts = [
+      ...context.linkedTasks.flatMap((task) => (task.sourceExcerpt === null ? [] : [task.sourceExcerpt])),
+      ...plan.creates.map((create) => create.sourceExcerpt),
+    ];
+    const repeated =
+      ideas.some((idea) => normalizeTitle(idea.text) === key || excerptsOverlap(idea.sourceExcerpt, sourceExcerpt)) ||
+      taskExcerpts.some((excerpt) => excerptsOverlap(excerpt, sourceExcerpt));
+    if (repeated) plan.ignored += 1;
+    else plan.ideas.push({ text, sourceExcerpt });
   }
 
   return plan;
@@ -175,13 +211,14 @@ const EXCERPT_MATCH_MIN = 8;
 function findLinkedMatch(tasks: ContextTask[], titleKey: string, excerpt: string | null): ContextTask | undefined {
   const byTitle = tasks.find((task) => normalizeTitle(task.title) === titleKey);
   if (byTitle || excerpt === null) return byTitle;
-  const proposed = normalizeTitle(excerpt);
-  return tasks.find((task) => {
-    if (task.sourceExcerpt === null) return false;
-    const stored = normalizeTitle(task.sourceExcerpt);
-    const [shorter, longer] = stored.length <= proposed.length ? [stored, proposed] : [proposed, stored];
-    return shorter.length >= EXCERPT_MATCH_MIN && longer.includes(shorter);
-  });
+  return tasks.find((task) => task.sourceExcerpt !== null && excerptsOverlap(task.sourceExcerpt, excerpt));
+}
+
+/** Two excerpts point to the same note text when one contains the other, normalized, with at least 8 characters. */
+function excerptsOverlap(a: string, b: string): boolean {
+  const [first, second] = [normalizeTitle(a), normalizeTitle(b)];
+  const [shorter, longer] = first.length <= second.length ? [first, second] : [second, first];
+  return shorter.length >= EXCERPT_MATCH_MIN && longer.includes(shorter);
 }
 
 /** Keeps only proposed values that are present and differ from the task. Null never clears a field. */
