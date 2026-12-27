@@ -270,6 +270,20 @@ describe('NoteEditor live preview', () => {
 });
 
 describe('NoteEditor live preview of underline and links', () => {
+  it('shows only the markers of the span the caret touches, even on the same line', () => {
+    const text = 'Uno **negrita** dos <u>sub</u> tres *it* cuatro [sitio](https://x.y) fin';
+    const editor = setup(text);
+    selectInNote(text.length);
+    expect(renderedLines(editor)[0]).toHaveTextContent(/^Uno negrita dos sub tres it cuatro sitio fin$/);
+
+    selectInNote(text.indexOf('negrita') + 2);
+    expect(renderedLines(editor)[0]).toHaveTextContent(/^Uno \*\*negrita\*\* dos sub tres it cuatro sitio fin$/);
+
+    selectInNote(text.indexOf('sub') + 1);
+    expect(renderedLines(editor)[0]).toHaveTextContent(/^Uno negrita dos <u>sub<\/u> tres it cuatro sitio fin$/);
+    expect(noteText()).toBe(text);
+  });
+
   it('underlines <u> text and hides its tags off the caret line', () => {
     const editor = setup('<u>subrayado</u> aquí\nfin');
     selectInNote(23);

@@ -54,8 +54,9 @@ const HEADING = /^ATXHeading(\d)$/;
 
 /**
  * Builds the live preview of the Markdown note (S1): headings, bold, italic, underline, links, quotes and lists are
- * styled from the syntax tree, and their markers are hidden except on the lines holding the
- * selection while the editor has focus. Only decorations change; the document stays the same Markdown text.
+ * styled from the syntax tree. While the editor has focus, line markers (#, >, list marks) show on the
+ * lines holding the selection, and inline markers (**, *, <u>, link brackets) show only for the span
+ * the selection touches, so the rest of a long paragraph keeps reading formatted. Only decorations change; the document stays the same Markdown text.
  */
 export function buildLivePreview(
   state: EditorState,
@@ -66,6 +67,9 @@ export function buildLivePreview(
   // Without focus nobody is editing, so every line reads as finished text.
   const active = focused ? activeLines(state) : new Set<number>();
   const isActive = (pos: number) => active.has(state.doc.lineAt(pos).number);
+  /** Whether any selection range touches [from, to], ends included (a caret right after a span counts). */
+  const touches = (from: number, to: number) =>
+    focused && state.selection.ranges.some((range) => range.from <= to && range.to >= from);
   const decorations: Range<Decoration>[] = [];
   const hide = Decoration.replace({});
   const lineClass = (from: number, to: number, className: string) => {
@@ -74,9 +78,12 @@ export function buildLivePreview(
       decorations.push(Decoration.line({ class: className }).range(state.doc.line(line).from));
     }
   };
-  /** Hides a marker and the single space that follows it, so the text starts where the marker was. */
-  const hideMarker = (from: number, to: number, withSpace: boolean) => {
-    if (isActive(from)) return;
+  /**
+   * Hides a marker and the single space that follows it, so the text starts where the marker was.
+   * `revealed` says whether the marker should stay visible; it defaults to the line rule.
+   */
+  const hideMarker = (from: number, to: number, withSpace: boolean, revealed = isActive(from)) => {
+    if (revealed) return;
     const end = withSpace && state.doc.sliceString(to, to + 1) === ' ' ? to + 1 : to;
     if (end > from) decorations.push(hide.range(from, end));
   };
@@ -103,9 +110,11 @@ export function buildLivePreview(
           case 'Emphasis':
             decorations.push(Decoration.mark({ class: classes.emphasis }).range(node.from, node.to));
             break;
-          case 'EmphasisMark':
-            hideMarker(node.from, node.to, false);
+          case 'EmphasisMark': {
+            const span = node.node.parent ?? node.node;
+            hideMarker(node.from, node.to, false, touches(span.from, span.to));
             break;
+          }
           case 'Blockquote':
             lineClass(node.from, node.to, classes.quote);
             break;
@@ -118,9 +127,10 @@ export function buildLivePreview(
             const close = marks[1];
             if (!open || !close || state.doc.sliceString(open.from, open.to) !== '[') break;
             if (close.from > open.to) decorations.push(Decoration.mark({ class: classes.link }).range(open.to, close.from));
-            hideMarker(open.from, open.to, false);
+            const revealed = touches(node.from, node.to);
+            hideMarker(open.from, open.to, false, revealed);
             // "](url)" goes with the closing bracket.
-            hideMarker(close.from, node.to, false);
+            hideMarker(close.from, node.to, false, revealed);
             break;
           }
           case 'ListMark': {
@@ -149,8 +159,9 @@ export function buildLivePreview(
         const start = line.from + (match.index ?? 0);
         const end = start + match[0].length;
         decorations.push(Decoration.mark({ class: classes.underline }).range(start + 3, end - 4));
-        hideMarker(start, start + 3, false);
-        hideMarker(end - 4, end, false);
+        const revealed = touches(start, end);
+        hideMarker(start, start + 3, false, revealed);
+        hideMarker(end - 4, end, false, revealed);
       }
     }
   }
