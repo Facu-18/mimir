@@ -10,7 +10,7 @@ export interface ViewSwitchNavProps {
 }
 
 /**
- * Connects the Note / Board / List switch to the router. Board and List keep the project in
+ * Connects the Note / Board / List / Calendar switch to the router. Board, List, and Calendar keep the project in
  * the URL, so a project's note switches to that project's board; from the all-projects board
  * the list also shows all projects.
  */

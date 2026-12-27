@@ -25,6 +25,8 @@ describe('routes', () => {
     expect(existsSync(at('(app)/page.tsx'))).toBe(true);
     expect(existsSync(at('(app)/board/page.tsx'))).toBe(true);
     expect(existsSync(at('(app)/tasks/page.tsx'))).toBe(true);
+    expect(existsSync(at('(app)/calendar/page.tsx'))).toBe(true);
+    expect(existsSync(at('(app)/projects/[projectId]/calendar/page.tsx'))).toBe(true);
     expect(existsSync(at('(app)/projects/page.tsx'))).toBe(true);
     expect(existsSync(at('(app)/projects/[projectId]/note/page.tsx'))).toBe(true);
     expect(existsSync(at('(app)/projects/[projectId]/board/page.tsx'))).toBe(true);

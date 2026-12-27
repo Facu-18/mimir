@@ -72,4 +72,18 @@ describe('ProjectScopePicker', () => {
 
     expect(router.push).toHaveBeenCalledWith('/projects/p2/tasks');
   });
+
+  it('keeps the calendar view when switching projects, and back to all projects', async () => {
+    const user = userEvent.setup();
+    renderPicker({ projectId: 'p1', view: 'calendar' });
+    await screen.findByText('📝 Personal notes');
+
+    await user.click(screen.getByRole('button', { name: 'Project' }));
+    await user.click(screen.getByRole('menuitemradio', { name: /Express QR trip/ }));
+    expect(router.push).toHaveBeenCalledWith('/projects/p2/calendar');
+
+    await user.click(screen.getByRole('button', { name: 'Project' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'All projects' }));
+    expect(router.push).toHaveBeenCalledWith('/calendar');
+  });
 });

@@ -66,6 +66,24 @@ describe('ViewSwitchNav', () => {
     expect(navigation.push).not.toHaveBeenCalled();
   });
 
+  it('offers four views, Calendar last, and keeps the project when opening it', async () => {
+    render(<ViewSwitchNav projectId="p1" />);
+    navigation.pathname = '/projects/p1/board';
+
+    expect(screen.getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Note', 'Board', 'List', 'Calendar']);
+    await userEvent.click(screen.getByRole('radio', { name: 'Calendar' }));
+    expect(navigation.push).toHaveBeenCalledWith('/projects/p1/calendar');
+  });
+
+  it('marks the calendar view and stays on all projects from it', async () => {
+    navigation.pathname = '/calendar';
+    render(<ViewSwitchNav projectId="p1" />);
+
+    expect(screen.getByRole('radio', { name: 'Calendar' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(screen.getByRole('radio', { name: 'Board' }));
+    expect(navigation.push).toHaveBeenCalledWith('/board');
+  });
+
   it('disables the Note view when there is no project', () => {
     navigation.pathname = '/board';
     render(<ViewSwitchNav projectId={undefined} />);

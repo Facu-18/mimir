@@ -149,4 +149,17 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: /^Tasks/ })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: /^Projects/ })).not.toHaveAttribute('aria-current');
   });
+
+  it('points Calendar at the project you are in and marks it active on calendar routes', async () => {
+    renderShell();
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute('href', '/projects/p1/calendar'));
+    expect(screen.getByRole('link', { name: 'Calendar' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('marks Calendar as active on the all-projects calendar', () => {
+    navigation.pathname = '/calendar';
+    renderShell();
+    expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Board' })).not.toHaveAttribute('aria-current');
+  });
 });
