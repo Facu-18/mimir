@@ -236,11 +236,17 @@
   min-width: 0.6em;
 }
 
+/* Text that became a task: plain while reading, a faint dotted underline on hover only. */
 .excerpt {
   text-decoration-line: underline;
   text-decoration-style: dotted;
-  text-decoration-color: var(--ink);
+  text-decoration-color: transparent;
   text-underline-position: from-font;
+  transition: text-decoration-color 160ms ease;
+}
+
+.excerpt:hover {
+  text-decoration-color: var(--dim);
 }
 
 /* The passage Ask Mimir is about (`93:1140`). */

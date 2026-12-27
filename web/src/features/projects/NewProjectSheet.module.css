@@ -1,4 +1,4 @@
-/* Covers the content area under the toolbar; the sheet hangs from its top edge, like macOS. */
+/* Covers the content area under the toolbar; the sheet floats as a card near its top. */
 .backdrop {
   position: absolute;
   inset: 0;
@@ -6,15 +6,16 @@
   display: flex;
   justify-content: center;
   align-items: flex-start;
+  padding-top: 72px;
   overflow: hidden;
   background: var(--scrim);
 }
 
 .sheet {
   width: 420px;
+  max-width: calc(100% - 48px);
   border: 1px solid var(--border-subtle);
-  border-top: none;
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  border-radius: var(--radius-card);
   background: var(--bg-surface);
   box-shadow: var(--elevation-paper), var(--elevation-window);
 }

@@ -39,9 +39,9 @@ export function NewProjectSheet({ open, onClose }: NewProjectSheetProps) {
         >
           <motion.div
             className={styles.sheet}
-            initial={{ y: '-105%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '-105%' }}
+            initial={{ y: -16, opacity: 0, scale: 0.98 }}
+            animate={{ y: 0, opacity: 1, scale: 1 }}
+            exit={{ y: -16, opacity: 0, scale: 0.98 }}
             transition={spring}
           >
             <SheetForm onClose={onClose} />
