@@ -212,15 +212,15 @@ describe('NoteEditor Enter on markup', () => {
 });
 
 describe('NoteEditor live preview', () => {
-  it('hides bold markers on a line without the caret and shows them on the caret line', () => {
+  it('hides bold markers wherever the caret is, even inside the bold text', () => {
     const editor = setup('**negrita** al inicio\nsegunda línea');
     selectInNote(25);
     const [first] = renderedLines(editor);
     expect(first).toHaveTextContent(/^negrita al inicio$/);
     expect(first?.querySelector('.strong')).toHaveTextContent('negrita');
 
-    selectInNote(3);
-    expect(renderedLines(editor)[0]).toHaveTextContent(/^\*\*negrita\*\* al inicio$/);
+    selectInNote(4);
+    expect(renderedLines(editor)[0]).toHaveTextContent(/^negrita al inicio$/);
     // The text itself never changed.
     expect(noteText()).toBe('**negrita** al inicio\nsegunda línea');
   });
@@ -270,18 +270,25 @@ describe('NoteEditor live preview', () => {
 });
 
 describe('NoteEditor live preview of underline and links', () => {
-  it('shows only the markers of the span the caret touches, even on the same line', () => {
+  it('keeps every inline marker hidden on the caret line, wherever the caret is', () => {
     const text = 'Uno **negrita** dos <u>sub</u> tres *it* cuatro [sitio](https://x.y) fin';
     const editor = setup(text);
-    selectInNote(text.length);
-    expect(renderedLines(editor)[0]).toHaveTextContent(/^Uno negrita dos sub tres it cuatro sitio fin$/);
-
-    selectInNote(text.indexOf('negrita') + 2);
-    expect(renderedLines(editor)[0]).toHaveTextContent(/^Uno \*\*negrita\*\* dos sub tres it cuatro sitio fin$/);
-
-    selectInNote(text.indexOf('sub') + 1);
-    expect(renderedLines(editor)[0]).toHaveTextContent(/^Uno negrita dos <u>sub<\/u> tres it cuatro sitio fin$/);
+    for (const caret of [text.length, text.indexOf('negrita') + 2, text.indexOf('sub') + 1, text.indexOf('sitio') + 2]) {
+      selectInNote(caret);
+      expect(renderedLines(editor)[0]).toHaveTextContent(/^Uno negrita dos sub tres it cuatro sitio fin$/);
+    }
     expect(noteText()).toBe(text);
+  });
+
+  it('Backspace right after formatted text deletes its last letter, not a hidden marker', () => {
+    const editor = setup('Hola **mundo** y <u>sub</u>');
+    selectInNote('Hola **mundo**'.length);
+    fireEvent.keyDown(editor, { key: 'Backspace' });
+    expect(noteText()).toBe('Hola **mund** y <u>sub</u>');
+
+    selectInNote('Hola **mund** y <u>sub</u>'.length);
+    fireEvent.keyDown(editor, { key: 'Backspace' });
+    expect(noteText()).toBe('Hola **mund** y <u>su</u>');
   });
 
   it('underlines <u> text and hides its tags off the caret line', () => {
@@ -291,8 +298,8 @@ describe('NoteEditor live preview of underline and links', () => {
     expect(first).toHaveTextContent(/^subrayado aquí$/);
     expect(first?.querySelector('.underline')).toHaveTextContent('subrayado');
 
-    selectInNote(5);
-    expect(renderedLines(editor)[0]).toHaveTextContent(/^<u>subrayado<\/u> aquí$/);
+    selectInNote(6);
+    expect(renderedLines(editor)[0]).toHaveTextContent(/^subrayado aquí$/);
     expect(noteText()).toBe('<u>subrayado</u> aquí\nfin');
   });
 
@@ -303,8 +310,8 @@ describe('NoteEditor live preview of underline and links', () => {
     expect(first).toHaveTextContent(/^Ver el sitio hoy$/);
     expect(first?.querySelector('.link')).toHaveTextContent('el sitio');
 
-    selectInNote(6);
-    expect(renderedLines(editor)[0]).toHaveTextContent(/^Ver \[el sitio\]\(https:\/\/mimir\.app\) hoy$/);
+    selectInNote(7);
+    expect(renderedLines(editor)[0]).toHaveTextContent(/^Ver el sitio hoy$/);
   });
 });
 

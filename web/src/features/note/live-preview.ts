@@ -1,6 +1,6 @@
 import { syntaxTree } from '@codemirror/language';
-import type { EditorState, Range } from '@codemirror/state';
-import { Decoration, type DecorationSet, type EditorView, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view';
+import { type EditorState, Prec, type Range } from '@codemirror/state';
+import { Decoration, type DecorationSet, EditorView, keymap, ViewPlugin, type ViewUpdate, WidgetType } from '@codemirror/view';
 
 /** CSS classes the live preview puts on the note; the editor passes its CSS Module classes. */
 export interface LivePreviewClasses {
@@ -55,8 +55,9 @@ const HEADING = /^ATXHeading(\d)$/;
 /**
  * Builds the live preview of the Markdown note (S1): headings, bold, italic, underline, links, quotes and lists are
  * styled from the syntax tree. While the editor has focus, line markers (#, >, list marks) show on the
- * lines holding the selection, and inline markers (**, *, <u>, link brackets) show only for the span
- * the selection touches, so the rest of a long paragraph keeps reading formatted. Only decorations change; the document stays the same Markdown text.
+ * lines holding the selection; inline markers (**, *, <u>, link brackets and address) are always hidden,
+ * so formatted text reads finished while you write in it. The hidden inline markers are also returned
+ * as `atomic` ranges: the caret steps over them as one unit. Only decorations change; the document stays the same Markdown text.
  */
 export function buildLivePreview(
   state: EditorState,
@@ -64,13 +65,20 @@ export function buildLivePreview(
   classes: LivePreviewClasses,
   focused = true,
 ): DecorationSet {
+  return buildPreview(state, visible, classes, focused).decorations;
+}
+
+function buildPreview(
+  state: EditorState,
+  visible: readonly { from: number; to: number }[],
+  classes: LivePreviewClasses,
+  focused: boolean,
+): { decorations: DecorationSet; atomic: DecorationSet } {
   // Without focus nobody is editing, so every line reads as finished text.
   const active = focused ? activeLines(state) : new Set<number>();
   const isActive = (pos: number) => active.has(state.doc.lineAt(pos).number);
-  /** Whether any selection range touches [from, to], ends included (a caret right after a span counts). */
-  const touches = (from: number, to: number) =>
-    focused && state.selection.ranges.some((range) => range.from <= to && range.to >= from);
   const decorations: Range<Decoration>[] = [];
+  const atomic: Range<Decoration>[] = [];
   const hide = Decoration.replace({});
   const lineClass = (from: number, to: number, className: string) => {
     const last = state.doc.lineAt(to).number;
@@ -78,14 +86,17 @@ export function buildLivePreview(
       decorations.push(Decoration.line({ class: className }).range(state.doc.line(line).from));
     }
   };
-  /**
-   * Hides a marker and the single space that follows it, so the text starts where the marker was.
-   * `revealed` says whether the marker should stay visible; it defaults to the line rule.
-   */
-  const hideMarker = (from: number, to: number, withSpace: boolean, revealed = isActive(from)) => {
-    if (revealed) return;
+  /** Hides a line marker and the single space that follows it, except on the lines holding the selection. */
+  const hideMarker = (from: number, to: number, withSpace: boolean) => {
+    if (isActive(from)) return;
     const end = withSpace && state.doc.sliceString(to, to + 1) === ' ' ? to + 1 : to;
     if (end > from) decorations.push(hide.range(from, end));
+  };
+  /** Hides an inline marker everywhere and makes it atomic, so the caret never lands inside it. */
+  const hideInline = (from: number, to: number) => {
+    if (to <= from) return;
+    decorations.push(hide.range(from, to));
+    atomic.push(hide.range(from, to));
   };
 
   for (const { from, to } of visible) {
@@ -110,11 +121,9 @@ export function buildLivePreview(
           case 'Emphasis':
             decorations.push(Decoration.mark({ class: classes.emphasis }).range(node.from, node.to));
             break;
-          case 'EmphasisMark': {
-            const span = node.node.parent ?? node.node;
-            hideMarker(node.from, node.to, false, touches(span.from, span.to));
+          case 'EmphasisMark':
+            hideInline(node.from, node.to);
             break;
-          }
           case 'Blockquote':
             lineClass(node.from, node.to, classes.quote);
             break;
@@ -127,10 +136,9 @@ export function buildLivePreview(
             const close = marks[1];
             if (!open || !close || state.doc.sliceString(open.from, open.to) !== '[') break;
             if (close.from > open.to) decorations.push(Decoration.mark({ class: classes.link }).range(open.to, close.from));
-            const revealed = touches(node.from, node.to);
-            hideMarker(open.from, open.to, false, revealed);
+            hideInline(open.from, open.to);
             // "](url)" goes with the closing bracket.
-            hideMarker(close.from, node.to, false, revealed);
+            hideInline(close.from, node.to);
             break;
           }
           case 'ListMark': {
@@ -159,23 +167,45 @@ export function buildLivePreview(
         const start = line.from + (match.index ?? 0);
         const end = start + match[0].length;
         decorations.push(Decoration.mark({ class: classes.underline }).range(start + 3, end - 4));
-        const revealed = touches(start, end);
-        hideMarker(start, start + 3, false, revealed);
-        hideMarker(end - 4, end, false, revealed);
+        hideInline(start, start + 3);
+        hideInline(end - 4, end);
       }
     }
   }
-  return Decoration.set(decorations, true);
+  return { decorations: Decoration.set(decorations, true), atomic: Decoration.set(atomic, true) };
+}
+
+/**
+ * Backspace right after a hidden inline marker deletes the character before the marker, which is the
+ * one the writer sees before the caret (the last letter of a bold word), and keeps the formatting.
+ */
+function deleteBeforeHiddenMarker(view: EditorView, atomic: DecorationSet | undefined): boolean {
+  const { main, ranges } = view.state.selection;
+  if (!atomic || ranges.length !== 1 || !main.empty) return false;
+  const pos = main.head;
+  let markerFrom = -1;
+  atomic.between(Math.max(0, pos - 1), pos, (from, to) => {
+    if (to === pos) markerFrom = from;
+  });
+  if (markerFrom <= 0) return false;
+  view.dispatch({
+    changes: { from: markerFrom - 1, to: markerFrom },
+    selection: { anchor: markerFrom - 1 },
+    userEvent: 'delete.backward',
+    scrollIntoView: true,
+  });
+  return true;
 }
 
 /** The view plugin that keeps the live preview in step with the text, viewport and selection. */
 export function livePreview(classes: LivePreviewClasses) {
-  return ViewPlugin.fromClass(
+  const plugin = ViewPlugin.fromClass(
     class {
       decorations: DecorationSet;
+      atomic: DecorationSet;
 
       constructor(view: EditorView) {
-        this.decorations = buildLivePreview(view.state, view.visibleRanges, classes, view.hasFocus);
+        ({ decorations: this.decorations, atomic: this.atomic } = buildPreview(view.state, view.visibleRanges, classes, view.hasFocus));
       }
 
       update(update: ViewUpdate) {
@@ -186,10 +216,22 @@ export function livePreview(classes: LivePreviewClasses) {
           update.focusChanged ||
           syntaxTree(update.startState) !== syntaxTree(update.state)
         ) {
-          this.decorations = buildLivePreview(update.state, update.view.visibleRanges, classes, update.view.hasFocus);
+          ({ decorations: this.decorations, atomic: this.atomic } = buildPreview(
+            update.state,
+            update.view.visibleRanges,
+            classes,
+            update.view.hasFocus,
+          ));
         }
       }
     },
-    { decorations: (plugin) => plugin.decorations },
+    {
+      decorations: (value) => value.decorations,
+      provide: (self) => EditorView.atomicRanges.of((view) => view.plugin(self)?.atomic ?? Decoration.none),
+    },
   );
+  return [
+    plugin,
+    Prec.high(keymap.of([{ key: 'Backspace', run: (view) => deleteBeforeHiddenMarker(view, view.plugin(plugin)?.atomic) }])),
+  ];
 }
