@@ -7,12 +7,12 @@ afterEach(() => window.localStorage.clear());
 describe('parsePreferences', () => {
   it('turns autocorrect on by default', () => {
     expect(DEFAULT_PREFERENCES.autocorrect).toBe(true);
-    expect(parsePreferences(null)).toEqual({ autocorrect: true });
+    expect(parsePreferences(null)).toEqual({ autocorrect: true, theme: 'system' });
   });
 
   it('keeps a stored boolean and ignores an invalid value', () => {
-    expect(parsePreferences({ autocorrect: false })).toEqual({ autocorrect: false });
-    expect(parsePreferences({ autocorrect: 'no' })).toEqual({ autocorrect: true });
+    expect(parsePreferences({ autocorrect: false })).toEqual({ autocorrect: false, theme: 'system' });
+    expect(parsePreferences({ autocorrect: 'no' })).toEqual({ autocorrect: true, theme: 'system' });
   });
 });
 
@@ -23,7 +23,7 @@ describe('usePreferences', () => {
 
     act(() => first.result.current.update({ autocorrect: false }));
 
-    expect(JSON.parse(window.localStorage.getItem(PREFERENCES_STORAGE_KEY) ?? '{}')).toEqual({ autocorrect: false });
+    expect(JSON.parse(window.localStorage.getItem(PREFERENCES_STORAGE_KEY) ?? '{}')).toEqual({ autocorrect: false, theme: 'system' });
     expect(second.result.current.preferences.autocorrect).toBe(false);
   });
 

@@ -174,7 +174,7 @@ describe('SettingsWindow', () => {
     await user.click(toggle);
 
     expect(toggle).toHaveAttribute('aria-checked', 'false');
-    expect(JSON.parse(window.localStorage.getItem(PREFERENCES_STORAGE_KEY) ?? '{}')).toEqual({ autocorrect: false });
+    expect(JSON.parse(window.localStorage.getItem(PREFERENCES_STORAGE_KEY) ?? '{}')).toEqual({ autocorrect: false, theme: 'system' });
     view.unmount();
     renderWindow();
     await user.click(screen.getByRole('tab', { name: 'General' }));

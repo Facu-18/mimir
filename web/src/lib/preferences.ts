@@ -3,16 +3,20 @@
 import { useCallback, useSyncExternalStore } from 'react';
 
 /**
- * Writing preferences of this browser (S4), kept in localStorage: the API has no settings
+ * Preferences of this browser (writing and appearance), kept in localStorage: the API has no settings
  * endpoint yet. The server render uses the defaults, so markup always hydrates.
  */
 export interface Preferences {
   /** The note's mild autocorrect (capitalization and spacing). */
   autocorrect: boolean;
+  /** Appearance: follow the system, or force the dark or light theme (Figma v3 modes). */
+  theme: ThemePreference;
 }
 
+export type ThemePreference = 'system' | 'dark' | 'light';
+
 export const PREFERENCES_STORAGE_KEY = 'mimir.preferences.v1';
-export const DEFAULT_PREFERENCES: Readonly<Preferences> = { autocorrect: true };
+export const DEFAULT_PREFERENCES: Readonly<Preferences> = { autocorrect: true, theme: 'system' };
 
 /** Fired in this tab after a write; other tabs hear the native `storage` event. */
 const CHANGE_EVENT = 'mimir:preferences-change';
@@ -21,8 +25,9 @@ const CHANGE_EVENT = 'mimir:preferences-change';
 export function parsePreferences(raw: unknown): Preferences {
   const preferences: Preferences = { ...DEFAULT_PREFERENCES };
   if (typeof raw !== 'object' || raw === null) return preferences;
-  const { autocorrect } = raw as Record<string, unknown>;
+  const { autocorrect, theme } = raw as Record<string, unknown>;
   if (typeof autocorrect === 'boolean') preferences.autocorrect = autocorrect;
+  if (theme === 'dark' || theme === 'light' || theme === 'system') preferences.theme = theme;
   return preferences;
 }
 

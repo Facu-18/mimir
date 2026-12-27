@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
 import { type ReactNode, useState } from 'react';
 import { ApiError } from '@/lib/api/http';
+import { ThemeSync } from '@/lib/theme';
 
 function createQueryClient(): QueryClient {
   return new QueryClient({
@@ -23,6 +24,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(createQueryClient);
   return (
     <QueryClientProvider client={queryClient}>
+      <ThemeSync />
       {/* "user": honors prefers-reduced-motion for every transform and layout animation (S5). */}
       <MotionConfig reducedMotion="user">{children}</MotionConfig>
     </QueryClientProvider>
