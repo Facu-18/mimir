@@ -13,11 +13,12 @@ Branch: `feat/frontend`. Delivery: ask-on-risk. Runner: Vitest (`web/`: `pnpm te
 ## Tasks
 
 - [x] T0 S2: v3 palette, theme preference, sync and boot script. Inline. Commit 1545a7f.
-- [ ] T1 S1+S3: shell (sidebar from the symbols, Appearance control, toolbar, view switch, primary button), Board, Tasks list + detail, Projects, Settings, Calendar aligned. Route: delegated writer (parallel with T2; disjoint surfaces).
-- [ ] T2 S1+S3: Note editor screen (format bar, note sheet, tasks panel cards), Ask Mimir, Writing focus mode. Route: delegated writer (parallel with T1; `web/src/features/note/**`).
-- [ ] T3: seam check, browser check of both themes, docs. Route: inline.
+- [x] T1 S1+S3: shell (sidebar from the symbols, Appearance control, toolbar, view switch, primary button), Board, Tasks list + detail, Projects, Settings, Calendar aligned. Route: delegated writer (parallel with T2; disjoint surfaces). Commit e505244.
+- [x] T2 S1+S3: Note editor screen (format bar, note sheet, tasks panel cards), Ask Mimir, Writing focus mode. Route: delegated writer (parallel with T1; `web/src/features/note/**`). Commit 4ea806a.
+- [x] T3: seam check, browser check of both themes, docs. Route: inline. In e505244.
 
 ## Log
 
 - L1 (2026-12-27, user): "https://www.figma.com/design/9qpc8ypjTvEoHTm86kt1nS/mimir?node-id=91-1315&p=f&t=D5AI5bfg9PlzmVMo-0 te adjunto el figma para el re diseño y corre el backend de nuevo el tunel esta activo"
 - L2: backend and web restarted (backend pointed at the LM Studio tunnel). Foundation T0 committed: 306/306 tests.
+- L3: seam check 332/332. Parent merged the two Dark/Light switches into shared/ui/appearance-control, derived --primitive-status-done-soft from --base (no new color), dropped the repeated "All projects" board subtitle, and fixed a Calendar hydration mismatch (useHydrated). Browser: all screens in both themes; focus mode fills the window and Esc exits without toggling the sidebar.
