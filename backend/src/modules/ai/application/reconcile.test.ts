@@ -228,6 +228,121 @@ describe('reconcile with an instruction scope', () => {
   });
 });
 
+describe('reconcile folding a create into a linked task', () => {
+  it('turns a create with the title of an AI-owned linked task into an update of only the new fields', () => {
+    const plan = reconcile(
+      [create({ title: 'Llamar al flete', dueDate: '2026-11-26', sourceExcerpt: 'el jueves llamar al flete' })],
+      context({ linkedTasks: [task()] }),
+    );
+
+    expect(plan.creates).toEqual([]);
+    expect(plan.updates).toEqual([
+      { taskId: 'ai-task', changes: { dueDate: '2026-11-26' }, sourceExcerpt: 'el jueves llamar al flete' },
+    ]);
+    expect(plan.suggestions).toEqual([]);
+    expect(plan.ignored).toBe(0);
+  });
+
+  it('suggests the change instead when the linked task was edited by hand', () => {
+    const plan = reconcile(
+      [create({ title: 'llamar al FLETE', dueDate: '2026-11-26', sourceExcerpt: '   ' })],
+      context({ linkedTasks: [task({ manuallyEditedAt: new Date() })] }),
+    );
+
+    expect(plan.creates).toEqual([]);
+    expect(plan.updates).toEqual([]);
+    expect(plan.suggestions).toEqual([
+      { kind: 'UPDATE', taskId: 'ai-task', changes: { dueDate: '2026-11-26' }, reason: null, sourceExcerpt: 'llamar al flete' },
+    ]);
+  });
+
+  it('matches a reworded title when the excerpts contain one another', () => {
+    const plan = reconcile(
+      [create({ title: 'Llamar a Pedro el jueves', dueDate: '2026-11-26', sourceExcerpt: 'El jueves llamar a Pedro.' })],
+      context({ linkedTasks: [task({ id: 'pedro', title: 'Llamar a Pedro', sourceExcerpt: 'Llamar a Pedro.' })] }),
+    );
+
+    expect(plan.creates).toEqual([]);
+    expect(plan.updates).toEqual([
+      {
+        taskId: 'pedro',
+        changes: { title: 'Llamar a Pedro el jueves', dueDate: '2026-11-26' },
+        sourceExcerpt: 'El jueves llamar a Pedro.',
+      },
+    ]);
+  });
+
+  it('does not match by excerpt when the shorter one has fewer than 8 characters', () => {
+    const plan = reconcile(
+      [create({ title: 'Pagar la luz', sourceExcerpt: 'pagar la luz y el gas' })],
+      context({ linkedTasks: [task({ id: 'gas', title: 'Gas', sourceExcerpt: 'el gas' })] }),
+    );
+
+    expect(plan.updates).toEqual([]);
+    expect(plan.creates.map((c) => c.title)).toEqual(['Pagar la luz']);
+  });
+
+  it('keeps ignoring a create that matches only a task not linked to the note', () => {
+    const plan = reconcile(
+      [create({ title: 'Llamar al flete', dueDate: '2026-11-26', sourceExcerpt: 'llamar al flete' })],
+      context({ otherTasks: [task({ id: 'other' })] }),
+    );
+
+    expect(plan.creates).toEqual([]);
+    expect(plan.updates).toEqual([]);
+    expect(plan.suggestions).toEqual([]);
+    expect(plan.ignored).toBe(1);
+  });
+
+  it('never clears a field with the nulls of a folded create', () => {
+    const plan = reconcile(
+      [create({ title: 'Llamar al flete', description: null, dueDate: null, dueTime: '10:00', priority: null })],
+      context({ linkedTasks: [task({ description: 'Pedir presupuesto', dueDate: '2026-11-26', priority: 'HIGH' })] }),
+    );
+
+    expect(plan.updates.map((u) => u.changes)).toEqual([{ dueTime: '10:00' }]);
+  });
+
+  it('ignores a folded create that changes nothing', () => {
+    const plan = reconcile([create({ title: 'Llamar al flete' })], context({ linkedTasks: [task()] }));
+
+    expect(plan.creates).toEqual([]);
+    expect(plan.updates).toEqual([]);
+    expect(plan.ignored).toBe(1);
+  });
+
+  it('changes a task at most once when a create and an update both target it', () => {
+    const plan = reconcile(
+      [update({ dueDate: '2026-11-26' }), create({ title: 'Llamar al flete', dueDate: '2026-11-27' })],
+      context({ linkedTasks: [task()] }),
+    );
+
+    expect(plan.creates).toEqual([]);
+    expect(plan.updates).toHaveLength(1);
+    expect(plan.updates[0]?.changes).toEqual({ dueDate: '2026-11-26' });
+    expect(plan.ignored).toBe(1);
+  });
+
+  it('drops a fold to a linked task outside the instruction scope', () => {
+    const inScope = task({ id: 'in', title: 'Pagar luz', sourceExcerpt: 'pagar luz' });
+    const outOfScope = task({ id: 'out', title: 'Llamar a Pedro', sourceExcerpt: 'Llamar a Pedro.' });
+
+    const plan = reconcile(
+      [
+        create({ title: 'Llamar a Pedro', dueDate: '2026-11-26' }),
+        create({ title: 'Llamar a Pedro el jueves', dueDate: '2026-11-26', sourceExcerpt: 'El jueves llamar a Pedro.' }),
+      ],
+      context({ linkedTasks: [inScope, outOfScope] }),
+      { instructionScope: new Set(['in']) },
+    );
+
+    expect(plan.creates).toEqual([]);
+    expect(plan.updates).toEqual([]);
+    expect(plan.suggestions).toEqual([]);
+    expect(plan.ignored).toBe(2);
+  });
+});
+
 describe('normalizeTitle', () => {
   it('ignores case, accents, punctuation, and spacing', () => {
     expect(normalizeTitle('  Llamá al FLETE!! ')).toBe(normalizeTitle('llama al flete'));

@@ -43,6 +43,7 @@ Rules:
 - Look relative dates up in the calendar given; never compute a weekday yourself. "el jueves" is the first Thursday in the calendar after today.
 - sourceExcerpt must be the exact text from the note that the task comes from, keeping the original wording of relative dates.
 - Never create a task that duplicates an existing one, linked or not. Prefer "update" or no operation.
+- When the note adds or changes a date, time, or detail of a task already listed as linked, send "update" with that task's id, never a new "create".
 - Use only task ids that appear in the context. Do not change task status.
 - If the note contains no actionable tasks and nothing changed, return an empty operations list.`;
 

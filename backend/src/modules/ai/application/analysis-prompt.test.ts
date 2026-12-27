@@ -36,6 +36,21 @@ describe('buildAnalysisPrompt', () => {
     expect(a.user).toContain('<note>\nmañana llamar al flete\n</note>');
   });
 
+  it('tells the model to update a linked task instead of creating it again', () => {
+    const { system } = buildAnalysisPrompt({
+      noteContent: '',
+      referenceDateTime: '2026-11-22 (Sunday) 10:15',
+      timezone: 'UTC',
+      calendar: '',
+      linkedTasks: [],
+      otherTasks: [],
+    });
+
+    expect(system).toContain(
+      'When the note adds or changes a date, time, or detail of a task already listed as linked, send "update" with that task\'s id, never a new "create".',
+    );
+  });
+
   it('lists linked and other tasks with their ids', () => {
     const task = {
       id: 'task-1',

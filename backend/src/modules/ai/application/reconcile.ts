@@ -59,12 +59,50 @@ export function reconcile(operations: AiOperation[], context: AnalysisContext, o
     else plan.suggestions.push(suggestion);
   };
 
+  /** One change per task per run: AI-owned tasks change directly, any other task gets a suggestion. */
+  const changeTask = (task: ContextTask, operation: FieldOperation) => {
+    if (updatedTaskIds.has(task.id)) {
+      plan.ignored += 1;
+      return;
+    }
+    const changes = diffChanges(task, {
+      title: sanitizeText(operation.title, TITLE_MAX),
+      description: sanitizeText(operation.description, DESCRIPTION_MAX),
+      dueDate: sanitizeDate(operation.dueDate),
+      dueTime: sanitizeTime(operation.dueTime),
+      priority: operation.priority,
+    });
+    if (!changes) {
+      plan.ignored += 1;
+      return;
+    }
+    updatedTaskIds.add(task.id);
+    const sourceExcerpt = sanitizeText(operation.sourceExcerpt, EXCERPT_MAX) ?? task.sourceExcerpt ?? task.title;
+    if (canApplyDirectly(task)) plan.updates.push({ taskId: task.id, changes, sourceExcerpt });
+    else suggest({ kind: 'UPDATE', taskId: task.id, changes, reason: null, sourceExcerpt });
+  };
+
   for (const operation of operations) {
     switch (operation.type) {
       case 'create': {
         const title = sanitizeText(operation.title, TITLE_MAX);
         const key = title === null ? '' : normalizeTitle(title);
-        if (title === null || key === '' || seenTitles.has(key)) {
+        if (title === null || key === '') {
+          plan.ignored += 1;
+          break;
+        }
+        // Small models often re-send a task already linked to this note as a create (for
+        // example to add its date): treat it as an update of that task instead of dropping it.
+        const match = findLinkedMatch(context.linkedTasks, key, sanitizeText(operation.sourceExcerpt, EXCERPT_MAX));
+        if (match) {
+          const scoped = linked.get(match.id);
+          // A title that only differs in case, accents, or punctuation is not a change.
+          const sameTitle = key === normalizeTitle(match.title);
+          if (scoped) changeTask(scoped, sameTitle ? { ...operation, title: null } : operation);
+          else plan.ignored += 1;
+          break;
+        }
+        if (seenTitles.has(key)) {
           plan.ignored += 1;
           break;
         }
@@ -83,25 +121,11 @@ export function reconcile(operations: AiOperation[], context: AnalysisContext, o
       case 'update': {
         const task = linked.get(operation.taskId);
         // Only tasks linked to this note can change, and each task at most once per run.
-        if (!task || updatedTaskIds.has(task.id)) {
+        if (!task) {
           plan.ignored += 1;
           break;
         }
-        const changes = diffChanges(task, {
-          title: sanitizeText(operation.title, TITLE_MAX),
-          description: sanitizeText(operation.description, DESCRIPTION_MAX),
-          dueDate: sanitizeDate(operation.dueDate),
-          dueTime: sanitizeTime(operation.dueTime),
-          priority: operation.priority,
-        });
-        if (!changes) {
-          plan.ignored += 1;
-          break;
-        }
-        updatedTaskIds.add(task.id);
-        const sourceExcerpt = sanitizeText(operation.sourceExcerpt, EXCERPT_MAX) ?? task.sourceExcerpt ?? task.title;
-        if (canApplyDirectly(task)) plan.updates.push({ taskId: task.id, changes, sourceExcerpt });
-        else suggest({ kind: 'UPDATE', taskId: task.id, changes, reason: null, sourceExcerpt });
+        changeTask(task, operation);
         break;
       }
 
@@ -134,6 +158,30 @@ export function reconcile(operations: AiOperation[], context: AnalysisContext, o
   }
 
   return plan;
+}
+
+/** The task fields an update or a folded create proposes; null means unchanged. */
+type FieldOperation = Omit<Extract<AiOperation, { type: 'create' | 'update' }>, 'type' | 'taskId' | 'title'> & {
+  title: string | null;
+};
+
+/** Shortest normalized excerpt that may identify a task, so short fragments never match by chance. */
+const EXCERPT_MATCH_MIN = 8;
+
+/**
+ * Finds the linked task a create really refers to: first by normalized title, then by
+ * excerpts that contain one another. Ties go to the first linked task in context order.
+ */
+function findLinkedMatch(tasks: ContextTask[], titleKey: string, excerpt: string | null): ContextTask | undefined {
+  const byTitle = tasks.find((task) => normalizeTitle(task.title) === titleKey);
+  if (byTitle || excerpt === null) return byTitle;
+  const proposed = normalizeTitle(excerpt);
+  return tasks.find((task) => {
+    if (task.sourceExcerpt === null) return false;
+    const stored = normalizeTitle(task.sourceExcerpt);
+    const [shorter, longer] = stored.length <= proposed.length ? [stored, proposed] : [proposed, stored];
+    return shorter.length >= EXCERPT_MATCH_MIN && longer.includes(shorter);
+  });
 }
 
 /** Keeps only proposed values that are present and differ from the task. Null never clears a field. */
