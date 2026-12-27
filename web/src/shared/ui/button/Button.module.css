@@ -21,6 +21,29 @@
   padding-block: 5px;
 }
 
+/* v3 primary pill (`92:1492`): 44px, 180px wide, 16px semibold label after a 20px icon. */
+.large {
+  justify-content: flex-start;
+  gap: 10px;
+  min-width: 180px;
+  height: 44px;
+  padding: 0 24px 0 19px;
+  border-radius: 22px;
+  font-family: var(--font-text);
+  font-size: 16px;
+  font-weight: 590;
+  line-height: 21px;
+}
+
+.large.primary {
+  box-shadow: none;
+}
+
+.large.primary:hover:not(:disabled) {
+  box-shadow: none;
+  opacity: 0.9;
+}
+
 .primary {
   background: var(--bg-inverse);
   color: var(--text-inverse);

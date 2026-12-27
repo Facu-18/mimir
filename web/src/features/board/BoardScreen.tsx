@@ -147,7 +147,7 @@ export function BoardScreen({ projectId }: BoardScreenProps = {}) {
   usePageToolbar({
     title: 'Board',
     accessory: scopePicker,
-    subtitle: boardSubtitle(loaded ? tasks.length : undefined, projectId !== undefined),
+    subtitle: boardSubtitle(loaded ? tasks.length : undefined),
     primaryAction: {
       label: 'New task',
       icon: 'plusInverse',

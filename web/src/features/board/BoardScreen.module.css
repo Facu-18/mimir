@@ -1,22 +1,21 @@
-/* Screen 03 body (`52:501`). */
+/* The v3 board body (`92:1383`): three columns 34px under the chip row, 20px apart. */
 .board {
   position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  background: var(--bg-surface);
 }
 
 .columns {
   display: flex;
   flex: 1;
-  gap: 12px;
+  gap: 20px;
   min-height: 0;
-  padding: 16px 20px 0;
+  padding: 34px 26px 34px 36px;
 }
 
-/* Portaled to <body>; the card's shadow is the global `--elevation-lift` token (`52:826`). */
+/* Portaled to <body>; the lifted card casts the global `--elevation-lift` shadow. */
 .lifted {
   cursor: grabbing;
 }
@@ -34,7 +33,6 @@
   gap: 6px;
   padding: 32px;
   text-align: center;
-  background: var(--bg-surface-muted);
 }
 
 .messageBody {

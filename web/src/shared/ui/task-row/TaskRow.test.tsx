@@ -54,4 +54,18 @@ describe('TaskRow', () => {
     render(<TaskRow title="Task" status="PENDING" />);
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
+
+  it('lays out the list variant with the note, the date, and a check that toggles completion', async () => {
+    const user = userEvent.setup();
+    const onToggle = vi.fn();
+    render(<TaskRow variant="list" title="Task" note="Express QR trip" date="Today, 16:00" status="COMPLETED" fromAi onToggleComplete={onToggle} />);
+
+    expect(screen.getByTestId('task-row-note')).toHaveTextContent('Express QR trip');
+    expect(screen.getByTestId('task-row-date')).toHaveTextContent('Today, 16:00');
+    expect(screen.getByText('Created by Mimir')).toBeInTheDocument();
+    const toggle = screen.getByRole('button', { name: 'Mark “Task” as not completed' });
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    await user.click(toggle);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
 });

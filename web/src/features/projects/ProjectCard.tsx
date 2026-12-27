@@ -24,7 +24,7 @@ export interface ProjectCardProps extends ProjectCardActions {
   stats: ProjectStats | undefined;
 }
 
-/** ProjectCard (`58:984`). The whole card opens the project's note; star and menu sit above it. */
+/** The v3 project card (`92:2049`). The whole card opens the project's note; star and menu sit above it. */
 export function ProjectCard({ project, stats, onToggleFavorite, onToggleArchive, onDelete }: ProjectCardProps) {
   const archived = project.archivedAt !== null;
   const progress = taskProgress(stats?.tasks ?? []);
@@ -32,7 +32,9 @@ export function ProjectCard({ project, stats, onToggleFavorite, onToggleArchive,
   return (
     <article className={cx(styles.card, archived && styles.archived)} aria-label={project.name}>
       <div className={styles.top}>
-        <Emoji emoji={project.emoji ?? DEFAULT_PROJECT_EMOJI} size={36} />
+        <span className={styles.icon}>
+          <Emoji emoji={project.emoji ?? DEFAULT_PROJECT_EMOJI} size={38} />
+        </span>
         <span className={styles.spacer} />
         <StarToggle projectName={project.name} isFavorite={project.isFavorite} onToggle={() => onToggleFavorite(project)} />
         <ProjectMenu
@@ -43,32 +45,32 @@ export function ProjectCard({ project, stats, onToggleFavorite, onToggleArchive,
         />
       </div>
 
-      <h3 className={cx('text-heading', styles.name)}>
+      <h3 className={styles.name}>
         <Link href={routes.projectNote(project.id)} className={styles.open}>
           {project.name}
         </Link>
       </h3>
-      {project.description && <p className={cx('text-caption', styles.description)}>{project.description}</p>}
+      {project.description && <p className={styles.description}>{project.description}</p>}
 
       <div className={styles.progress}>
         <ProgressBar ratio={progress.ratio} tone={archived ? 'done' : 'default'} />
         <div className={styles.stats}>
-          <span className={cx('text-caption', styles.secondary)}>
+          <span className={styles.done}>
             {stats?.tasks ? `${progress.done} of ${progress.total} done` : ' '}
           </span>
           <span className={styles.spacer} />
-          <span className={cx('text-caption', styles.date)}>{cardDateLabel(project)}</span>
+          <span className={styles.date}>{cardDateLabel(project)}</span>
         </div>
       </div>
 
       <footer className={styles.footer}>
         <span className={styles.count}>
-          <Icon name="note13" />
-          <span className={cx('text-caption', styles.secondary)}>{stats?.notes ? plural(stats.notes.length, 'note') : '–'}</span>
+          <Icon name="note13" tone="current" />
+          <span>{stats?.notes ? plural(stats.notes.length, 'note') : '–'}</span>
         </span>
         <span className={styles.count}>
-          <Icon name="tasks13" />
-          <span className={cx('text-caption', styles.secondary)}>{stats?.tasks ? plural(stats.tasks.length, 'task') : '–'}</span>
+          <Icon name="tasks13" tone="current" />
+          <span>{stats?.tasks ? plural(stats.tasks.length, 'task') : '–'}</span>
         </span>
       </footer>
     </article>

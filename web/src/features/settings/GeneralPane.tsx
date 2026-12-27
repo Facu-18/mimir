@@ -10,13 +10,13 @@ export function GeneralPane() {
   return (
     <div className={styles.pane}>
       <section className={styles.group} aria-labelledby="settings-writing">
-        <h3 id="settings-writing" className="text-body-strong">
+        <h3 id="settings-writing" className={styles.groupTitle}>
           Writing
         </h3>
         <div className={styles.box}>
           <div className={styles.row}>
             <div className={styles.label}>
-              <span className="text-body">Autocorrect</span>
+              <span className={styles.labelText}>Autocorrect</span>
               <span className={styles.hint}>Capitalizes sentences and tidies spaces as you type. Undo any fix with Ctrl/⌘ Z.</span>
             </div>
             <Toggle label="Autocorrect" checked={preferences.autocorrect} onChange={(autocorrect) => update({ autocorrect })} />

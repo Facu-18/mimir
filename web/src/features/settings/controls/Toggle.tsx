@@ -5,8 +5,8 @@ import { useSpring } from '@/lib/motion';
 import { cx } from '@/shared/lib/cx';
 import styles from './Toggle.module.css';
 
-/** Knob travel inside the 38x22 track (`Toggle/On` `61:1399`): 2px inset on each side. */
-const KNOB_TRAVEL = 16;
+/** Thumb travel inside the v3 56x32 track (`92:2274`): a 26px thumb, 3px inset on each side. */
+const KNOB_TRAVEL = 24;
 
 export interface ToggleProps {
   checked: boolean;

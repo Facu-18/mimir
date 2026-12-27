@@ -1,27 +1,31 @@
 /*
- * The view switch as Spotify-style pill chips ("Playlists / Artists"): each option is a pill on a
- * sunken fill; the selected one is inverse ink, and that fill slides between options.
+ * The v3 view switch (`92:1467`): a 44px `panel` track with 4px padding; each segment is 98×36
+ * with an 18px icon and a 15px medium label. The selected one is `active` with the high-contrast label.
  */
 .switch {
   display: flex;
-  gap: 6px;
+  gap: 2px;
+  height: 44px;
+  padding: 4px;
+  border-radius: var(--radius-control);
+  background: var(--panel);
 }
 
 .segment {
   position: relative;
-  border-radius: var(--radius-full);
-  background: var(--bg-surface-muted);
-  box-shadow: inset 0 0 0 1px var(--border-subtle);
-  color: var(--text-secondary);
+  min-width: 98px;
+  border-radius: 11px;
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 15px;
+  font-weight: 510;
+  line-height: 20px;
   user-select: none;
-  transition:
-    background-color 120ms ease,
-    color 120ms ease;
+  transition: color 120ms ease;
 }
 
 .segment:hover:not(:disabled):not(.selected) {
-  background: var(--bg-sunken);
-  color: var(--text-primary);
+  color: var(--ink);
 }
 
 .segment:disabled {
@@ -29,24 +33,23 @@
 }
 
 .selected {
-  color: var(--text-inverse);
-  box-shadow: none;
+  color: var(--contrast);
 }
 
 .pill {
   position: absolute;
   inset: 0;
-  border-radius: var(--radius-full);
-  background: var(--bg-inverse);
-  box-shadow: var(--elevation-button-primary);
+  border-radius: inherit;
+  background: var(--active);
 }
 
 .content {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 14px 5px 11px;
+  gap: 9px;
+  height: 100%;
+  padding: 0 16px 0 15px;
   white-space: nowrap;
 }
 

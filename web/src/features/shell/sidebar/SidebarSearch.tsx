@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { Icon } from '@/shared/ui/icon/Icon';
 import styles from './Sidebar.module.css';
 
-/** The sidebar search field (`12:90`). ⌘K (Ctrl+K elsewhere) focuses it. Search itself is not built yet. */
+/** The sidebar search field (`92:641`). ⌘K (Ctrl+K elsewhere) focuses it. Search itself is not built yet. */
 export function SidebarSearch() {
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -21,9 +21,9 @@ export function SidebarSearch() {
 
   return (
     <label className={styles.search}>
-      <Icon name="search" />
-      <input ref={inputRef} type="search" placeholder="Search" aria-label="Search" className={`text-body ${styles.searchInput}`} />
-      <kbd className={`text-caption ${styles.kbd}`}>⌘K</kbd>
+      <Icon name="search" tone="current" />
+      <input ref={inputRef} type="search" placeholder="Search" aria-label="Search" className={styles.searchInput} />
+      <kbd className={styles.kbd}>⌘ K</kbd>
     </label>
   );
 }

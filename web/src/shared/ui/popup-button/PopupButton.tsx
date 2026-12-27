@@ -3,7 +3,9 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { useSpring } from '@/lib/motion';
+import { cx } from '@/shared/lib/cx';
 import { Icon } from '@/shared/ui/icon/Icon';
+import type { IconName } from '@/shared/ui/icon/icons';
 export interface Option<T> {
   value: T;
   label: string;
@@ -20,13 +22,29 @@ export interface PopupButtonProps<T extends string | number> {
   disabled?: boolean;
   /** The button edge the menu lines up with: `end` for a trailing control, `start` for a leading one. */
   align?: 'start' | 'end';
+  /**
+   * `popup`: the v3 value chip with a chevron after it (`92:2262`, `92:2264`). `chip`: the v3 filter chip
+   * (`92:1497`) with a leading icon and no chevron, such as the project scope picker.
+   */
+  variant?: 'popup' | 'chip';
+  /** The chip's leading icon. */
+  icon?: IconName;
 }
 
 /**
  * The macOS popup button (`Popup` `61:1374`): shows the current choice and opens a menu that
  * scales and fades out of the button.
  */
-export function PopupButton<T extends string | number>({ value, options, onChange, label, disabled = false, align = 'end' }: PopupButtonProps<T>) {
+export function PopupButton<T extends string | number>({
+  value,
+  options,
+  onChange,
+  label,
+  disabled = false,
+  align = 'end',
+  variant = 'popup',
+  icon,
+}: PopupButtonProps<T>) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -80,7 +98,7 @@ export function PopupButton<T extends string | number>({ value, options, onChang
       <button
         ref={buttonRef}
         type="button"
-        className={`text-body ${styles.button}`}
+        className={cx(styles.button, variant === 'chip' && styles.chipButton)}
         aria-label={label}
         aria-disabled={disabled || undefined}
         disabled={disabled}
@@ -95,8 +113,11 @@ export function PopupButton<T extends string | number>({ value, options, onChang
           }
         }}
       >
-        <span>{current?.label}</span>
-        <Icon name="chevronDownPopup" className={styles.chevron} />
+        <span className={styles.chip}>
+          {icon && <Icon name={icon} tone="current" />}
+          <span className={styles.value}>{current?.label}</span>
+        </span>
+        {variant === 'popup' && <Icon name="chevronDown18" tone="current" className={styles.chevron} />}
       </button>
 
       <AnimatePresence>
@@ -123,7 +144,7 @@ export function PopupButton<T extends string | number>({ value, options, onChang
                   role="menuitemradio"
                   aria-checked={checked}
                   tabIndex={-1}
-                  className={`text-body ${styles.item}`}
+                  className={styles.item}
                   onClick={() => choose(option.value)}
                 >
                   <span className={styles.check} aria-hidden>

@@ -73,13 +73,9 @@ describe('labels', () => {
   });
 
   it('writes the toolbar subtitle with a singular and plural count', () => {
-    expect(boardSubtitle(undefined)).toBe('All projects');
-    expect(boardSubtitle(1)).toBe('All projects · 1 task');
-    expect(boardSubtitle(8)).toBe('All projects · 8 tasks');
-    // With a project picked the selector names it, so the subtitle only counts.
-    expect(boardSubtitle(undefined, true)).toBeUndefined();
-    expect(boardSubtitle(1, true)).toBe('1 task');
-    expect(boardSubtitle(4, true)).toBe('4 tasks');
+    expect(boardSubtitle(undefined)).toBeUndefined();
+    expect(boardSubtitle(1)).toBe('1 task');
+    expect(boardSubtitle(8)).toBe('8 tasks');
   });
 });
 

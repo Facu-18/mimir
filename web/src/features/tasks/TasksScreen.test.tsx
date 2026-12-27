@@ -181,6 +181,18 @@ describe('TasksScreen', () => {
     await waitFor(() => expect(screen.queryByText('Revisar propuesta del cliente')).not.toBeInTheDocument(), { timeout: 2000 });
   });
 
+  it('closes the details panel with its close button', async () => {
+    stubApi();
+    renderTasks();
+
+    const panel = await openTask('Revisar propuesta del cliente');
+    expect(within(panel).getByRole('heading', { name: 'Task details' })).toBeInTheDocument();
+    fireEvent.click(within(panel).getByRole('button', { name: 'Close task details' }));
+
+    await waitFor(() => expect(screen.queryByRole('complementary', { name: 'Task details' })).not.toBeInTheDocument());
+    expect(option('Revisar propuesta del cliente')).toHaveAttribute('aria-selected', 'false');
+  });
+
   it('selects rows with a click and with the arrow keys, opening the inspector', async () => {
     stubApi();
     renderTasks();
@@ -278,18 +290,18 @@ describe('TasksScreen', () => {
     expect(project).toHaveTextContent('Express QR trip');
   });
 
-  it('shows "From your note" with the excerpt and the resolved phrase only for a linked task', async () => {
+  it('shows "Source note" with the excerpt and the resolved phrase only for a linked task', async () => {
     stubApi();
     renderTasks();
     const panel = await openTask('Implementar viaje express con QR');
 
-    const source = within(panel).getByRole('region', { name: 'From your note' });
+    const source = within(panel).getByRole('region', { name: 'Source note' });
     expect(within(source).getByText(/“Mañana tengo que implementar/)).toBeInTheDocument();
     expect(within(source).getByRole('link', { name: /Open note/ })).toHaveAttribute('href', '/projects/p1/note');
     await waitFor(() => expect(within(source).getByTestId('resolved-date')).toHaveTextContent('“Mañana” → Fri, Nov 20 · Personal notes'));
 
     fireEvent.click(option('Revisar propuesta del cliente'));
-    await waitFor(() => expect(screen.queryByRole('region', { name: 'From your note' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Source note' })).not.toBeInTheDocument());
   });
 
   it('omits the resolved-date line when the excerpt has no relative phrase', async () => {
@@ -299,7 +311,7 @@ describe('TasksScreen', () => {
     renderTasks();
     const panel = await openTask('Implementar viaje express con QR');
 
-    expect(within(panel).getByRole('region', { name: 'From your note' })).toBeInTheDocument();
+    expect(within(panel).getByRole('region', { name: 'Source note' })).toBeInTheDocument();
     expect(within(panel).queryByTestId('resolved-date')).not.toBeInTheDocument();
   });
 

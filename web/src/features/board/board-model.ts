@@ -49,11 +49,9 @@ export function projectInitial(name: string): string {
   return first ? first.toLocaleUpperCase() : '?';
 }
 
-/** The toolbar subtitle: "All projects · 8 tasks". */
-export function boardSubtitle(taskCount: number | undefined, scoped = false): string | undefined {
-  const count = taskCount === undefined ? undefined : `${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`;
-  if (scoped) return count;
-  return count === undefined ? 'All projects' : `All projects · ${count}`;
+/** The toolbar subtitle, "8 tasks": the scope chip beside it already names the projects. */
+export function boardSubtitle(taskCount: number | undefined): string | undefined {
+  return taskCount === undefined ? undefined : `${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`;
 }
 
 export function projectsById(projects: readonly Project[]): Map<string, Project> {

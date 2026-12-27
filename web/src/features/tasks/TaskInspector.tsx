@@ -27,16 +27,27 @@ export interface TaskInspectorProps {
   noteTitle: (noteId: string) => string | null;
   onUpdate: (input: UpdateTaskInput) => void;
   onDelete: () => void;
+  /** Closes the panel (the header's x). */
+  onClose?: () => void;
 }
 
-/** The task detail panel of screen 04 (`53:1013`). Every edit PATCHes the task. */
-export function TaskInspector({ task, projectName, noteTitle, onUpdate, onDelete }: TaskInspectorProps) {
+/** The v3 task details panel (`92:1879`). Every edit PATCHes the task. */
+export function TaskInspector({ task, projectName, noteTitle, onUpdate, onDelete, onClose }: TaskInspectorProps) {
   const done = task.status === 'COMPLETED';
   const firstNoteTitle = task.links[0] ? noteTitle(task.links[0].noteId) : null;
   const activity = activityOf(task, firstNoteTitle);
 
   return (
     <div className={styles.inspector}>
+      <header className={styles.header}>
+        <h2 className={styles.heading}>Task details</h2>
+        {onClose && (
+          <button type="button" className={styles.iconButton} aria-label="Close task details" title="Close" onClick={onClose}>
+            <Icon name="x20" tone="current" />
+          </button>
+        )}
+      </header>
+
       <div className={styles.titleRow}>
         <button
           type="button"
@@ -49,9 +60,15 @@ export function TaskInspector({ task, projectName, noteTitle, onUpdate, onDelete
         </button>
         <TitleField value={task.title} onCommit={(title) => onUpdate({ title })} />
       </div>
+      {task.source === 'AI' && (
+        <span className={styles.aiChip}>
+          <Icon name="ai14" tone="current" />
+          Created by Mimir
+        </span>
+      )}
 
       <div className={styles.form}>
-        <Field icon="flag16" label="Status">
+        <Field icon="checkCircle20" label="Status">
           {(id) => (
             <SelectControl
               id={id}
@@ -61,7 +78,7 @@ export function TaskInspector({ task, projectName, noteTitle, onUpdate, onDelete
             />
           )}
         </Field>
-        <Field icon="calendar16" label="Date">
+        <Field icon="calendar20" label="Date">
           {(id) => (
             <PickerControl
               id={id}
@@ -74,7 +91,7 @@ export function TaskInspector({ task, projectName, noteTitle, onUpdate, onDelete
             />
           )}
         </Field>
-        <Field icon="clock16" label="Time">
+        <Field icon="clock20" label="Time">
           {(id) => (
             <PickerControl
               id={id}
@@ -97,9 +114,9 @@ export function TaskInspector({ task, projectName, noteTitle, onUpdate, onDelete
             />
           )}
         </Field>
-        <Field icon="folder16" label="Project" last>
+        <Field icon="folder20" label="Project" last>
           {(id) => (
-            <output id={id} className={cx('text-body', styles.readonly)} title={PROJECT_LOCKED_HINT}>
+            <output id={id} className={styles.readonly} title={PROJECT_LOCKED_HINT}>
               {projectName}
             </output>
           )}
@@ -107,20 +124,13 @@ export function TaskInspector({ task, projectName, noteTitle, onUpdate, onDelete
       </div>
 
       <section className={styles.section} aria-label="Notes">
-        <h3 className={cx('text-overline', styles.overline)}>Notes</h3>
+        <h3 className={styles.sectionTitle}>Notes</h3>
         <NotesField value={task.description} onCommit={(description) => onUpdate({ description })} />
       </section>
 
       {task.links.length > 0 && (
-        <section className={styles.source} aria-label="From your note">
-          <div className={styles.sourceHeader}>
-            <Icon name="ai12" />
-            <h3 className={cx('text-overline', styles.overline)}>From your note</h3>
-            <Link href={routes.projectNote(task.projectId)} className={cx('text-caption', styles.openNote)}>
-              Open note
-              <Icon name="chevronRight11" />
-            </Link>
-          </div>
+        <section className={styles.source} aria-label="Source note">
+          <h3 className={styles.sectionTitle}>Source note</h3>
           {task.links.map((link, index) => {
             const phrase = relativePhrase(link.sourceExcerpt);
             const day = task.dueDate ? formatDay(task.dueDate) : null;
@@ -128,7 +138,6 @@ export function TaskInspector({ task, projectName, noteTitle, onUpdate, onDelete
             return (
               <div key={`${link.noteId}-${index}`} className={styles.link}>
                 <blockquote className={styles.excerpt}>
-                  <span className={styles.excerptBar} aria-hidden />
                   <p className={styles.excerptText}>“{link.sourceExcerpt}”</p>
                 </blockquote>
                 {phrase && day && (
@@ -140,15 +149,19 @@ export function TaskInspector({ task, projectName, noteTitle, onUpdate, onDelete
               </div>
             );
           })}
+          <Link href={routes.projectNote(task.projectId)} className={styles.openNote}>
+            <Icon name="link20" tone="current" />
+            Open note
+          </Link>
         </section>
       )}
 
       <section className={styles.section} aria-label="Activity">
-        <h3 className={cx('text-overline', styles.overline)}>Activity</h3>
+        <h3 className={styles.sectionTitle}>Activity</h3>
         <ul className={styles.activity}>
           {activity.map((entry) => (
             <li key={entry.id} className={styles.event}>
-              <Icon name={entry.actor === 'mimir' ? 'ai14' : 'user14'} />
+              <Icon name={entry.actor === 'mimir' ? 'ai14' : 'user14'} tone="current" />
               <div className={styles.eventText}>
                 <p className={styles.eventTitle}>{entry.text}</p>
                 <p className={styles.eventTime}>{entry.at}</p>
@@ -161,9 +174,8 @@ export function TaskInspector({ task, projectName, noteTitle, onUpdate, onDelete
       <div className={styles.spacer} />
 
       <footer className={styles.footer}>
-        <button type="button" className={cx('text-body', styles.delete)} onClick={onDelete}>
-          <Icon name="trash16" />
-          Delete task
+        <button type="button" className={styles.delete} aria-label="Delete task" title="Delete task" onClick={onDelete}>
+          <Icon name="trash22" tone="current" />
         </button>
         {task.manuallyEditedAt && <p className={styles.protected}>Edited by you · won’t be overwritten by Mimir</p>}
       </footer>
@@ -171,17 +183,19 @@ export function TaskInspector({ task, projectName, noteTitle, onUpdate, onDelete
   );
 }
 
+/** Check / Open (`91:1536`) or Check / Done (`91:1537`). */
 function StatusRing({ status }: { status: TaskStatus }) {
-  if (status === 'IN_PROGRESS') return <Icon name="ringProgress20" />;
-  return <Icon name={status === 'COMPLETED' ? 'checkDone' : 'checkTodo'} />;
+  return <span className={styles.check}>{status === 'COMPLETED' && <Icon name="check16" tone="current" />}</span>;
 }
 
 function Field({ icon, label, last = false, children }: { icon: IconName; label: string; last?: boolean; children: (id: string) => ReactNode }) {
   const id = useId();
   return (
     <div className={cx(styles.field, last && styles.fieldLast)}>
-      <Icon name={icon} />
-      <label htmlFor={id} className={cx('text-body', styles.fieldLabel)}>
+      <span className={styles.fieldIcon}>
+        <Icon name={icon} tone="current" />
+      </span>
+      <label htmlFor={id} className={styles.fieldLabel}>
         {label}
       </label>
       <span className={styles.fieldSpacer} />
@@ -196,7 +210,7 @@ function SelectControl({ id, value, options, onChange }: { id: string; value: st
     <span className={styles.control}>
       <select
         id={id}
-        className={cx('text-body', styles.select)}
+        className={styles.select}
         data-empty={value === '' ? 'true' : undefined}
         value={value}
         onChange={(event) => onChange(event.target.value)}
@@ -207,7 +221,7 @@ function SelectControl({ id, value, options, onChange }: { id: string; value: st
           </option>
         ))}
       </select>
-      <Icon name="chevronDown12" />
+      <Icon name="chevronDown18" tone="current" className={styles.chevron} />
     </span>
   );
 }
@@ -240,12 +254,12 @@ function PickerControl({
   return (
     <span className={styles.control}>
       {value && (
-        <button type="button" className={cx('text-caption', styles.clear)} aria-label={clearLabel} onClick={() => onChange(null)}>
+        <button type="button" className={styles.clear} aria-label={clearLabel} onClick={() => onChange(null)}>
           Clear
         </button>
       )}
       <span className={styles.picker}>
-        <span className={cx('text-body', styles.pickerValue)} data-empty={value ? undefined : 'true'} aria-hidden>
+        <span className={styles.pickerValue} data-empty={value ? undefined : 'true'} aria-hidden>
           {display ?? placeholder}
         </span>
         <input
@@ -263,7 +277,7 @@ function PickerControl({
           }}
         />
       </span>
-      <Icon name="chevronDown12" />
+      <Icon name="chevronDown18" tone="current" className={styles.chevron} />
     </span>
   );
 }
@@ -296,7 +310,7 @@ function TitleField({ value, onCommit }: { value: string; onCommit: (title: stri
   return (
     <textarea
       aria-label="Title"
-      className={cx('text-title', styles.title)}
+      className={styles.title}
       rows={1}
       maxLength={500}
       value={draft}
@@ -325,7 +339,7 @@ function NotesField({ value, onCommit }: { value: string | null; onCommit: (desc
   return (
     <textarea
       aria-label="Notes"
-      className={cx('text-body', styles.notes)}
+      className={styles.notes}
       placeholder="Add notes"
       rows={2}
       value={draft}

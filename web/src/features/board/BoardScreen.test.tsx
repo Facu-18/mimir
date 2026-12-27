@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ToolbarProvider, useToolbarConfig } from '@/features/shell/toolbar/toolbar-context';
 import { BoardScreen } from './BoardScreen';
@@ -114,7 +115,6 @@ describe('BoardScreen', () => {
 
     const card = (await screen.findByText('Implementar viaje express con QR')).closest('article');
     expect(card).not.toBeNull();
-    expect(within(card as HTMLElement).getByText('E')).toBeInTheDocument();
     expect(within(card as HTMLElement).getByText('Express QR trip')).toBeInTheDocument();
     expect(within(card as HTMLElement).getByText('Created by Mimir')).toBeInTheDocument();
 
@@ -125,7 +125,7 @@ describe('BoardScreen', () => {
   it('fills the toolbar with the board title, task count, and New task', async () => {
     stubApi();
     renderBoard();
-    expect(await screen.findByText('Board / All projects · 4 tasks / New task')).toBeInTheDocument();
+    expect(await screen.findByText('Board / 4 tasks / New task')).toBeInTheDocument();
   });
 
   it('makes every card a keyboard-draggable item', async () => {
@@ -134,5 +134,18 @@ describe('BoardScreen', () => {
     const item = (await screen.findByText('Generar QR firmado por viaje')).closest('li');
     expect(item).toHaveAttribute('tabindex', '0');
     expect(item).toHaveAttribute('aria-roledescription', 'draggable task');
+  });
+
+  it('opens the new task form for a column from its Add task row', async () => {
+    const user = userEvent.setup();
+    stubApi();
+    renderBoard();
+    const done = await screen.findByRole('region', { name: 'Done' });
+    await within(done).findByText('Revisar diseño de la landing');
+
+    await user.click(within(done).getByRole('button', { name: 'Add task to Done' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'New task' });
+    expect(within(dialog).getByText('Adds it to Done.')).toBeInTheDocument();
   });
 });

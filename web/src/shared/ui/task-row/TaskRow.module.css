@@ -95,3 +95,99 @@ button.check:focus-visible {
 .source {
   color: var(--text-tertiary);
 }
+
+/* The v3 task list row (`92:1826`): 68px, a 20px square check, 17px title over a 14px note, date on the right. */
+.listRow {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  min-height: 68px;
+  padding: 10px 16px;
+  border-radius: 17px;
+}
+
+.listCheck {
+  display: flex;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+}
+
+button.listCheck {
+  cursor: pointer;
+}
+
+button.listCheck:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+}
+
+/* Check / Open `91:1536` and Check / Done `91:1537`. */
+.box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--dim);
+  border-radius: 6px;
+}
+
+.listRow[data-done='true'] .box {
+  border-color: var(--contrast);
+  background: var(--contrast);
+  color: var(--base);
+}
+
+.listText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.listTitle {
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 17px;
+  font-weight: 510;
+  line-height: 22px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.listRow[data-done='true'] .listTitle {
+  color: var(--dim);
+}
+
+.listNote {
+  overflow: hidden;
+  color: var(--dim);
+  font-family: var(--font-text);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.listSource {
+  display: flex;
+  flex-shrink: 0;
+  color: var(--dim);
+}
+
+.listDate {
+  flex-shrink: 0;
+  width: 130px;
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 15px;
+  font-weight: 510;
+  line-height: 20px;
+  white-space: nowrap;
+}

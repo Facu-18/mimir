@@ -29,12 +29,12 @@ export interface NavEntry {
   count?: 'projects' | 'tasks';
 }
 
-/** Sidebar navigation, in the order of the Figma Sidebar `12:59`. */
+/** Sidebar navigation, in the order of the v3 sidebar symbols (`91:1326`); Calendar is ours (S3). */
 export const navEntries: readonly NavEntry[] = [
-  { section: 'home', label: 'Home', icon: 'home' },
-  { section: 'projects', label: 'Projects', icon: 'folder', count: 'projects' },
-  { section: 'board', label: 'Board', icon: 'board' },
-  { section: 'tasks', label: 'Tasks', icon: 'tasks', count: 'tasks' },
+  { section: 'home', label: 'Home', icon: 'home22' },
+  { section: 'projects', label: 'Projects', icon: 'folder22', count: 'projects' },
+  { section: 'board', label: 'Board', icon: 'board22' },
+  { section: 'tasks', label: 'Tasks', icon: 'tasks22', count: 'tasks' },
   { section: 'calendar', label: 'Calendar', icon: 'calendar20' },
 ];
 
@@ -82,12 +82,12 @@ export interface ViewEntry {
   icon: IconName;
 }
 
-/** The segmented view switch of the unified toolbar (`13:241`). */
+/** The view switch of the top bar (`92:1467`), plus our Calendar segment. */
 export const viewEntries: readonly ViewEntry[] = [
-  { id: 'note', label: 'Note', icon: 'note16' },
-  { id: 'board', label: 'Board', icon: 'board16' },
-  { id: 'list', label: 'List', icon: 'tasks16' },
-  { id: 'calendar', label: 'Calendar', icon: 'calendar16' },
+  { id: 'note', label: 'Note', icon: 'note18' },
+  { id: 'board', label: 'Board', icon: 'board18' },
+  { id: 'list', label: 'List', icon: 'list18' },
+  { id: 'calendar', label: 'Calendar', icon: 'calendar17' },
 ];
 
 export function viewFromPath(pathname: string): ViewId | undefined {

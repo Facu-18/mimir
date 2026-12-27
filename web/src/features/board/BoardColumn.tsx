@@ -23,7 +23,7 @@ export interface BoardColumnProps {
   now?: Date;
 }
 
-/** One board column (`52:658`, `52:735`, `52:780`): status dot, title, count, and its cards. */
+/** One v3 board column (`92:1504`): title, count chip, add button, its cards, and an Add task row. */
 export function BoardColumn({ column, tasks, projectName, placeholderHeight, shakingIds, onAdd, now }: BoardColumnProps) {
   const { setNodeRef } = useDroppable({ id: column.status });
   const snappy = useSpring('snappy');
@@ -38,11 +38,10 @@ export function BoardColumn({ column, tasks, projectName, placeholderHeight, sha
       variants={columnEnter}
     >
       <header className={styles.header}>
-        <Icon name={column.dot} className={styles.dot} />
-        <h2 id={headingId} className="text-heading">
+        <h2 id={headingId} className={styles.title}>
           {column.title}
         </h2>
-        <span className={cx('text-heading', styles.count)} aria-label={`${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}`}>
+        <span className={styles.count} aria-label={`${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}`}>
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.span key={tasks.length} className={styles.countValue} {...countRoll} transition={snappy}>
               {tasks.length}
@@ -57,10 +56,7 @@ export function BoardColumn({ column, tasks, projectName, placeholderHeight, sha
           title={`New task in ${column.title}`}
           onClick={() => onAdd(column.status)}
         >
-          <Icon name="plus17" />
-        </button>
-        <button type="button" className={styles.headerButton} aria-label={`${column.title} options`} title="More">
-          <Icon name="more17" />
+          <Icon name="plus23" tone="current" />
         </button>
       </header>
 
@@ -88,6 +84,13 @@ export function BoardColumn({ column, tasks, projectName, placeholderHeight, sha
           )}
         </AnimatePresence>
       </ul>
+
+      <button type="button" className={styles.addTask} onClick={() => onAdd(column.status)}>
+        <Icon name="plus20" tone="current" />
+        <span>
+          Add task <span className="visually-hidden">to {column.title}</span>
+        </span>
+      </button>
     </motion.section>
   );
 }

@@ -6,7 +6,6 @@ import { usePageToolbar } from '@/features/shell/toolbar/toolbar-context';
 import { ViewSwitch } from '@/features/shell/toolbar/ViewSwitch';
 import type { Project } from '@/lib/api/types';
 import { useSpring } from '@/lib/motion';
-import { cx } from '@/shared/lib/cx';
 import { Icon } from '@/shared/ui/icon/Icon';
 import { type ProjectStats, useProjectActions, useProjectsGallery } from './api';
 import { NewProjectSheet } from './NewProjectSheet';
@@ -19,14 +18,14 @@ import { SECTION_COPY, Section } from './Section';
 export type ProjectsView = 'gallery' | 'list';
 
 const VIEW_OPTIONS = [
-  { id: 'gallery', label: 'Gallery', icon: 'board16' },
-  { id: 'list', label: 'List', icon: 'list16' },
+  { id: 'gallery', label: 'Gallery', icon: 'board18' },
+  { id: 'list', label: 'List', icon: 'list18' },
 ] as const;
 
 /** Delay between cards entering, in seconds. */
 const STAGGER = 0.035;
 
-/** Screen 05 · Projects (`58:1025`): favorites, other projects, and archived ones. */
+/** The v3 Projects screen (`92:1937`): favorites, other projects, and archived ones. */
 export function ProjectsGallery() {
   const [view, setView] = useState<ProjectsView>('gallery');
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -54,9 +53,9 @@ export function ProjectsGallery() {
 
   let body: ReactNode;
   if (error) {
-    body = <p className={cx('text-body', styles.message)}>The projects could not be loaded. {error.message}</p>;
+    body = <p className={styles.message}>The projects could not be loaded. {error.message}</p>;
   } else if (isPending) {
-    body = <p className={cx('text-body', styles.message)}>Loading projects…</p>;
+    body = <p className={styles.message}>Loading projects…</p>;
   } else if (view === 'list') {
     body = <ProjectsList sections={sections} stats={stats} actions={actions} />;
   } else {
@@ -173,8 +172,8 @@ function CardGrid({ projects, stats, actions, offset, onNewProject }: CardGridPr
             <span className={styles.newCardPlus}>
               <Icon name="plus20" tone="current" />
             </span>
-            <span className="text-body-strong">New Project</span>
-            <span className={cx('text-caption', styles.hint)}>Start with a blank note</span>
+            <span className={styles.newCardLabel}>New Project</span>
+            <span className={styles.hint}>Start with a blank note</span>
           </motion.button>
         )}
       </AnimatePresence>

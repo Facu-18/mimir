@@ -11,20 +11,20 @@ import { projectIdFromPath, viewHref } from './navigation';
 import { resolveShortcut } from './shortcuts';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { Sidebar } from './sidebar/Sidebar';
-import { Toolbar } from './toolbar/Toolbar';
+import { Toolbar, ToolbarSubbar } from './toolbar/Toolbar';
 import { ToolbarProvider, useToolbarConfig } from './toolbar/toolbar-context';
 import { ViewSwitchNav } from './toolbar/ViewSwitchNav';
 import { useShellData } from './use-shell-data';
 
 /**
- * The sidebar panels (`--sidebar-width`) plus the `--panel-gap` after them, from tokens.css;
- * motion animates numbers, not CSS variables. Collapsing to 0 also removes the gap.
+ * The v3 sidebar column (`91:1326`) is 284px wide. A local value, not `--sidebar-width` from
+ * tokens.css: motion animates numbers, not CSS variables.
  */
-const SIDEBAR_WIDTH = 256 + 8;
+const SIDEBAR_WIDTH = 284;
 
 /**
- * The app frame, filling the browser: separate rounded panels on the app background, Spotify-style:
- * the sidebar panels, then one content panel holding the toolbar and the page.
+ * The v3 app frame, filling the browser: the full-height `panel` sidebar, then the page on the
+ * `base` background under the top bar.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   return (
@@ -93,11 +93,12 @@ function ShellLayout({ children }: { children: ReactNode }) {
           leading={
             sidebarOpen ? undefined : (
               <button type="button" aria-label="Show sidebar" title="Show sidebar" className={styles.showSidebar} onClick={toggleSidebar}>
-                <Icon name="sidebar" />
+                <Icon name="sidebar" tone="current" />
               </button>
             )
           }
         />
+        <ToolbarSubbar config={toolbar} />
         <motion.div key={data.pathname} className={styles.content} {...pageEnter}>
           {children}
         </motion.div>

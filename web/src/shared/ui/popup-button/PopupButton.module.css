@@ -3,46 +3,64 @@
   flex-shrink: 0;
 }
 
-/* `Popup` (61:1374) as a pill filter chip, Spotify-style: white, default border, Elevation/1. */
+/* v3 value popup: a `tile` chip (`92:2262`) and an 18px chevron 14px after it (`92:2264`). */
 .button {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 8px 4px 12px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-full);
-  background: var(--bg-surface);
-  box-shadow: var(--elevation-1);
+  gap: 14px;
+  color: var(--soft);
   white-space: nowrap;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 14px;
+  background: var(--tile);
+  font-family: var(--font-text);
+  font-size: 13px;
+  font-weight: 510;
+  line-height: 17px;
   transition: background-color 120ms ease;
 }
 
-.button:hover:not(:disabled) {
-  background: var(--bg-surface-muted);
+.button:hover:not(:disabled) .chip,
+.button[aria-expanded='true'] .chip {
+  background: var(--active);
 }
 
-.button:active {
-  background: var(--bg-surface-muted);
+.value {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .chevron {
   display: block;
   flex-shrink: 0;
+  color: var(--dim);
 }
 
-/* The menu is not in Figma; it follows the macOS menu look with the existing tokens. */
+/* The filter chip (`92:1497`) has no chevron. */
+.chipButton {
+  gap: 0;
+}
+
+/* The menu is not in Figma; it follows the macOS menu look with the v3 tokens. */
 .menu {
   position: absolute;
-  top: calc(100% + 4px);
+  top: calc(100% + 6px);
   right: 0;
   z-index: 10;
   display: flex;
   flex-direction: column;
   min-width: 100%;
-  padding: 5px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
-  background: var(--bg-surface);
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--tile);
   box-shadow: var(--elevation-lift);
 }
 
@@ -50,8 +68,13 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 10px 3px 6px;
-  border-radius: 5px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 10px;
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 20px;
   text-align: left;
   white-space: nowrap;
 }
@@ -59,28 +82,24 @@
 .item:hover,
 .item:focus-visible {
   outline: none;
-  background: var(--bg-app);
+  background: var(--active);
 }
 
 .check {
   width: 12px;
-  color: var(--text-secondary);
+  color: var(--soft);
   font-size: 12px;
   text-align: center;
 }
 
 /* Locked: the native disabled look, dimmed and inert. */
 .button:disabled {
-  color: var(--text-tertiary);
+  color: var(--dim);
   cursor: default;
   opacity: 0.6;
 }
 
-.button:disabled:active {
-  background: var(--bg-surface);
-}
-
-/* A leading popup (for example the toolbar project selector) opens toward the content. */
+/* A leading popup (for example the project scope chip) opens toward the content. */
 .menuStart {
   right: auto;
   left: 0;

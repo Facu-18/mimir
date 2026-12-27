@@ -3,6 +3,7 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
+import { useHydrated } from '@/shared/lib/use-hydrated';
 import { BOARD_COLUMNS } from '@/features/board/board-model';
 import { ProjectScopePicker } from '@/features/shell/ProjectScopePicker';
 import { usePageToolbar } from '@/features/shell/toolbar/toolbar-context';
@@ -47,10 +48,14 @@ export function CalendarScreen({ projectId, now: fixedNow }: CalendarScreenProps
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const projectsQuery = useProjects();
+  // This page hydrates inside Suspense, after the shell may have filled the cache: render the
+  // server's empty state on that first pass.
+  const hydrated = useHydrated();
+  const projectsData = hydrated ? projectsQuery.data : undefined;
   const activeProjects = useMemo(
     () =>
-      (projectsQuery.data ?? []).filter((project) => project.archivedAt === null && (projectId === undefined || project.id === projectId)),
-    [projectsQuery.data, projectId],
+      (projectsData ?? []).filter((project) => project.archivedAt === null && (projectId === undefined || project.id === projectId)),
+    [projectsData, projectId],
   );
   const scopePicker = useMemo(() => <ProjectScopePicker projectId={projectId} view="calendar" />, [projectId]);
   const { tasks } = useTasksOfProjects(activeProjects);
@@ -81,13 +86,13 @@ export function CalendarScreen({ projectId, now: fixedNow }: CalendarScreenProps
 
   const enter = useSpring('gentle');
 
-  if (projectsQuery.isError) {
+  if (hydrated && projectsQuery.isError) {
     return <Message heading="The calendar could not load">Check that the Mimir API is running, then reload.</Message>;
   }
-  if (projectsQuery.isSuccess && projectId !== undefined && activeProjects.length === 0) {
+  if (hydrated && projectsQuery.isSuccess && projectId !== undefined && activeProjects.length === 0) {
     return <Message heading="Project not found">It may be archived or deleted. Pick another project in the selector above.</Message>;
   }
-  if (projectsQuery.isSuccess && activeProjects.length === 0) {
+  if (hydrated && projectsQuery.isSuccess && activeProjects.length === 0) {
     return <Message heading="No projects yet">Create a project to see its tasks on the calendar.</Message>;
   }
 

@@ -1,44 +1,44 @@
 /*
- * The app frame fills the viewport, with no macOS chrome. Spotify-like structure on our light palette:
- * the app background shows between separate rounded panels (sidebar panels, content panel), with
- * `--panel-gap` between them and around the edges. Below the minimum size the page scrolls.
+ * The v3 app frame fills the viewport, with no macOS chrome: the full-height sidebar column, then
+ * the top bar and the page on the `base` background. Below the minimum size the page scrolls.
  */
 .window {
   display: flex;
   min-width: var(--window-min-width);
   min-height: var(--window-min-height);
   height: 100dvh;
-  padding: var(--panel-gap);
   overflow: hidden;
-  background: var(--bg-app);
+  background: var(--base);
 }
 
-/* Holds the sidebar panels and the gap after them; its width collapses to 0. */
+/* Holds the sidebar; its width collapses to 0. */
 .sidebarSlot {
   flex-shrink: 0;
   height: 100%;
   overflow: hidden;
 }
 
-/* The content panel: toolbar and page in one rounded surface. Pages paint inside it. */
 .main {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
   overflow: hidden;
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
+  background: var(--base);
 }
 
 .showSidebar {
   display: flex;
   border-radius: var(--radius-full);
-  transition: background-color 120ms ease;
+  color: var(--soft);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
 .showSidebar:hover {
-  background: var(--bg-sunken);
+  background: var(--active);
+  color: var(--ink);
 }
 
 .content {

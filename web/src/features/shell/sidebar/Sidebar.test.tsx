@@ -162,4 +162,12 @@ describe('Sidebar', () => {
     expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Board' })).not.toHaveAttribute('aria-current');
   });
+
+  it('ends with the Appearance control, New project, and Settings', () => {
+    renderShell();
+    const sidebar = screen.getByRole('navigation', { name: 'Sidebar' });
+    expect(within(sidebar).getByRole('radiogroup', { name: 'Appearance' })).toBeInTheDocument();
+    expect(within(sidebar).getByRole('link', { name: 'New project' })).toHaveAttribute('href', '/projects');
+    expect(within(sidebar).getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+  });
 });

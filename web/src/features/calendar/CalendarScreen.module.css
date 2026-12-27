@@ -1,17 +1,16 @@
-/* Calendar: a month grid of tasks on their due dates. Tokens only; status colors mark status. */
+/* Calendar (ours, S3, aligned with v3): a month grid of tasks on their due dates. Tokens only; status colors mark status. */
 .screen {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  background: var(--bg-surface);
 }
 
 .header {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 20px 10px;
+  padding: 30px 26px 20px 42px;
 }
 
 .month {
@@ -37,26 +36,26 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-full);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
+  border: 0;
+  border-radius: 14px;
+  background: var(--tile);
+  color: var(--soft);
 }
 
 .navButton {
-  width: 28px;
-  height: 26px;
+  width: 32px;
+  height: 28px;
 }
 
 .todayButton {
-  height: 26px;
+  height: 28px;
   padding: 0 12px;
   color: var(--text-primary);
 }
 
 .navButton:hover,
 .todayButton:hover {
-  background: var(--bg-surface-muted);
+  background: var(--active);
 }
 
 .previousIcon {
@@ -68,10 +67,10 @@
   flex: 1;
   flex-direction: column;
   min-height: 0;
-  margin: 0 20px 16px;
+  margin: 0 26px 34px 36px;
   overflow: auto;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-lg);
+  border-radius: 30px;
+  background: var(--panel);
 }
 
 .headerRow,

@@ -25,6 +25,11 @@ export interface TaskRowProps {
   dimmed?: boolean;
   /** Makes the status circle a button that toggles completed. Without it the circle is decoration. */
   onToggleComplete?: () => void;
+  /**
+   * `default`: the stacked row (title, note, then date and source). `list`: the v3 task list row
+   * (`92:1826`): a square check, title over note, and the date on the right.
+   */
+  variant?: 'default' | 'list';
   className?: string;
 }
 
@@ -36,9 +41,23 @@ function circleOf(status: TaskStatus): Circle {
 }
 
 /** Figma TaskRow `50:459` (Status × State). */
-export function TaskRow({ title, note, date, status, fromAi = false, state = 'default', dimmed = false, onToggleComplete, className }: TaskRowProps) {
+export function TaskRow({
+  title,
+  note,
+  date,
+  status,
+  fromAi = false,
+  state = 'default',
+  dimmed = false,
+  onToggleComplete,
+  variant = 'default',
+  className,
+}: TaskRowProps) {
   const circle = circleOf(status);
   const done = circle === 'done';
+  if (variant === 'list') {
+    return <ListRow title={title} note={note} date={date} done={done} circle={circle} fromAi={fromAi} onToggleComplete={onToggleComplete} className={className} />;
+  }
 
   return (
     <div className={cx(styles.row, className)} data-state={state} data-dimmed={dimmed ? 'true' : undefined}>
@@ -111,5 +130,58 @@ function StatusCircle({ circle }: { circle: Circle }) {
         ) : null}
       </AnimatePresence>
     </>
+  );
+}
+
+interface ListRowProps {
+  title: string;
+  note: string | null | undefined;
+  date: string | null | undefined;
+  done: boolean;
+  circle: Circle;
+  fromAi: boolean;
+  onToggleComplete: (() => void) | undefined;
+  className: string | undefined;
+}
+
+/** The v3 task list row (`92:1826`). */
+function ListRow({ title, note, date, done, circle, fromAi, onToggleComplete, className }: ListRowProps) {
+  const box = <span className={styles.box}>{done && <Icon name="check16" tone="current" />}</span>;
+  return (
+    <div className={cx(styles.listRow, className)} data-done={done ? 'true' : undefined}>
+      {onToggleComplete ? (
+        <button
+          type="button"
+          className={styles.listCheck}
+          aria-pressed={done}
+          aria-label={done ? `Mark “${title}” as not completed` : `Mark “${title}” as completed`}
+          data-status={circle}
+          onClick={onToggleComplete}
+        >
+          {box}
+        </button>
+      ) : (
+        <span className={styles.listCheck} data-status={circle} aria-hidden>
+          {box}
+        </span>
+      )}
+      <div className={styles.listText}>
+        <p className={styles.listTitle}>{title}</p>
+        {note ? (
+          <p className={styles.listNote} data-testid="task-row-note">
+            {note}
+          </p>
+        ) : null}
+      </div>
+      {fromAi ? (
+        <span className={styles.listSource} title="Created by Mimir">
+          <Icon name="ai14" tone="current" />
+          <span className="visually-hidden">Created by Mimir</span>
+        </span>
+      ) : null}
+      <span className={styles.listDate} data-testid={date ? 'task-row-date' : undefined}>
+        {date}
+      </span>
+    </div>
   );
 }

@@ -16,7 +16,7 @@ export interface ProjectItemProps {
   selectionId?: string;
 }
 
-/** Figma ProjectItem `12:58` as a library row: the emoji on a rounded-square cover and the project name. */
+/** A v3 project row (`92:682`): the project's 23px emoji and its name. */
 export function ProjectItem({ href, name, emoji, active, showDot = false, selectionId = 'sidebar-project-selection' }: ProjectItemProps) {
   return (
     <SidebarLink
@@ -26,8 +26,8 @@ export function ProjectItem({ href, name, emoji, active, showDot = false, select
       active={active}
       selectionId={selectionId}
       leading={
-        <span className={styles.cover}>
-          <Emoji emoji={emoji ?? DEFAULT_PROJECT_EMOJI} size={18} />
+        <span className={styles.emoji}>
+          <Emoji emoji={emoji ?? DEFAULT_PROJECT_EMOJI} size={23} />
         </span>
       }
       trailing={showDot && <Icon name="dotUnsynced" />}

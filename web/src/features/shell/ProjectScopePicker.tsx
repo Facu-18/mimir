@@ -15,7 +15,7 @@ export interface ProjectScopePickerProps {
   view: Exclude<ViewId, 'note'>;
 }
 
-/** The toolbar selector of the project Board, Tasks, and Calendar show, with "All projects" first. */
+/** The scope chip (`92:1497`) choosing the project Board, Tasks, and Calendar show, with "All projects" first. */
 export function ProjectScopePicker({ projectId, view }: ProjectScopePickerProps) {
   const router = useRouter();
   const projectsQuery = useProjects();
@@ -33,5 +33,7 @@ export function ProjectScopePicker({ projectId, view }: ProjectScopePickerProps)
     router.push(viewHref(view, value === ALL_PROJECTS ? undefined : value) ?? routes.projects);
   };
 
-  return <PopupButton label="Project" value={projectId ?? ALL_PROJECTS} options={options} onChange={choose} align="start" />;
+  return (
+    <PopupButton label="Project" value={projectId ?? ALL_PROJECTS} options={options} onChange={choose} align="start" variant="chip" icon="folder14" />
+  );
 }

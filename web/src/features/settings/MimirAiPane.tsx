@@ -26,14 +26,14 @@ const providers: readonly Provider[] = [
     apiProvider: 'anthropic',
     name: 'Claude Haiku',
     description: 'Cloud · fast and accurate. Your note changes are sent to Anthropic.',
-    icon: 'cloud17',
+    icon: 'cloud26',
   },
   {
     id: 'qwen-local',
     apiProvider: 'lmstudio',
     name: 'Qwen · local',
     description: 'Runs in LM Studio on your own network. Your notes never reach the cloud.',
-    icon: 'cpu17',
+    icon: 'cpu26',
   },
 ];
 
@@ -138,7 +138,7 @@ export function MimirAiPane({ settings, onChange }: MimirAiPaneProps) {
 function Group({ title, titleId, footnote, children }: { title: string; titleId: string; footnote?: string; children: ReactNode }) {
   return (
     <section className={styles.group} aria-labelledby={titleId}>
-      <h3 id={titleId} className="text-body-strong">
+      <h3 id={titleId} className={styles.groupTitle}>
         {title}
       </h3>
       {children}
@@ -152,7 +152,7 @@ function Row({ label, hint, children }: { label: string; hint?: string; children
   return (
     <div className={styles.row}>
       <div className={styles.label}>
-        <span className="text-body">{label}</span>
+        <span className={styles.labelText}>{label}</span>
         {hint && <span className={styles.hint}>{hint}</span>}
       </div>
       {children}

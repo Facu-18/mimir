@@ -19,12 +19,12 @@ interface TabEntry {
   icon: IconName;
 }
 
-/** The preference-pane tab bar (`Tabs` `61:1299`), in Figma order. */
+/** The Preferences list (`92:2208`), in Figma order. */
 export const settingsTabs: readonly TabEntry[] = [
-  { id: 'general', label: 'General', icon: 'settings23' },
-  { id: 'mimir-ai', label: 'Mimir AI', icon: 'logoMark24' },
-  { id: 'notifications', label: 'Notifications', icon: 'bell23' },
-  { id: 'account', label: 'Account', icon: 'user23' },
+  { id: 'general', label: 'General', icon: 'settings22' },
+  { id: 'mimir-ai', label: 'Mimir AI', icon: 'ai22' },
+  { id: 'notifications', label: 'Notifications', icon: 'bell22' },
+  { id: 'account', label: 'Account', icon: 'user22' },
 ];
 
 const placeholderCopy: Record<Exclude<SettingsTabId, 'mimir-ai' | 'general'>, string> = {
@@ -49,9 +49,9 @@ function useMeasuredHeight<T extends HTMLElement>() {
 }
 
 /**
- * The Settings panes (screen 06 `61:1292`, without its window chrome): the title follows the
- * selected tab, the selection background slides between tabs, and panes crossfade while the
- * pane area springs to the new height.
+ * The v3 Settings page (`92:2124`): the Preferences list on the left, then the selected pane under
+ * its title. The selection slides between tabs, and panes crossfade while the pane area springs
+ * to the new height.
  */
 export function SettingsWindow({ initialTab = 'mimir-ai' }: { initialTab?: SettingsTabId }) {
   const [tab, setTab] = useState<SettingsTabId>(initialTab);
@@ -63,9 +63,10 @@ export function SettingsWindow({ initialTab = 'mimir-ai' }: { initialTab?: Setti
   const tabRefs = useRef(new Map<SettingsTabId, HTMLButtonElement>());
 
   const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
-    if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return;
+    const forward = event.key === 'ArrowDown' || event.key === 'ArrowRight';
+    if (!forward && event.key !== 'ArrowUp' && event.key !== 'ArrowLeft') return;
     event.preventDefault();
-    const step = event.key === 'ArrowRight' ? 1 : -1;
+    const step = forward ? 1 : -1;
     const next = settingsTabs[(index + step + settingsTabs.length) % settingsTabs.length];
     if (!next) return;
     setTab(next.id);
@@ -74,12 +75,9 @@ export function SettingsWindow({ initialTab = 'mimir-ai' }: { initialTab?: Setti
 
   return (
     <section className={styles.window} aria-labelledby="settings-window-title">
-      <header className={styles.titlebar}>
-        <h2 id="settings-window-title" className="text-body-strong">
-          {current?.label}
-        </h2>
+      <nav className={styles.sidebar} aria-label="Preferences">
         <LayoutGroup id="settings-tabs">
-          <div role="tablist" aria-label="Settings" className={styles.tabs}>
+          <div role="tablist" aria-label="Settings" aria-orientation="vertical" className={styles.tabs}>
             {settingsTabs.map((entry, index) => {
               const selected = entry.id === tab;
               return (
@@ -95,21 +93,25 @@ export function SettingsWindow({ initialTab = 'mimir-ai' }: { initialTab?: Setti
                   aria-selected={selected}
                   aria-controls="settings-pane"
                   tabIndex={selected ? 0 : -1}
-                  className={cx('text-caption', styles.tab, selected && styles.tabSelected)}
+                  className={cx(styles.tab, selected && styles.tabSelected)}
                   onClick={() => setTab(entry.id)}
                   onKeyDown={(event) => onTabKeyDown(event, index)}
                 >
                   {selected && <motion.span layoutId="settings-tab-background" className={styles.tabBackground} transition={snappy} />}
-                  <Icon name={entry.icon} className={styles.tabIcon} />
+                  <Icon name={entry.icon} tone="current" className={styles.tabIcon} />
                   <span className={styles.tabLabel}>{entry.label}</span>
                 </button>
               );
             })}
           </div>
         </LayoutGroup>
-      </header>
+      </nav>
 
-      <motion.div className={styles.paneViewport} initial={false} animate={{ height }} transition={gentle}>
+      <div className={styles.content}>
+        <h2 id="settings-window-title" className={styles.title}>
+          {current?.label}
+        </h2>
+        <motion.div className={styles.paneViewport} initial={false} animate={{ height }} transition={gentle}>
         <div ref={paneRef} className={styles.paneMeasure}>
           <AnimatePresence mode="popLayout" initial={false}>
             <motion.div
@@ -128,12 +130,13 @@ export function SettingsWindow({ initialTab = 'mimir-ai' }: { initialTab?: Setti
               ) : tab === 'general' ? (
                 <GeneralPane />
               ) : (
-                <p className={`text-body ${styles.placeholder}`}>{placeholderCopy[tab]}</p>
+                <p className={styles.placeholder}>{placeholderCopy[tab]}</p>
               )}
             </motion.div>
           </AnimatePresence>
         </div>
-      </motion.div>
+        </motion.div>
+      </div>
     </section>
   );
 }

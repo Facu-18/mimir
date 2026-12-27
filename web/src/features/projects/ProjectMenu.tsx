@@ -58,7 +58,7 @@ export function ProjectMenu({ projectName, archived, onToggleArchive, onDelete }
         aria-controls={open ? menuId : undefined}
         onClick={() => (open ? close() : setOpen(true))}
       >
-        <Icon name="more18" />
+        <Icon name="more22" tone="current" />
       </button>
 
       <AnimatePresence>

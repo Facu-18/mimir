@@ -8,7 +8,6 @@ import { useProjects, useTasksOfProjects } from '@/lib/api/hooks';
 import type { Project, Task, UpdateTaskInput } from '@/lib/api/types';
 import { springs, useSpring } from '@/lib/motion';
 import { cx } from '@/shared/lib/cx';
-import { Emoji } from '@/shared/ui/emoji/Emoji';
 import { formatTaskDate } from '@/shared/ui/task-row/format-date';
 import { TaskRow } from '@/shared/ui/task-row/TaskRow';
 import { useDeleteTask, useNotesOfProjects, useUpdateTask } from './api';
@@ -38,8 +37,8 @@ export interface TasksScreenProps {
   projectId?: string;
 }
 
-/** The 360px inspector panel plus the `--panel-gap` (8px) after it; motion animates numbers, not CSS variables. */
-const INSPECTOR_SLOT_WIDTH = 360 + 8;
+/** The 488px details panel (`92:1879`) plus the 20px gap before it; motion animates numbers, not CSS variables. */
+const INSPECTOR_SLOT_WIDTH = 488 + 20;
 
 /** Screen 04 (`53:683`): one project's tasks, or every active project's, grouped by date, with a detail inspector. */
 export function TasksScreen({ now: fixedNow, projectId }: TasksScreenProps = {}) {
@@ -197,9 +196,8 @@ export function TasksScreen({ now: fixedNow, projectId }: TasksScreenProps = {})
                   exit={{ opacity: 0, transition: { duration: 0.15 } }}
                 >
                   <header className={styles.groupHeader}>
-                    {group.emoji && <Emoji emoji={group.emoji} size={22} />}
-                    <h2 className={cx('text-title', styles.groupTitle)}>{group.title}</h2>
-                    {group.subtitle && <span className={cx('text-caption', styles.groupSubtitle)}>{group.subtitle}</span>}
+                    <h2 className={styles.groupTitle}>{group.title}</h2>
+                    {group.subtitle && <span className={styles.groupSubtitle}>{group.subtitle}</span>}
                   </header>
                   <ul className={styles.rows}>
                     <AnimatePresence initial={false}>
@@ -231,6 +229,7 @@ export function TasksScreen({ now: fixedNow, projectId }: TasksScreenProps = {})
                             date={formatTaskDate(task.dueDate, task.dueTime, now)}
                             status={task.status}
                             fromAi={task.source === 'AI'}
+                            variant="list"
                             onToggleComplete={() => toggleComplete(task)}
                           />
                         </motion.li>
@@ -242,10 +241,10 @@ export function TasksScreen({ now: fixedNow, projectId }: TasksScreenProps = {})
             </AnimatePresence>
 
             {loaded && ordered.length === 0 && (
-              <p className={cx('text-body', styles.empty)}>{completedCount > 0 ? 'Everything is done.' : 'No tasks yet.'}</p>
+              <p className={styles.empty}>{completedCount > 0 ? 'Everything is done.' : 'No tasks yet.'}</p>
             )}
             {loaded && completedCount > 0 && (
-              <button type="button" className={cx('text-caption', styles.toggleCompleted)} onClick={() => setShowCompleted((show) => !show)}>
+              <button type="button" className={styles.toggleCompleted} onClick={() => setShowCompleted((show) => !show)}>
                 {showCompleted ? 'Hide completed' : `Show completed (${completedCount})`}
               </button>
             )}
@@ -271,6 +270,7 @@ export function TasksScreen({ now: fixedNow, projectId }: TasksScreenProps = {})
               noteTitle={noteTitle}
               onUpdate={(input) => updateTask(selected, input)}
               onDelete={() => deleteTask(selected)}
+              onClose={() => setSelectedId(null)}
             />
           </motion.aside>
         )}

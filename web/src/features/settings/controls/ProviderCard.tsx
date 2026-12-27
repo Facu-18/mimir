@@ -4,6 +4,7 @@ import { motion } from 'motion/react';
 import type { CSSProperties, KeyboardEvent } from 'react';
 import { useSpring } from '@/lib/motion';
 import { cx } from '@/shared/lib/cx';
+import { Icon } from '@/shared/ui/icon/Icon';
 import styles from './ProviderCard.module.css';
 
 export interface ProviderCardProps {
@@ -22,7 +23,7 @@ export interface ProviderCardProps {
   focusable?: boolean;
 }
 
-/** A provider radio card (`Provider/Claude Haiku` `61:1337`): the ring, dot and tile animate on select. */
+/** A v3 provider row (`92:2231`–`92:2238`): tile, name and description, status chip, and a check that pops on select. */
 export function ProviderCard({
   name,
   description,
@@ -58,24 +59,23 @@ export function ProviderCard({
       onClick={onSelect}
       onKeyDown={onKeyDown}
     >
-      <span className={styles.header}>
-        <span className={styles.tile}>
-          <span aria-hidden className={styles.glyph} style={{ '--glyph-src': `url(${iconSrc})` } as CSSProperties} />
-        </span>
-        <span className="text-body-strong">{name}</span>
-        <span className={styles.radio} aria-hidden>
-          <motion.span
-            className={styles.radioDot}
-            initial={false}
-            animate={{ scale: selected ? 1 : 0, opacity: selected ? 1 : 0 }}
-            transition={spring}
-          />
-        </span>
+      <span className={styles.tile}>
+        <span aria-hidden className={styles.glyph} style={{ '--glyph-src': `url(${iconSrc})` } as CSSProperties} />
       </span>
-      <span className={styles.description}>{description}</span>
-      <span className={`text-caption ${styles.status}`}>
-        <span className={styles.statusDot} aria-hidden />
-        {status}
+      <span className={styles.text}>
+        <span className={styles.name}>{name}</span>
+        <span className={styles.description}>{description}</span>
+      </span>
+      <span className={styles.status}>{status}</span>
+      <span className={styles.check} aria-hidden>
+        <motion.span
+          className={styles.checkMark}
+          initial={false}
+          animate={{ scale: selected ? 1 : 0, opacity: selected ? 1 : 0 }}
+          transition={spring}
+        >
+          <Icon name="check16" tone="current" />
+        </motion.span>
       </span>
     </button>
   );

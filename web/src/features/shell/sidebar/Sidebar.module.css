@@ -1,88 +1,68 @@
 /*
- * Figma Sidebar `12:59` in a Spotify-like structure: two rounded `bg/surface` panels on the app
- * background (a top nav panel and a library panel), with `--panel-gap` between them and after them.
- * The trailing gap lives inside the nav, so collapsing the sidebar slot to 0 removes it too.
+ * The v3 sidebar (`91:1326`): a full-height 284px `panel` column. Rows are 252px wide with 16px
+ * side margins; the search field is 248px with 18px margins.
  */
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: var(--panel-gap);
-  width: calc(var(--sidebar-width) + var(--panel-gap));
+  width: 284px;
   height: 100%;
-  padding-right: var(--panel-gap);
+  padding: 28px 16px 32px;
+  background: var(--panel);
   user-select: none;
 }
 
-.panel {
-  display: flex;
-  flex-direction: column;
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
-}
-
-/* Top panel: the header row lines up with the content panel's toolbar. */
-.navPanel {
-  flex-shrink: 0;
-  gap: 12px;
-  padding: 0 12px 12px;
-}
-
-/* Library panel: scrolls its lists and keeps the footer pinned at the bottom. */
-.libraryPanel {
-  flex: 1;
-  min-height: 0;
-  padding: 12px 8px;
-}
-
-.libraryScroll {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 16px;
-  min-height: 0;
-  overflow-y: auto;
-}
-
+/* Logo `92:621`, wordmark `92:637`, and the hide button `92:638`. */
 .header {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  height: var(--toolbar-height);
   flex-shrink: 0;
-  padding: 0 0 0 8px;
-  margin-bottom: -12px;
+  align-items: center;
+  gap: 14px;
+  height: 38px;
+  padding: 0 14px 0 10px;
 }
 
-.spacer {
+.wordmark {
   flex: 1;
+  min-width: 0;
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 35px;
 }
 
-.headerButton {
+.iconButton {
   display: flex;
+  flex-shrink: 0;
   border-radius: var(--radius-full);
-  transition: background-color 120ms ease;
+  color: var(--soft);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
 }
 
-.headerButton:hover {
-  background: var(--bg-sunken);
+.iconButton:hover {
+  background: var(--active);
+  color: var(--ink);
 }
 
-/* Search `12:90` as a pill. */
+/* Search `92:641`. */
 .search {
   display: flex;
-  align-items: center;
-  gap: 8px;
   flex-shrink: 0;
-  padding: 7px 10px 7px 14px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-full);
-  background: var(--bg-surface-muted);
-  transition: border-color 120ms ease;
+  align-items: center;
+  gap: 12px;
+  height: 44px;
+  margin: 33px 2px 0;
+  padding: 0 14px;
+  border-radius: var(--radius-control);
+  background: var(--tile);
+  color: var(--soft);
 }
 
-.search:hover,
 .search:focus-within {
-  border-color: var(--border-default);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 .searchInput {
@@ -92,11 +72,14 @@
   border: 0;
   outline: none;
   background: transparent;
-  color: var(--text-primary);
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 16px;
+  line-height: 21px;
 }
 
 .searchInput::placeholder {
-  color: var(--text-tertiary);
+  color: var(--dim);
 }
 
 .searchInput::-webkit-search-cancel-button {
@@ -104,98 +87,116 @@
 }
 
 .kbd {
-  padding: 1px 6px;
-  border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-full);
-  background: var(--bg-surface);
-  color: var(--text-tertiary);
+  color: var(--dim);
   font-family: var(--font-text);
+  font-size: 14px;
+  font-weight: 510;
+  line-height: 18px;
+}
+
+/* Destinations and Favorites scroll; the footer stays pinned at the bottom. */
+.scroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin-top: 25px;
+  overflow-y: auto;
 }
 
 .group {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
   flex-shrink: 0;
+  flex-direction: column;
+  gap: 4px;
 }
 
-/* Rows: NavItem `11:12` and ProjectItem `12:58` */
+.favorites {
+  margin-top: 51px;
+}
+
+/* Rows: nav `92:647` and project `92:682`. */
 .item {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 12px;
-  border-radius: var(--radius-md);
-  color: var(--text-secondary);
   isolation: isolate;
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-weight: 510;
 }
 
 .item::before {
-  /* Hover: a lighter wash of the selection color, like Spotify's library rows. */
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   border-radius: inherit;
-  background: var(--bg-sunken);
+  background: var(--active);
   opacity: 0;
   transition: opacity 140ms ease;
 }
 
 .item:hover::before {
-  opacity: 0.55;
+  opacity: 0.5;
 }
 
 .item:hover {
-  color: var(--text-primary);
+  color: var(--ink);
 }
 
 .navItem {
-  height: 36px;
+  gap: 16px;
+  height: 48px;
+  padding: 0 26px 0 16px;
+  border-radius: var(--radius-control);
+  font-size: 17px;
+  line-height: 22px;
 }
 
-/* Library row: a 32px cover and a strong name. */
 .projectItem {
+  gap: 14px;
   height: 44px;
-  padding: 0 8px 0 6px;
-  color: var(--text-primary);
+  padding: 0 16px 0 15px;
+  border-radius: 14px;
+  font-size: 16px;
+  line-height: 21px;
 }
 
-.cover {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface-muted);
-  box-shadow: inset 0 0 0 1px var(--border-subtle);
-}
-
-.active {
-  color: var(--text-primary);
+/* The active row is `active` with the high-contrast label (`92:657`). */
+.active,
+.active:hover {
+  color: var(--contrast);
 }
 
 .active::before {
   display: none;
 }
 
-.active .cover {
-  background: var(--bg-surface);
-}
-
 .selection {
   position: absolute;
   inset: 0;
   z-index: -1;
-  border-radius: var(--radius-md);
-  background: var(--bg-sunken);
+  border-radius: inherit;
+  background: var(--active);
 }
 
 .itemLeading {
   display: flex;
   flex-shrink: 0;
+}
+
+/* Every nav icon sits in the 22px slot, so the 20px Calendar glyph lines up with the others. */
+.navIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+}
+
+.emoji {
+  display: flex;
 }
 
 .itemLabel {
@@ -208,88 +209,56 @@
 
 .count {
   flex-shrink: 0;
-  color: var(--text-tertiary);
+  color: var(--dim);
+  font-size: 15px;
+  line-height: 20px;
 }
 
-/* Favorites heading `12:131` */
+/* Favorites heading `92:678` and its plus `92:679`. */
 .sectionHeading {
   display: flex;
   align-items: center;
-  padding: 0 6px 6px 8px;
+  padding: 0 16px 16px;
 }
 
 .overline {
   flex: 1;
-  color: var(--text-tertiary);
+  color: var(--dim);
+  font-family: var(--font-text);
+  font-size: 12px;
+  font-weight: 590;
+  line-height: 16px;
+  text-transform: uppercase;
 }
 
-.sectionAction {
-  display: flex;
-  border-radius: var(--radius-full);
-  transition: background-color 120ms ease;
-}
-
-.sectionAction:hover {
-  background: var(--bg-sunken);
-}
-
+/* Appearance `94:1408`, then New project `92:698` and Settings `92:673`. */
 .footer {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
   flex-shrink: 0;
-  gap: 8px;
-  padding: 10px 4px 0;
-  border-top: 1px solid var(--border-subtle);
-  margin-top: 8px;
+  flex-direction: column;
+  gap: 33px;
+  padding-top: 16px;
 }
 
-/* New project `50:342` as a pill. */
+.footer > :first-child {
+  margin-left: 10px;
+}
+
+.footerRows {
+  gap: 14px;
+}
+
 .newProject {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 14px 6px 10px;
-  border-radius: var(--radius-full);
-  background: var(--bg-surface-muted);
-  color: var(--text-primary);
-  transition: background-color 120ms ease;
+  gap: 18px;
+  font-size: 16px;
+  line-height: 21px;
 }
 
-.newProject:hover {
-  background: var(--bg-sunken);
-}
-
-/* Settings lives inside the app, since the browser has no macOS menu bar to open it from. */
-.settingsLink {
-  display: flex;
-  padding: 2px;
-  border-radius: var(--radius-full);
-  opacity: 0.7;
-  transition: opacity 150ms ease;
-}
-
-.settingsLink:hover,
-.settingsLink[aria-current='page'] {
-  opacity: 1;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .settingsLink,
-  .item::before,
-  .search,
-  .newProject,
-  .headerButton,
-  .sectionAction {
-    transition: none;
-  }
-}
-
-/* Projects row with its disclosure chevron: the chevron sits over the row's right end, so the count moves left of it. */
+/* Projects row with its disclosure chevron: the chevron sits over the row's right end, left of the count's slot. */
 .disclosureGroup {
   display: flex;
-  flex-direction: column;
   flex-shrink: 0;
+  flex-direction: column;
 }
 
 .disclosureRow {
@@ -297,38 +266,46 @@
 }
 
 .withDisclosure {
-  padding-right: 36px;
+  padding-right: 44px;
 }
 
 .disclosure {
   position: absolute;
   top: 50%;
-  right: 8px;
+  right: 12px;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
-  margin-top: -11px;
+  width: 24px;
+  height: 24px;
+  margin-top: -12px;
   border-radius: var(--radius-full);
-  color: var(--text-tertiary);
+  color: var(--dim);
 }
 
 .disclosure:hover {
-  background: var(--bg-sunken);
+  background: var(--active);
+  color: var(--ink);
 }
 
 .disclosureIcon {
   display: flex;
 }
 
-/* The project list under Projects: library rows. */
+/* The project list under Projects: project rows. */
 .projectList {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
   margin: 0;
   padding: 4px 0 0;
   list-style: none;
   overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item::before,
+  .iconButton {
+    transition: none;
+  }
 }

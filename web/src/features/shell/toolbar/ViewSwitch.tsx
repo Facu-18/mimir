@@ -23,7 +23,7 @@ export interface ViewSwitchProps<T extends string> {
   onChange: (value: T) => void;
 }
 
-/** The view switch (`13:241`) as pill chips; the inverse selection fill slides between options. */
+/** The v3 view switch (`92:1467`): segments on a `panel` track; the `active` selection slides between them. */
 export function ViewSwitch<T extends string>({ label, options, value, onChange }: ViewSwitchProps<T>) {
   const groupId = useId();
   const spring = useSpring('snappy');
@@ -48,7 +48,7 @@ export function ViewSwitch<T extends string>({ label, options, value, onChange }
               {selected && <motion.span layoutId="view-switch-pill" className={styles.pill} transition={spring} />}
               <span className={styles.content}>
                 <Icon name={option.icon} tone="current" />
-                <span className={selected ? 'text-body-strong' : 'text-body'}>{option.label}</span>
+                <span>{option.label}</span>
               </span>
             </button>
           );

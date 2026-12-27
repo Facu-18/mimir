@@ -74,7 +74,8 @@
   /* Primitives: status tints are for status only (amber only on the in-progress circle). */
   --primitive-status-progress: #b8915a;
   --primitive-status-done: #7e9a78;
-  --primitive-status-done-soft: #e6ede3;
+  /* Derived, not a new color: the done green over the theme background, so it works in both modes. */
+  --primitive-status-done-soft: color-mix(in srgb, var(--primitive-status-done) 22%, var(--base));
   --primitive-status-danger: #b5615a;
 
   /* Radii */

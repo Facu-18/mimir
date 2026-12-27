@@ -3,7 +3,7 @@
 import { motion } from 'motion/react';
 import { useState } from 'react';
 import { useSpring } from '@/lib/motion';
-import { icons } from '@/shared/ui/icon/icons';
+import { Icon } from '@/shared/ui/icon/Icon';
 import styles from './StarToggle.module.css';
 
 export interface StarToggleProps {
@@ -12,7 +12,7 @@ export interface StarToggleProps {
   onToggle: () => void;
 }
 
-/** The card's star (`58:989`): filled for favorites, outlined otherwise. It pops when toggled. */
+/** The card's star (`92:2054`): filled for favorites, outlined otherwise. It pops when toggled. */
 export function StarToggle({ projectName, isFavorite, onToggle }: StarToggleProps) {
   const bouncy = useSpring('bouncy');
   // Pop only after a toggle, never on the first render.
@@ -30,17 +30,15 @@ export function StarToggle({ projectName, isFavorite, onToggle }: StarToggleProp
         onToggle();
       }}
     >
-      <motion.img
+      <motion.span
         key={String(isFavorite)}
-        src={icons[isFavorite ? 'starFilled18' : 'star18'].src}
-        width={18}
-        height={18}
-        alt=""
-        aria-hidden
+        className={styles.glyph}
         initial={toggled ? { scale: 0.4, rotate: -24 } : false}
         animate={{ scale: 1, rotate: 0 }}
         transition={bouncy}
-      />
+      >
+        <Icon name={isFavorite ? 'starFilled18' : 'star22'} tone="current" />
+      </motion.span>
     </button>
   );
 }
