@@ -1,0 +1,14 @@
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: var(--radius-full);
+  transition: background-color 120ms ease;
+}
+
+.iconButton:hover:not(:disabled) {
+  background: var(--bg-sunken);
+}

@@ -1,0 +1,74 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 14px 8px 12px;
+  /* Pill buttons, Spotify-style. */
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+  user-select: none;
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease;
+}
+
+.button:disabled {
+  opacity: 0.5;
+}
+
+.compact {
+  padding-block: 5px;
+}
+
+/* v3 primary pill (`92:1492`): 44px, 180px wide, 16px semibold label after a 20px icon. */
+.large {
+  justify-content: flex-start;
+  gap: 10px;
+  min-width: 180px;
+  height: 44px;
+  padding: 0 24px 0 19px;
+  border-radius: 22px;
+  font-family: var(--font-text);
+  font-size: 16px;
+  font-weight: 590;
+  line-height: 21px;
+}
+
+.large.primary {
+  box-shadow: none;
+}
+
+.large.primary:hover:not(:disabled) {
+  box-shadow: none;
+  opacity: 0.9;
+}
+
+.primary {
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+  box-shadow: var(--elevation-button-primary), var(--highlight-button-primary);
+}
+
+.primary:hover:not(:disabled) {
+  box-shadow: var(--elevation-lift), var(--highlight-button-primary);
+}
+
+.secondary:hover:not(:disabled) {
+  border-color: var(--text-tertiary);
+}
+
+.secondary {
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-default);
+  box-shadow: var(--elevation-1);
+}
+
+.ghost {
+  color: var(--text-primary);
+}
+
+.ghost:hover:not(:disabled) {
+  background: var(--bg-sunken);
+}

@@ -1,0 +1,446 @@
+/* The v3 task details panel (`92:1879`): a 488px `panel` card, 32px radius, 28px padding. */
+.inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 488px;
+  height: 100%;
+  padding: 26px 28px 22px;
+  overflow-y: auto;
+  border-radius: 32px;
+  background: var(--panel);
+}
+
+.header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* "Task details" `92:1880` and "Source note" `92:1922`. */
+.heading,
+.sectionTitle {
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 18px;
+  font-weight: 590;
+  line-height: 23px;
+}
+
+.iconButton {
+  display: flex;
+  margin-right: 4px;
+  border-radius: var(--radius-full);
+  color: var(--soft);
+}
+
+.iconButton:hover {
+  background: var(--tile);
+  color: var(--ink);
+}
+
+.titleRow {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  margin-top: 20px;
+}
+
+.circle {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+.circle:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 1px;
+}
+
+/* Check / Open `91:1536`; filled with `contrast` when done (`91:1537`). */
+.check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--dim);
+  border-radius: 6px;
+}
+
+.circle[aria-pressed='true'] .check {
+  border-color: var(--contrast);
+  background: var(--contrast);
+  color: var(--base);
+}
+
+/* Title `92:1888`. */
+.title {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 29px;
+  font-weight: 700;
+  line-height: 38px;
+  resize: none;
+  field-sizing: content;
+  overflow-wrap: anywhere;
+}
+
+.title:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+}
+
+/* "Created by Mimir" chip `92:1889`. */
+.aiChip {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-self: flex-start;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  margin-top: -6px;
+  padding: 0 11px;
+  border-radius: 14px;
+  background: var(--tile);
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 13px;
+  font-weight: 510;
+  line-height: 17px;
+}
+
+/* Fields `92:1893`–`92:1920`: icon, label, value at a shared column, chevron. */
+.form {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  margin-top: 12px;
+}
+
+.field {
+  position: relative;
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  min-height: 57px;
+  border-radius: 14px;
+}
+
+.fieldIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  color: var(--soft);
+}
+
+.fieldLabel {
+  width: 142px;
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 21px;
+  white-space: nowrap;
+}
+
+.fieldLast {
+  border-bottom: 0;
+}
+
+.fieldSpacer {
+  display: none;
+}
+
+.control {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.select,
+.pickerValue,
+.readonly {
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 16px;
+  font-weight: 510;
+  line-height: 21px;
+  white-space: nowrap;
+}
+
+.select {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.select option {
+  background: var(--tile);
+  color: var(--ink);
+}
+
+.select[data-empty='true'],
+.pickerValue[data-empty='true'] {
+  color: var(--dim);
+}
+
+.select:focus-visible {
+  outline: none;
+}
+
+.field:focus-within {
+  background: var(--tile);
+}
+
+.chevron {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--soft);
+}
+
+.picker {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+/* The native input covers the value: a click opens the system picker. */
+.pickerInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pickerInput::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  cursor: pointer;
+}
+
+.clear {
+  order: 2;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font-family: var(--font-text);
+  font-size: 13px;
+  font-weight: 510;
+  line-height: 17px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.field:hover .clear,
+.field:focus-within .clear {
+  opacity: 1;
+}
+
+.clear:hover {
+  color: var(--soft);
+}
+
+.control .chevron {
+  order: 3;
+}
+
+.readonly {
+  flex: 1;
+  cursor: default;
+}
+
+/* Notes, Activity. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.notes {
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 16px;
+  line-height: 24px;
+  resize: none;
+  field-sizing: content;
+}
+
+.notes::placeholder {
+  color: var(--dim);
+}
+
+.notes:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+}
+
+/* Source note `92:1922`–`92:1927`. */
+.source {
+  display: flex;
+  flex-direction: column;
+  gap: 21px;
+}
+
+.link {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.excerpt {
+  margin: 0;
+}
+
+.excerptText {
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 27px;
+  overflow-wrap: anywhere;
+}
+
+.openNote {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 12px;
+  align-items: center;
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 16px;
+  font-weight: 510;
+  line-height: 21px;
+  text-decoration: none;
+}
+
+.openNote:hover {
+  text-decoration: underline;
+}
+
+.resolved,
+.eventTitle,
+.eventTime,
+.protected {
+  font-family: var(--font-text);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 18px;
+}
+
+.resolved {
+  color: var(--dim);
+}
+
+.activity {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  color: var(--soft);
+}
+
+.eventText {
+  display: flex;
+  flex-direction: column;
+}
+
+.eventTitle {
+  color: var(--ink);
+}
+
+.eventTime {
+  color: var(--dim);
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* Footer `92:1932`: the 46px trash button. Edits save as they happen, so there is no Save button. */
+.footer {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-left: -6px;
+}
+
+.delete {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: var(--panel);
+  color: var(--primitive-status-danger);
+  cursor: pointer;
+}
+
+.delete:hover {
+  background: var(--tile);
+}
+
+.delete:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+}
+
+.protected {
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clear {
+    transition: none;
+  }
+}

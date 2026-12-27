@@ -1,0 +1,123 @@
+/*
+ * The v3 Settings page (`92:2124`): the 292px Preferences card, then the selected pane 50px after
+ * it, under a 32px title. The page starts 48px under the top bar, 42px after the sidebar.
+ */
+.window {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: 50px;
+  min-height: 0;
+  padding: 48px 26px 34px 42px;
+}
+
+/* Preferences `92:2208`. */
+.sidebar {
+  flex-shrink: 0;
+  width: 292px;
+  padding: 18px 14px;
+  border-radius: 32px;
+  background: var(--panel);
+}
+
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* A preference row (`92:2209`): 52px, 22px icon, 18px medium label; the selected one is `active`. */
+.tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 52px;
+  padding: 0 16px;
+  border-radius: 16px;
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 18px;
+  font-weight: 510;
+  line-height: 23px;
+  text-align: left;
+}
+
+.tab:hover:not(.tabSelected) {
+  background: var(--tile);
+}
+
+.tab .tabIcon {
+  color: var(--soft);
+}
+
+.tabSelected .tabIcon {
+  color: var(--ink);
+}
+
+.tabSelected {
+  color: var(--ink);
+}
+
+/* The sliding selection. */
+.tabBackground {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: var(--active);
+}
+
+.tabIcon,
+.tabLabel {
+  position: relative;
+  z-index: 1;
+}
+
+.tabIcon {
+  display: block;
+}
+
+.tabLabel {
+  white-space: nowrap;
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+/* Pane title `92:2228`. */
+.title {
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 42px;
+}
+
+/* Clips the crossfade while the height springs; popup menus stay inside the pane. */
+.paneViewport {
+  width: 100%;
+  max-width: 926px;
+  overflow: hidden;
+}
+
+.paneMeasure {
+  position: relative;
+}
+
+.pane {
+  width: 100%;
+}
+
+.placeholder {
+  padding: 56px 28px;
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 16px;
+  line-height: 21px;
+}

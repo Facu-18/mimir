@@ -1,0 +1,60 @@
+/*
+ * The v3 view switch (`92:1467`): a 44px `panel` track with 4px padding; each segment is 98×36
+ * with an 18px icon and a 15px medium label. The selected one is `active` with the high-contrast label.
+ */
+.switch {
+  display: flex;
+  gap: 2px;
+  height: 44px;
+  padding: 4px;
+  border-radius: var(--radius-control);
+  background: var(--panel);
+}
+
+.segment {
+  position: relative;
+  min-width: 98px;
+  border-radius: 11px;
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 15px;
+  font-weight: 510;
+  line-height: 20px;
+  user-select: none;
+  transition: color 120ms ease;
+}
+
+.segment:hover:not(:disabled):not(.selected) {
+  color: var(--ink);
+}
+
+.segment:disabled {
+  opacity: 0.5;
+}
+
+.selected {
+  color: var(--contrast);
+}
+
+.pill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--active);
+}
+
+.content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 100%;
+  padding: 0 16px 0 15px;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segment {
+    transition: none;
+  }
+}

@@ -1,0 +1,236 @@
+/* Calendar (ours, S3, aligned with v3): a month grid of tasks on their due dates. Tokens only; status colors mark status. */
+.screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 30px 26px 20px 42px;
+}
+
+.month {
+  color: var(--text-primary);
+}
+
+.noDate {
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--bg-sunken);
+  color: var(--text-secondary);
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.navButton,
+.todayButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 14px;
+  background: var(--tile);
+  color: var(--soft);
+}
+
+.navButton {
+  width: 32px;
+  height: 28px;
+}
+
+.todayButton {
+  height: 28px;
+  padding: 0 12px;
+  color: var(--text-primary);
+}
+
+.navButton:hover,
+.todayButton:hover {
+  background: var(--active);
+}
+
+.previousIcon {
+  transform: rotate(180deg);
+}
+
+.grid {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0 26px 34px 36px;
+  overflow: auto;
+  border-radius: 30px;
+  background: var(--panel);
+}
+
+.headerRow,
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.headerRow {
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
+}
+
+.weekday {
+  padding: 6px 8px;
+  color: var(--text-tertiary);
+}
+
+.week {
+  flex: 1;
+  min-height: 104px;
+}
+
+.week + .week {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 6px;
+}
+
+.cell + .cell {
+  border-left: 1px solid var(--border-subtle);
+}
+
+.outside {
+  background: var(--bg-surface-muted);
+}
+
+.outside .dayNumber {
+  color: var(--text-tertiary);
+}
+
+.dayNumber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-end;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  color: var(--text-primary);
+}
+
+.dayNumber.today {
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+}
+
+.chips {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 6px;
+  border-left: 2px solid var(--border-default);
+  border-radius: var(--radius-sm);
+  background: var(--bg-sunken);
+  color: var(--text-primary);
+  text-align: left;
+  transition:
+    box-shadow 140ms ease,
+    transform 140ms ease;
+}
+
+/* Hover: a small lift instead of a color change, so status tints stay as they are. */
+.chip:hover {
+  box-shadow: var(--elevation-1);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip {
+    transition: none;
+  }
+
+  .chip:hover {
+    transform: none;
+  }
+}
+
+.chip[data-status='IN_PROGRESS'] {
+  border-left-color: var(--primitive-status-progress);
+}
+
+.chip[data-status='COMPLETED'] {
+  border-left-color: var(--primitive-status-done);
+  background: var(--primitive-status-done-soft);
+  color: var(--text-tertiary);
+}
+
+.chip[data-status='COMPLETED'] .chipTitle {
+  text-decoration: line-through;
+}
+
+.chipEmoji {
+  flex: none;
+}
+
+.chipTime {
+  flex: none;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.chipTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.more {
+  align-self: flex-start;
+  padding: 0 6px;
+  color: var(--text-secondary);
+}
+
+.more:hover {
+  color: var(--text-primary);
+}
+
+.message {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 32px;
+  text-align: center;
+  background: var(--bg-surface-muted);
+}
+
+.messageBody {
+  max-width: 420px;
+  color: var(--text-secondary);
+}

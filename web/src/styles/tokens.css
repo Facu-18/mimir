@@ -1,0 +1,115 @@
+/*
+ * Design tokens. Colors come from the Figma "Mimir v3" variables (file 9qpc8ypjTvEoHTm86kt1nS,
+ * page 91:1315), which have a dark and a light mode: `base`, `panel`, `tile`, `active`,
+ * `line`, `ink`, `soft`, `dim` and `white` (here `--contrast`, the high-contrast fill of
+ * primary buttons, which is near-black in the light mode). The theme is `data-theme` on <html>,
+ * set from the Appearance preference; without it the system preference decides.
+ * The older semantic names below map onto the v3 palette, so every screen follows the theme.
+ * Do not add colors that are not in Figma; ask first (brand rule S3).
+ */
+:root,
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --base: #000000;
+  --panel: #101012;
+  --tile: #1b1b1e;
+  --active: #29292e;
+  --line: #323238;
+  --ink: #f6f6f8;
+  --soft: #b7b7c0;
+  --dim: #95959f;
+  --contrast: #ffffff;
+  --scrim: rgb(0 0 0 / 0.5);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --base: #ffffff;
+  --panel: #f5f5f7;
+  --tile: #ebebef;
+  --active: #dedfe5;
+  --line: #d2d4dc;
+  --ink: #19191d;
+  --soft: #494950;
+  --dim: #63636d;
+  --contrast: #17171b;
+  --scrim: rgb(25 25 29 / 0.12);
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --base: #ffffff;
+    --panel: #f5f5f7;
+    --tile: #ebebef;
+    --active: #dedfe5;
+    --line: #d2d4dc;
+    --ink: #19191d;
+    --soft: #494950;
+    --dim: #63636d;
+    --contrast: #17171b;
+    --scrim: rgb(25 25 29 / 0.12);
+  }
+}
+
+:root {
+  /* Text */
+  --text-primary: var(--ink);
+  --text-secondary: var(--soft);
+  --text-tertiary: var(--dim);
+  /* Text on a --contrast fill (primary buttons). */
+  --text-inverse: var(--base);
+
+  /* Backgrounds */
+  --bg-app: var(--base);
+  --bg-surface: var(--panel);
+  --bg-surface-muted: var(--tile);
+  --bg-sunken: var(--active);
+  --bg-inverse: var(--contrast);
+
+  /* Borders */
+  --border-subtle: var(--line);
+  --border-default: var(--line);
+
+  /* Primitives: status tints are for status only (amber only on the in-progress circle). */
+  --primitive-status-progress: #b8915a;
+  --primitive-status-done: #7e9a78;
+  /* Derived, not a new color: the done green over the theme background, so it works in both modes. */
+  --primitive-status-done-soft: color-mix(in srgb, var(--primitive-status-done) 22%, var(--base));
+  --primitive-status-danger: #b5615a;
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 999px;
+  /* v3 shapes: controls and rows (15px), cards (26px), the note sheet (38px). */
+  --radius-control: 15px;
+  --radius-card: 26px;
+  --radius-sheet: 38px;
+
+  /* Effects (Figma effect styles) */
+  --elevation-1: 0 1px 2px 0 rgb(42 41 45 / 0.06), 0 1px 1px 0 rgb(42 41 45 / 0.03);
+  --elevation-paper: 0 24px 48px -12px rgb(42 41 45 / 0.08), 0 2px 6px 0 rgb(42 41 45 / 0.04),
+    inset 0 1px 0 0 rgb(255 255 255 / 0.04);
+  /* Figma "Elevation/3": the lifted board card (`52:826`) and floating popovers. */
+  --elevation-lift: 0 16px 40px -6px rgb(42 41 45 / 0.14), 0 4px 10px 0 rgb(42 41 45 / 0.07);
+
+
+  /* Effects used on screen 01 nodes (not published as styles, copied from the nodes). */
+  --elevation-window: 0 0 0.5px rgb(42 41 45 / 0.4), 0 22px 28px rgb(42 41 45 / 0.24);
+  --elevation-button-primary: 0 2px 3px rgb(41 41 46 / 0.22);
+  --highlight-button-primary: inset 0 1px 0 0 rgb(255 255 255 / 0.14);
+
+  /* Fonts (S7): SF Pro cannot be bundled, so it renders on macOS and falls back elsewhere. */
+  --font-text: "SF Pro Text", "SF Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --font-rounded: "SF Pro Rounded", ui-rounded, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+
+  /* Layout */
+  --sidebar-width: 256px;
+  /* Gap between the app panels (sidebar, content, inspector) and around them. */
+  --panel-gap: 8px;
+  --toolbar-height: 52px;
+  --window-min-width: 1100px;
+  --window-min-height: 720px;
+}

@@ -1,0 +1,41 @@
+/* The v3 board body (`92:1383`): three columns 34px under the chip row, 20px apart. */
+.board {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.columns {
+  display: flex;
+  flex: 1;
+  gap: 20px;
+  min-height: 0;
+  padding: 34px 26px 34px 36px;
+}
+
+/* Portaled to <body>; the lifted card casts the global `--elevation-lift` shadow. */
+.lifted {
+  cursor: grabbing;
+}
+
+.liftedCard {
+  box-shadow: var(--elevation-lift);
+}
+
+.message {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 32px;
+  text-align: center;
+}
+
+.messageBody {
+  max-width: 420px;
+  color: var(--text-secondary);
+}

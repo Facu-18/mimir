@@ -1,0 +1,15 @@
+/* Screen 01 (`91:1540`): the note column and the 472px Tasks panel, both on the page. */
+.workspace {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.editorColumn {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 20px 0 0 18px;
+}

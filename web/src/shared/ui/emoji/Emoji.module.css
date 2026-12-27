@@ -1,0 +1,12 @@
+.emoji {
+  display: block;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}

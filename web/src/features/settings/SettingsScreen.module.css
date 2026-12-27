@@ -1,0 +1,6 @@
+/* The preference panes fill the page content area; the panes keep Figma's 680px reading width. */
+.stage {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}

@@ -1,0 +1,88 @@
+/* Appearance `94:1408`: a 212×44 `tile` pill with two 102×36 segments; the checked one is `base`. */
+.control {
+  display: flex;
+  flex-shrink: 0;
+  width: 212px;
+  height: 44px;
+  padding: 4px;
+  border-radius: 22px;
+  background: var(--tile);
+}
+
+.segment {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 11px;
+  padding-left: 15px;
+  border-radius: 18px;
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 15px;
+  font-weight: 510;
+  line-height: 20px;
+  transition: color 120ms ease;
+}
+
+.segment:hover:not(.selected) {
+  color: var(--ink);
+}
+
+.selected {
+  color: var(--ink);
+  font-weight: 590;
+}
+
+.pill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--base);
+}
+
+.swatch,
+.label {
+  position: relative;
+}
+
+/* Each swatch previews its theme's page color, so it uses whichever of `base` / `contrast` is dark or light now. */
+.swatch {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--dim);
+  border-radius: 8px;
+}
+
+.swatchDark {
+  background: var(--base);
+}
+
+.swatchLight {
+  background: var(--contrast);
+}
+
+:global(:root[data-theme='light']) .swatchDark {
+  background: var(--contrast);
+}
+
+:global(:root[data-theme='light']) .swatchLight {
+  background: var(--base);
+}
+
+@media (prefers-color-scheme: light) {
+  :global(:root:not([data-theme])) .swatchDark {
+    background: var(--contrast);
+  }
+
+  :global(:root:not([data-theme])) .swatchLight {
+    background: var(--base);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segment {
+    transition: none;
+  }
+}

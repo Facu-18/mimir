@@ -1,0 +1,124 @@
+/* The v3 board column (`92:1504`): a `panel` column, 30px radius, 14px around its cards. */
+.column {
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  min-width: 0;
+  height: 100%;
+  padding: 23px 14px 0;
+  border-radius: 30px;
+  background: var(--panel);
+}
+
+.header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 16px;
+  height: 30px;
+  padding: 0 12px 0 10px;
+  margin-bottom: 29px;
+}
+
+/* Column title `92:1505`. */
+.title {
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 23px;
+  font-weight: 590;
+  line-height: 30px;
+  white-space: nowrap;
+}
+
+/* Count chip `92:1506`. */
+.count {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 11px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--tile);
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 13px;
+  font-weight: 510;
+  line-height: 17px;
+}
+
+.countValue {
+  display: inline-block;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.headerButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  color: var(--soft);
+}
+
+.headerButton:hover {
+  background: var(--tile);
+  color: var(--ink);
+}
+
+.cards {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.item {
+  flex-shrink: 0;
+  border-radius: 22px;
+  touch-action: none;
+  user-select: none;
+}
+
+.item:focus-visible {
+  outline-offset: 2px;
+}
+
+/* The card left behind while its copy is lifted (opacity 35%). */
+.source {
+  opacity: 0.35;
+}
+
+/* Drop target. */
+.dropTarget {
+  flex-shrink: 0;
+  border: 1.5px dashed var(--line);
+  border-radius: 22px;
+}
+
+/* Add task `92:1566`. */
+.addTask {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  height: 64px;
+  padding: 0 12px;
+  margin-bottom: 14px;
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 16px;
+  font-weight: 510;
+  line-height: 21px;
+}
+
+.addTask:hover {
+  color: var(--ink);
+}

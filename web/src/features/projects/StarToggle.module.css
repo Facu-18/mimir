@@ -1,0 +1,23 @@
+.star {
+  display: flex;
+  border-radius: var(--radius-full);
+  color: var(--soft);
+}
+
+.star:hover {
+  background: var(--tile);
+  color: var(--ink);
+}
+
+.star[aria-pressed='true'] {
+  color: var(--ink);
+}
+
+/* Both stars sit in the 22px slot of `92:2054`. */
+.glyph {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+}

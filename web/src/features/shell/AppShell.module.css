@@ -1,0 +1,50 @@
+/*
+ * The v3 app frame fills the viewport, with no macOS chrome: the full-height sidebar column, then
+ * the top bar and the page on the `base` background. Below the minimum size the page scrolls.
+ */
+.window {
+  display: flex;
+  min-width: var(--window-min-width);
+  min-height: var(--window-min-height);
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--base);
+}
+
+/* Holds the sidebar; its width collapses to 0. */
+.sidebarSlot {
+  flex-shrink: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--base);
+}
+
+.showSidebar {
+  display: flex;
+  border-radius: var(--radius-full);
+  color: var(--soft);
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.showSidebar:hover {
+  background: var(--active);
+  color: var(--ink);
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+}

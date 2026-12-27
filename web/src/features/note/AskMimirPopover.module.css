@@ -1,0 +1,207 @@
+/*
+ * Ask Mimir (screen 02 `93:1141`): a --contrast pill beside the selection with Mimir's logo as the
+ * avatar and a round --panel send button; the outcome shows in a card under it.
+ */
+.popover {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 320px;
+}
+
+.pill {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 48px;
+  padding: 0 7px 0 9px;
+  border-radius: 24px;
+  background: var(--contrast);
+  box-shadow: var(--elevation-lift);
+}
+
+.avatar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Read by screen readers, never shown: the highlight in the note already says what is selected. */
+.quote {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.input {
+  flex: 1;
+  min-width: 0;
+  padding: 0 0 0 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--base);
+  font-family: var(--font-text);
+  font-size: 17px;
+  font-weight: 510;
+  line-height: 22px;
+}
+
+.input::placeholder {
+  color: var(--base);
+}
+
+.input:disabled {
+  opacity: 0.6;
+}
+
+.send {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 17px;
+  background: var(--panel);
+  color: var(--ink);
+  cursor: pointer;
+  transition: opacity 160ms ease;
+}
+
+.send:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+}
+
+.send:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.lowerSlot {
+  display: contents;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* The outcome card: the shimmer while Mimir works, then what changed. */
+.lower {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px 18px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--tile);
+  box-shadow: var(--elevation-lift);
+}
+
+.overline {
+  color: var(--text-tertiary);
+}
+
+.task {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--text-primary);
+}
+
+.summary,
+.message {
+  color: var(--text-secondary);
+}
+
+.summary {
+  font-family: var(--font-text);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-top: 4px;
+}
+
+.actionsNote {
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+.secondary,
+.primary {
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.secondary {
+  border: 1px solid var(--line);
+  background: var(--base);
+  color: var(--text-primary);
+}
+
+.primary {
+  border: 1px solid var(--bg-inverse);
+  background: var(--bg-inverse);
+  color: var(--text-inverse);
+}
+
+/* Shimmer while Mimir works. */
+.shimmer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-block: 2px 4px;
+}
+
+.shimmer span {
+  display: block;
+  height: 12px;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--bg-sunken) 0%, var(--bg-surface-muted) 50%, var(--bg-sunken) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+.shimmer span:nth-child(1) {
+  width: 70%;
+}
+
+.shimmer span:nth-child(2) {
+  width: 92%;
+}
+
+.shimmer span:nth-child(3) {
+  width: 48%;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer span {
+    animation: none;
+  }
+}

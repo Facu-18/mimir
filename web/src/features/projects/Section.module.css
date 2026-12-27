@@ -1,0 +1,35 @@
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  white-space: nowrap;
+}
+
+/* The section title as the v3 filter chip (`92:2026`). */
+.title {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 14px;
+  background: var(--tile);
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 13px;
+  font-weight: 510;
+  line-height: 17px;
+}
+
+.hint {
+  color: var(--dim);
+  font-family: var(--font-text);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 17px;
+}

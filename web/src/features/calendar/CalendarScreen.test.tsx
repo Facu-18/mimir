@@ -1,0 +1,195 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ToolbarProvider, useToolbarConfig } from '@/features/shell/toolbar/toolbar-context';
+import { CalendarScreen } from './CalendarScreen';
+
+const navigation = vi.hoisted(() => ({ pathname: '/calendar', search: '', push: vi.fn() }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => navigation.pathname,
+  useSearchParams: () => new URLSearchParams(navigation.search),
+  useRouter: () => ({ push: navigation.push, replace: vi.fn(), prefetch: vi.fn() }),
+}));
+
+const base = { description: null, createdAt: '2026-11-19T10:00:00.000Z', updatedAt: '2026-11-19T10:00:00.000Z' };
+const projects = [
+  { ...base, id: 'p1', name: 'Darío’s shop', emoji: '🛍️', isFavorite: true, archivedAt: null },
+  { ...base, id: 'p2', name: 'Express QR trip', emoji: '🎟️', isFavorite: true, archivedAt: null },
+  { ...base, id: 'p3', name: 'Old', emoji: null, isFavorite: false, archivedAt: '2026-10-01T00:00:00.000Z' },
+];
+const task = (id: string, projectId: string, title: string, extra: object = {}) => ({
+  ...base,
+  id,
+  projectId,
+  title,
+  status: 'PENDING',
+  dueDate: null,
+  dueTime: null,
+  priority: null,
+  source: 'MANUAL',
+  manuallyEditedAt: null,
+  links: [],
+  ...extra,
+});
+const tasksByProject: Record<string, unknown[]> = {
+  p1: [
+    task('t1', 'p1', 'Enviar presupuesto', { dueDate: '2026-12-24', dueTime: '09:30' }),
+    task('t2', 'p1', 'Revisar landing', { dueDate: '2026-12-24', status: 'COMPLETED' }),
+    task('t3', 'p1', 'Idea sin fecha'),
+  ],
+  p2: [
+    task('t4', 'p2', 'Generar QR', { dueDate: '2026-12-10', dueTime: '14:00', status: 'IN_PROGRESS' }),
+    task('t5', 'p2', 'Viaje de enero', { dueDate: '2027-01-15' }),
+  ],
+  p3: [task('t6', 'p3', 'Archived project task', { dueDate: '2026-12-11' })],
+};
+
+function stubApi() {
+  const fetchMock = vi.fn<typeof fetch>((input) => {
+    const url = String(input);
+    const tasks = /^\/api\/projects\/([^/]+)\/tasks$/.exec(url);
+    const body = url === '/api/projects' ? { data: projects } : tasks?.[1] ? { data: tasksByProject[tasks[1]] ?? [] } : null;
+    return Promise.resolve(new Response(JSON.stringify(body), { status: body ? 200 : 404 }));
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+function ToolbarProbe() {
+  const config = useToolbarConfig();
+  return (
+    <output data-testid="toolbar">
+      {config.title} / {config.subtitle}
+    </output>
+  );
+}
+
+const NOW = new Date(2026, 11, 26, 10, 0);
+
+function renderCalendar(projectId?: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <ToolbarProvider>
+        <ToolbarProbe />
+        <CalendarScreen now={NOW} {...(projectId && { projectId })} />
+      </ToolbarProvider>
+    </QueryClientProvider>,
+  );
+}
+
+const day = (name: RegExp | string) => screen.getByRole('gridcell', { name });
+
+describe('CalendarScreen', () => {
+  beforeEach(() => {
+    navigation.pathname = '/calendar';
+    navigation.search = '';
+    navigation.push.mockReset();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the current month in a Monday-first grid with the month in the toolbar', async () => {
+    stubApi();
+    renderCalendar();
+
+    const grid = await screen.findByRole('grid', { name: 'December 2026' });
+    const headers = within(grid).getAllByRole('columnheader').map((header) => header.textContent);
+    expect(headers).toEqual(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+    const cells = within(grid).getAllByRole('gridcell');
+    expect(cells[0]).toHaveAccessibleName('Monday, November 30, 2026');
+    expect(cells[0]).toHaveAttribute('data-outside', 'true');
+    expect(cells[1]).toHaveAccessibleName('Tuesday, December 1, 2026');
+    expect(cells.at(-1)).toHaveAccessibleName('Sunday, January 3, 2027');
+    expect(day('Saturday, December 26, 2026')).toHaveAttribute('aria-current', 'date');
+    expect(screen.getByTestId('toolbar')).toHaveTextContent('Calendar / December 2026');
+  });
+
+  it('places a task on its due date with its time, timed tasks first', async () => {
+    stubApi();
+    renderCalendar();
+
+    const cell = await screen.findByRole('gridcell', { name: 'Thursday, December 24, 2026' });
+    const chips = await within(cell).findAllByRole('button');
+    expect(chips.map((chip) => chip.textContent)).toEqual(['09:30Enviar presupuesto', 'Revisar landing']);
+    expect(within(day('Thursday, December 10, 2026')).getByRole('button', { name: /Generar QR/ })).toHaveTextContent('14:00');
+    // The project emoji shows on every chip when all projects are listed.
+    expect(chips[0]?.querySelector('img')).toHaveAttribute('src', '/figma/emoji-shopping.png');
+  });
+
+  it('styles chips by status', async () => {
+    stubApi();
+    renderCalendar();
+
+    expect(await screen.findByRole('button', { name: /Revisar landing/ })).toHaveAttribute('data-status', 'COMPLETED');
+    expect(screen.getByRole('button', { name: /Generar QR/ })).toHaveAttribute('data-status', 'IN_PROGRESS');
+    expect(screen.getByRole('button', { name: /Enviar presupuesto/ })).toHaveAttribute('data-status', 'PENDING');
+  });
+
+  it('keeps tasks without a date out of the grid and counts them', async () => {
+    stubApi();
+    renderCalendar();
+
+    await screen.findByRole('button', { name: /Enviar presupuesto/ });
+    expect(within(screen.getByRole('grid')).queryByText('Idea sin fecha')).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'No date' })).toHaveTextContent('1 task without a date');
+    // Archived projects are never shown.
+    expect(screen.queryByText('Archived project task')).not.toBeInTheDocument();
+  });
+
+  it('reads the month from ?month and moves with previous, next, and today', async () => {
+    navigation.search = 'month=2027-01';
+    stubApi();
+    const user = userEvent.setup();
+    renderCalendar();
+
+    expect(await screen.findByRole('grid', { name: 'January 2027' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Viaje de enero/ })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Previous month' }));
+    expect(navigation.push).toHaveBeenLastCalledWith('/calendar?month=2026-12');
+    await user.click(screen.getByRole('button', { name: 'Next month' }));
+    expect(navigation.push).toHaveBeenLastCalledWith('/calendar?month=2027-02');
+    await user.click(screen.getByRole('button', { name: 'Today' }));
+    expect(navigation.push).toHaveBeenLastCalledWith('/calendar?month=2026-12');
+  });
+
+  it('shows only the picked project and never fetches the others', async () => {
+    navigation.pathname = '/projects/p2/calendar';
+    const fetchMock = stubApi();
+    renderCalendar('p2');
+
+    expect(await screen.findByRole('button', { name: /Generar QR/ })).toBeInTheDocument();
+    expect(screen.queryByText('Enviar presupuesto')).not.toBeInTheDocument();
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).not.toContain('/api/projects/p1/tasks');
+    // One project: no emoji on the chips.
+    expect(screen.getByRole('button', { name: /Generar QR/ }).querySelector('img')).toBeNull();
+  });
+
+  it('says so when the picked project is archived or gone', async () => {
+    stubApi();
+    renderCalendar('p3');
+
+    expect(await screen.findByRole('heading', { name: 'Project not found' })).toBeInTheDocument();
+  });
+
+  it('opens a task chip into a details popover', async () => {
+    stubApi();
+    const user = userEvent.setup();
+    renderCalendar();
+
+    await user.click(await screen.findByRole('button', { name: /Generar QR/ }));
+
+    const details = screen.getByRole('dialog', { name: 'Generar QR' });
+    expect(details).toHaveTextContent('Express QR trip');
+    expect(details).toHaveTextContent('In progress');
+    expect(details).toHaveTextContent('Thursday, December 10, 2026 · 14:00');
+    expect(within(details).getByRole('link', { name: 'Open in Tasks' })).toHaveAttribute('href', '/projects/p2/tasks');
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+});

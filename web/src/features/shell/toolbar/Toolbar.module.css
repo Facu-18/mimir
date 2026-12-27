@@ -1,0 +1,92 @@
+/*
+ * The v3 top bar: 44px controls 24px from the top, 42px after the sidebar and 26px from the right
+ * edge. Three columns with equal sides (`minmax(0, 1fr)`): the center switch stays centered
+ * whatever the title or actions measure.
+ */
+.toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: 16px;
+  min-height: 68px;
+  flex-shrink: 0;
+  padding: 24px 26px 0 42px;
+}
+
+.start {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.leading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.title > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Page title `92:1466`. */
+.pageTitle {
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 39px;
+}
+
+/* The note's title over its subtitle (`91:1540`). */
+.compactTitle {
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 21px;
+  font-weight: 590;
+  line-height: 27px;
+}
+
+.subtitle {
+  color: var(--dim);
+  font-family: var(--font-text);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 17px;
+}
+
+.center {
+  display: flex;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* The chip row under the bar (`92:1497`, 30px below it). */
+.subbar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  min-height: 28px;
+  padding: 30px 26px 0 42px;
+}
+
+.subbarText {
+  font-weight: 510;
+}

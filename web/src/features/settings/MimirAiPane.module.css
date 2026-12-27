@@ -1,0 +1,84 @@
+/* The pane under the title (`92:2229`): groups 51px apart, 45px from the title to the first group. */
+.pane {
+  display: flex;
+  flex-direction: column;
+  gap: 51px;
+  padding: 39px 0 28px;
+}
+
+/* A group: its 20px title (`92:2229`), then a `panel` card 19px below it. */
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 19px;
+}
+
+.groupTitle {
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 20px;
+  font-weight: 590;
+  line-height: 26px;
+}
+
+/* Provider `92:2230`: the provider rows in one card. */
+.providers {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+
+.provider {
+  display: flex;
+  min-width: 0;
+}
+
+/* Analysis preferences `92:2259`. */
+.box {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-card);
+  background: var(--panel);
+}
+
+/* A row: 19px semibold label over a 16px hint, control on the right; rows are ~102px apart. */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  min-height: 102px;
+  padding: 20px 28px;
+}
+
+.label {
+  display: flex;
+  flex: 1 0 0;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.labelText {
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 19px;
+  font-weight: 590;
+  line-height: 25px;
+}
+
+.hint,
+.footnote {
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 21px;
+}
+
+.footnote {
+  color: var(--dim);
+  font-size: 14px;
+  line-height: 18px;
+}
