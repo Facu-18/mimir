@@ -1,20 +1,64 @@
 /*
- * Ask Mimir popover (`51:445`). The glass tints are the Figma values expressed as token mixes
- * (white = --bg-surface, the shadow ink = --text-primary), so no new color is introduced.
+ * Ask Mimir as an iOS Messages-style speech bubble (S2). Mimir is the sender, so the bubble is the
+ * light "incoming" kind: --bg-surface with the dark logo avatar beside it. Shadows and hairlines are
+ * token mixes (ink = --text-primary), so no new color is introduced.
  */
 .popover {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  width: 400px;
+  padding-top: 10px; /* room for the tail, which rises above the bubble */
+}
+
+/* The sender avatar: the logo mark clipped to a circle. Its fill is --bg-inverse, so the ring matches. */
+.avatar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background: var(--bg-inverse);
+  box-shadow: var(--elevation-1);
+}
+
+/*
+ * The bubble and its tail. drop-shadow (not box-shadow) follows the tail's outline too, and the
+ * 0.5px one stands in for a hairline border, which could not wrap the tail.
+ */
+.bubble {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  filter: drop-shadow(0 0 0.5px color-mix(in srgb, var(--text-primary) 30%, transparent))
+    drop-shadow(0 12px 22px color-mix(in srgb, var(--text-primary) 14%, transparent))
+    drop-shadow(0 2px 4px color-mix(in srgb, var(--text-primary) 6%, transparent));
+}
+
+/*
+ * The tail: a square with an elliptical bite out of its upper right, leaving a curved horn whose tip
+ * points up and left at the selection. Its lower 4px overlap the bubble's rounded corner.
+ */
+.bubble::before {
+  position: absolute;
+  top: -10px;
+  left: 10px;
+  width: 16px;
+  height: 14px;
+  background: var(--bg-surface);
+  content: '';
+  -webkit-mask: radial-gradient(16px 10px at 100% 0, transparent 96%, var(--bg-inverse) 100%);
+  mask: radial-gradient(16px 10px at 100% 0, transparent 96%, var(--bg-inverse) 100%);
+}
+
+.bubbleBody {
   position: relative;
   overflow: hidden;
-  width: 400px;
-  border: 1px solid color-mix(in srgb, var(--bg-surface) 90%, transparent);
-  border-radius: 22px;
-  background: color-mix(in srgb, var(--bg-surface) 58%, transparent);
-  backdrop-filter: blur(11px) saturate(1.4);
-  -webkit-backdrop-filter: blur(11px) saturate(1.4);
-  box-shadow:
-    0 2px 8px 0 color-mix(in srgb, var(--text-primary) 8%, transparent),
-    0 18px 44px -6px color-mix(in srgb, var(--text-primary) 16%, transparent),
-    inset 0 1px 1px 0 color-mix(in srgb, var(--bg-surface) 90%, transparent);
+  border-radius: 20px;
+  background: var(--bg-surface);
 }
 
 .ask {
@@ -31,10 +75,6 @@
   color: var(--text-primary);
 }
 
-.mark {
-  display: block;
-  flex-shrink: 0;
-}
 
 .spacer {
   flex: 1;
@@ -125,8 +165,8 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px 14px;
-  border-top: 1px solid color-mix(in srgb, var(--bg-surface) 80%, transparent);
-  background: color-mix(in srgb, var(--bg-surface-muted) 55%, transparent);
+  border-top: 1px solid var(--border-subtle);
+  background: var(--bg-surface-muted);
 }
 
 .overline {
