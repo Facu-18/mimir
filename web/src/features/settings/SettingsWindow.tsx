@@ -6,6 +6,7 @@ import { useSpring } from '@/lib/motion';
 import { cx } from '@/shared/lib/cx';
 import { Icon } from '@/shared/ui/icon/Icon';
 import type { IconName } from '@/shared/ui/icon/icons';
+import { GeneralPane } from './GeneralPane';
 import { MimirAiPane } from './MimirAiPane';
 import styles from './SettingsWindow.module.css';
 import { useSettings } from './use-settings';
@@ -26,8 +27,7 @@ export const settingsTabs: readonly TabEntry[] = [
   { id: 'account', label: 'Account', icon: 'user23' },
 ];
 
-const placeholderCopy: Record<Exclude<SettingsTabId, 'mimir-ai'>, string> = {
-  general: 'General preferences are not available yet.',
+const placeholderCopy: Record<Exclude<SettingsTabId, 'mimir-ai' | 'general'>, string> = {
   notifications: 'Notification preferences are not available yet.',
   account: 'Account settings arrive once Mimir has sign-in.',
 };
@@ -125,6 +125,8 @@ export function SettingsWindow({ initialTab = 'mimir-ai' }: { initialTab?: Setti
             >
               {tab === 'mimir-ai' ? (
                 <MimirAiPane settings={settings} onChange={update} />
+              ) : tab === 'general' ? (
+                <GeneralPane />
               ) : (
                 <p className={`text-body ${styles.placeholder}`}>{placeholderCopy[tab]}</p>
               )}

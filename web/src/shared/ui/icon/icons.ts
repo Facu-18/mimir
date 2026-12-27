@@ -33,6 +33,9 @@ export const icons = {
   italic: { src: '/figma/icon-italic.svg', size: 17 },
   underline: { src: '/figma/icon-underline.svg', size: 17 },
   list: { src: '/figma/icon-list.svg', size: 17 },
+  /** Drawn to match `list` (not from Figma): the note toolbar's numbered list and quote. */
+  listNumbered: { src: '/figma/icon-list-numbered.svg', size: 17 },
+  quote: { src: '/figma/icon-quote.svg', size: 17 },
   dotSeparator: { src: '/figma/dot-separator.svg', size: 3 },
   dotUnsynced: { src: '/figma/dot-unsynced.svg', size: 6 },
   list16: { src: '/figma/icon-list-16.svg', size: 16 },
@@ -56,6 +59,8 @@ export const icons = {
   chevronDownPopup: { src: '/figma/icon-chevron-down-popup.svg', size: 14 },
   flag16: { src: '/figma/icon-flag-16.svg', size: 16 },
   calendar16: { src: '/figma/icon-calendar-16.svg', size: 16 },
+  /** The sidebar Calendar row: the 16px calendar glyph redrawn on the 20px sidebar grid. */
+  calendar20: { src: '/figma/icon-calendar-20.svg', size: 20 },
   clock16: { src: '/figma/icon-clock-16.svg', size: 16 },
   folder16: { src: '/figma/icon-folder-16.svg', size: 16 },
   chevronDown12: { src: '/figma/icon-chevron-down-12.svg', size: 12 },

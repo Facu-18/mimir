@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analysisApi, notesApi, suggestionsApi, tasksApi } from '@/lib/api/endpoints';
 import { useAiInfo, useNoteTasks, useProjects } from '@/lib/api/hooks';
 import { ApiError } from '@/lib/api/http';
+import { usePreferences } from '@/lib/preferences';
 import { queryKeys } from '@/lib/api/query-keys';
 import type { Note, Project, Suggestion, Task } from '@/lib/api/types';
 import { useAnalyzeDelayMs } from '@/features/settings/use-settings';
@@ -168,6 +169,7 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
   const suggestions = useQuery({ queryKey: suggestionsKey, queryFn: () => suggestionsApi.list(note.id) });
   const analysis = useNoteAnalysis({ noteId: note.id, projectId });
   const [flashIds, flash] = useFlash();
+  const { preferences } = usePreferences();
 
   // Saving for an instruction must not start an analysis: both share the server's note lock.
   const holdAnalysisRef = useRef(false);
@@ -191,17 +193,17 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
     if (outcome.ok && !outcome.changed) void analysis.run();
   }, [save, analysis]);
 
-  // ⌘S / Ctrl+S saves now (and so analyzes when the text changed).
+  // ⌘S / Ctrl+S saves now and generates tasks, instead of the browser's save dialog.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 's') {
         event.preventDefault();
-        void save();
+        void generate();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [save]);
+  }, [generate]);
 
   const rename = useMutation({
     mutationFn: (title: string) => notesApi.rename(note.id, title || null),
@@ -360,6 +362,7 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
             setFocusIds(null);
             setAsk(selection);
           }}
+          autocorrect={preferences.autocorrect}
           popover={
             ask ? (
               <AskMimirPopover

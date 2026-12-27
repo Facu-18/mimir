@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SETTINGS_STORAGE_KEY } from '@/features/settings/use-settings';
 import { ToolbarProvider, useToolbarConfig } from '@/features/shell/toolbar/toolbar-context';
 import { queryKeys } from '@/lib/api/query-keys';
+import { PREFERENCES_STORAGE_KEY } from '@/lib/preferences';
 import { NoteScreen } from './NoteScreen';
 
 const CONTENT = 'Mañana tengo que implementar la feature. El jueves debo ajustar el frontend de Darío.';
@@ -313,5 +314,51 @@ describe('NoteScreen', () => {
     await act(async () => vi.advanceTimersByTime(20_000));
     vi.useRealTimers();
     await waitFor(() => expect(calls.some((call) => call.key === 'PUT /api/notes/n1/content')).toBe(true));
+  });
+
+  it('saves now and generates tasks on Ctrl+S, without the browser save dialog', async () => {
+    routes['PUT /api/notes/n1/content'] = (body) => ({
+      status: 200,
+      body: { ...note, content: (body as { content: string }).content, revision: 3, changed: true },
+    });
+    routes['POST /api/notes/n1/analyze'] = () => ({ status: 200, body: { status: 'skipped', reason: 'unchanged', revision: 3 } });
+    renderScreen();
+    const editor = await screen.findByRole('textbox', { name: 'Note' });
+    fireEvent.change(editor, { target: { value: `${CONTENT} Hola` } });
+
+    const allowed = fireEvent.keyDown(editor, { key: 's', ctrlKey: true });
+
+    expect(allowed).toBe(false);
+    await waitFor(() => expect(calls.some((call) => call.key === 'POST /api/notes/n1/analyze')).toBe(true));
+    expect(calls.find((call) => call.key === 'PUT /api/notes/n1/content')?.body).toEqual({ content: `${CONTENT} Hola`, baseRevision: 2 });
+  });
+
+  it('runs "Generate tasks" on Cmd+S even when the note has no unsaved edit', async () => {
+    routes['POST /api/notes/n1/analyze'] = () => ({ status: 200, body: { status: 'skipped', reason: 'unchanged', revision: 2 } });
+    renderScreen();
+    const editor = await screen.findByRole('textbox', { name: 'Note' });
+
+    fireEvent.keyDown(editor, { key: 's', metaKey: true });
+
+    await waitFor(() => expect(calls.some((call) => call.key === 'POST /api/notes/n1/analyze')).toBe(true));
+    expect(calls.some((call) => call.key === 'PUT /api/notes/n1/content')).toBe(false);
+  });
+
+  it('autocorrects the note as you type', async () => {
+    renderScreen();
+    const editor = (await screen.findByRole('textbox', { name: 'Note' })) as HTMLTextAreaElement;
+
+    await userEvent.type(editor, ' ok  ,');
+    await waitFor(() => expect(editor.value).toBe(`${CONTENT} Ok,`));
+  });
+
+  it('leaves the note as typed when Autocorrect is off in Settings', async () => {
+    window.localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify({ autocorrect: false }));
+    renderScreen();
+    const editor = (await screen.findByRole('textbox', { name: 'Note' })) as HTMLTextAreaElement;
+
+    await userEvent.type(editor, ' ok  ,');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(editor.value).toBe(`${CONTENT} ok  ,`);
   });
 });

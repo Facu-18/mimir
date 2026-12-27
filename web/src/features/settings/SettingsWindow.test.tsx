@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { PREFERENCES_STORAGE_KEY } from '@/lib/preferences';
 import { SettingsWindow } from './SettingsWindow';
 import { SETTINGS_STORAGE_KEY } from './use-settings';
 
@@ -161,6 +162,23 @@ describe('SettingsWindow', () => {
 
     await user.click(screen.getByRole('tab', { name: 'Mimir AI' }));
     expect(await screen.findByRole('radio', { name: /Claude Haiku/ })).toBeInTheDocument();
+  });
+
+  it('has an Autocorrect switch in General, on by default, that persists when turned off', async () => {
+    const user = userEvent.setup();
+    const view = renderWindow();
+    await user.click(screen.getByRole('tab', { name: 'General' }));
+    const toggle = await screen.findByRole('switch', { name: 'Autocorrect' });
+    expect(toggle).toHaveAttribute('aria-checked', 'true');
+
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-checked', 'false');
+    expect(JSON.parse(window.localStorage.getItem(PREFERENCES_STORAGE_KEY) ?? '{}')).toEqual({ autocorrect: false });
+    view.unmount();
+    renderWindow();
+    await user.click(screen.getByRole('tab', { name: 'General' }));
+    expect(await screen.findByRole('switch', { name: 'Autocorrect' })).toHaveAttribute('aria-checked', 'false');
   });
 
   it('moves between tabs with the arrow keys', async () => {

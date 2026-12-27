@@ -1,44 +1,52 @@
-/* The "Paper" sheet of screen 01 (`51:302`). */
+/* The note column: the formatting toolbar above one large rounded card that dominates the screen. */
+.stack {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 860px;
+  margin-inline: auto;
+  padding-bottom: 28px;
+}
+
+/* The card. It lifts a little while the person writes in it. */
 .paper {
   position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
   width: 100%;
-  max-width: 680px;
-  min-height: 100%;
-  margin-inline: auto;
   border: 1px solid var(--border-subtle);
-  border-bottom: 0;
-  border-radius: 20px 20px 0 0;
+  border-radius: 20px;
   background: var(--bg-surface);
   box-shadow: var(--elevation-paper);
+  transition:
+    box-shadow 240ms ease,
+    border-color 240ms ease;
 }
 
-/* Format bar `57:986`. */
+.paper:focus-within {
+  border-color: var(--border-default);
+  box-shadow: var(--elevation-lift);
+}
+
+/* Formatting toolbar: a slim bar above the card. */
 .formatBar {
   display: flex;
-  gap: 4px;
+  gap: 2px;
   align-items: center;
-  padding: 12px 20px;
-  border-bottom: 1px solid var(--border-subtle);
-}
-
-.textSize {
-  display: inline-flex;
-  gap: 4px;
-  align-items: center;
-  padding: 4px 6px 4px 10px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface-muted);
-  color: var(--text-secondary);
-  cursor: default;
+  padding: 6px 8px 6px 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  box-shadow: var(--elevation-1);
 }
 
 .divider {
   width: 1px;
   height: 16px;
+  margin-inline: 6px;
   background: var(--border-subtle);
 }
 
@@ -46,13 +54,27 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
+  color: var(--text-secondary);
   cursor: default;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.tool:hover {
+  background: var(--bg-surface-muted);
+  color: var(--text-primary);
+}
+
+.tool:focus-visible {
+  outline: 2px solid var(--border-default);
+  outline-offset: 1px;
 }
 
 .spacer {
@@ -72,7 +94,7 @@
   flex-direction: column;
   gap: 6px;
   align-items: flex-start;
-  padding: 36px 56px 40px;
+  padding: 44px 72px 56px;
 }
 
 .gap {
@@ -105,13 +127,16 @@
 .editor {
   display: grid;
   width: 100%;
+  /* A comfortable measure: about 70 characters of the 18px editor text. */
+  max-width: 70ch;
+  font-size: 18px;
 }
 
 .backdrop,
 .textarea {
   grid-area: 1 / 1;
   width: 100%;
-  min-height: 124px;
+  min-height: 320px;
   margin: 0;
   padding: 0;
   border: 0;
@@ -164,4 +189,11 @@
   position: absolute;
   z-index: 10;
   width: 400px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .paper,
+  .tool {
+    transition: none;
+  }
 }
