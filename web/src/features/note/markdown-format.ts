@@ -15,11 +15,14 @@ export interface TextEdit {
   selectionEnd: number;
 }
 
-export type InlineFormat = 'bold' | 'italic';
+export type InlineFormat = 'bold' | 'italic' | 'underline';
 export type BlockFormat = 'bullet' | 'numbered' | 'quote';
 export type TextStyle = 'body' | 'title' | 'heading';
 
-const INLINE_MARKERS: Record<InlineFormat, string> = { bold: '**', italic: '*' };
+const INLINE_MARKERS: Record<'bold' | 'italic', string> = { bold: '**', italic: '*' };
+const UNDERLINE_OPEN = '<u>';
+const UNDERLINE_CLOSE = '</u>';
+const LINK_URL = 'https://';
 const STYLE_PREFIXES: Record<TextStyle, string> = { body: '', title: '# ', heading: '## ' };
 /** One block prefix per line: a heading, a list marker, or a quote. */
 const BLOCK_PREFIX = /^(?:#{1,6} |[-*+] |\d+[.)] |> )/;
@@ -44,6 +47,7 @@ const countRun = (text: string, char: string, fromEnd: boolean) => {
  * surround it. With no selection, inserts the pair and leaves the caret between them.
  */
 export function toggleInline(value: string, start: number, end: number, format: InlineFormat): TextEdit {
+  if (format === 'underline') return toggleUnderline(value, start, end);
   const marker = INLINE_MARKERS[format];
   const selected = value.slice(start, end);
   // Asterisks right around the selection: 2 means bold, 1 italic, 3 both.
@@ -57,6 +61,36 @@ export function toggleInline(value: string, start: number, end: number, format: 
   }
   const from = start + marker.length;
   return { from: start, to: end, insert: `${marker}${selected}${marker}`, selectionStart: from, selectionEnd: from + selected.length };
+}
+
+/**
+ * Wraps the selection in `<u>…</u>` (Markdown has no underline, so the note keeps the HTML tag), or
+ * unwraps it when the tags surround it or sit at its edges. With no selection, inserts the pair
+ * and leaves the caret between the tags.
+ */
+function toggleUnderline(value: string, start: number, end: number): TextEdit {
+  const selected = value.slice(start, end);
+  if (value.slice(start - UNDERLINE_OPEN.length, start) === UNDERLINE_OPEN && value.slice(end, end + UNDERLINE_CLOSE.length) === UNDERLINE_CLOSE) {
+    const from = start - UNDERLINE_OPEN.length;
+    return { from, to: end + UNDERLINE_CLOSE.length, insert: selected, selectionStart: from, selectionEnd: from + selected.length };
+  }
+  if (selected.length > UNDERLINE_OPEN.length + UNDERLINE_CLOSE.length && selected.startsWith(UNDERLINE_OPEN) && selected.endsWith(UNDERLINE_CLOSE)) {
+    const inner = selected.slice(UNDERLINE_OPEN.length, -UNDERLINE_CLOSE.length);
+    return { from: start, to: end, insert: inner, selectionStart: start, selectionEnd: start + inner.length };
+  }
+  const from = start + UNDERLINE_OPEN.length;
+  return { from: start, to: end, insert: `${UNDERLINE_OPEN}${selected}${UNDERLINE_CLOSE}`, selectionStart: from, selectionEnd: from + selected.length };
+}
+
+/**
+ * Turns the selection into a Markdown link, `[text](https://)`, with the caret right before the
+ * closing parenthesis, so the person types or pastes the rest of the address.
+ */
+export function insertLink(value: string, start: number, end: number): TextEdit {
+  const selected = value.slice(start, end);
+  const insert = `[${selected}](${LINK_URL})`;
+  const caret = start + insert.length - 1;
+  return { from: start, to: end, insert, selectionStart: caret, selectionEnd: caret };
 }
 
 interface LineBlock {

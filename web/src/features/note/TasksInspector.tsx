@@ -3,10 +3,9 @@
 import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useState } from 'react';
 import type { Suggestion, SuggestedChanges, Task } from '@/lib/api/types';
-import { useSpring } from '@/lib/motion';
+import { pressable, useSpring } from '@/lib/motion';
 import { cx } from '@/shared/lib/cx';
 import { Icon } from '@/shared/ui/icon/Icon';
-import { TaskRow } from '@/shared/ui/task-row/TaskRow';
 import { formatTaskDate } from '@/shared/ui/task-row/format-date';
 import styles from './TasksInspector.module.css';
 
@@ -33,28 +32,70 @@ export interface TasksInspectorProps {
   /** A failed analysis, with a retry. */
   analysisError: string | null;
   onRetryAnalysis: () => void;
+  /** The project's name, on each card's chip. */
+  projectName?: string | null;
+  /** The panel's ai button runs the same analysis as "Generate tasks". */
+  onGenerate?: () => void;
+  generateDisabled?: boolean;
 }
 
-/** The 368px inspector of screen 01 (`51:312`): "Tasks from this note" plus suggestion cards. */
+/**
+ * The Tasks panel of screen 01 (`91:1621`–`91:1656`): a large title with filter, ai and add
+ * buttons, the cards of the tasks linked to this note, then suggestion cards.
+ */
 export function TasksInspector(props: TasksInspectorProps) {
-  const { tasks, manualTasks, highlightedIds, focusIds } = props;
+  const { highlightedIds, focusIds } = props;
   const rowSpring = useSpring('gentle');
-  const countSpring = useSpring('bouncy');
-  const hasAiTasks = tasks.some((task) => task.source === 'AI');
+  const [hideCompleted, setHideCompleted] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const visible = (list: readonly Task[]) => (hideCompleted ? list.filter((task) => task.status !== 'COMPLETED') : list);
+  const tasks = visible(props.tasks);
+  const manualTasks = visible(props.manualTasks);
+  const hasAiTasks = props.tasks.some((task) => task.source === 'AI');
 
   return (
     <aside className={styles.panel} aria-label="Tasks from this note">
       <header className={styles.header}>
-        <h2 className="text-heading">Tasks from this note</h2>
-        <motion.span key={tasks.length} className={cx('text-caption', styles.count)} initial={{ scale: 0.8 }} animate={{ scale: 1 }} transition={countSpring}>
-          {tasks.length}
-        </motion.span>
+        <h2 className={styles.heading}>Tasks</h2>
         <span className={styles.spacer} />
-        <Icon name="more18" />
+        <motion.button
+          type="button"
+          className={styles.square}
+          aria-label="Hide completed tasks"
+          aria-pressed={hideCompleted}
+          title={hideCompleted ? 'Show completed tasks' : 'Hide completed tasks'}
+          onClick={() => setHideCompleted((current) => !current)}
+          {...pressable}
+        >
+          <Icon name="noteFilter22" tone="current" />
+        </motion.button>
+        {props.onGenerate ? (
+          <motion.button
+            type="button"
+            className={styles.square}
+            aria-label="Find tasks in the note"
+            title="Find tasks in the note"
+            disabled={props.generateDisabled}
+            onClick={props.onGenerate}
+            {...pressable}
+          >
+            <Icon name="noteAi22" tone="current" />
+          </motion.button>
+        ) : null}
+        <motion.button
+          type="button"
+          className={cx(styles.square, styles.squarePrimary)}
+          aria-label="Add task"
+          title="Add task"
+          onClick={() => setAdding(true)}
+          {...pressable}
+        >
+          <Icon name="notePlus22" tone="current" />
+        </motion.button>
       </header>
       {hasAiTasks ? (
-        <p className={cx('text-caption', styles.sub)}>
-          <Icon name="ai13" />
+        <p className={styles.sub}>
+          <Icon name="noteAi18" tone="current" />
           {`Extracted by ${props.modelName ?? 'Mimir'} · review anytime`}
         </p>
       ) : null}
@@ -71,12 +112,12 @@ export function TasksInspector(props: TasksInspectorProps) {
               exit={{ opacity: 0, x: 16 }}
               transition={rowSpring}
             >
-              <InspectorRow task={task} {...props} />
+              <TaskCard task={task} {...props} />
             </motion.li>
           ))}
         </AnimatePresence>
         {!props.isLoading && tasks.length === 0 && manualTasks.length === 0 ? (
-          <li className={cx('text-caption', styles.empty)}>No tasks yet. Write in the note and Mimir will pick them up.</li>
+          <li className={styles.empty}>No tasks yet. Write in the note and Mimir will pick them up.</li>
         ) : null}
         <AnimatePresence initial={false}>
           {manualTasks.length > 0 ? (
@@ -105,7 +146,7 @@ export function TasksInspector(props: TasksInspectorProps) {
                         exit={{ opacity: 0, x: 16 }}
                         transition={rowSpring}
                       >
-                        <InspectorRow task={task} {...props} />
+                        <TaskCard task={task} {...props} />
                       </motion.li>
                     ))}
                   </AnimatePresence>
@@ -115,18 +156,18 @@ export function TasksInspector(props: TasksInspectorProps) {
           ) : null}
         </AnimatePresence>
         <motion.li layout transition={rowSpring} className={styles.newItem}>
-          <NewTaskRow onCreate={props.onCreateTask} />
+          <NewTaskRow onCreate={props.onCreateTask} editing={adding} onEditingChange={setAdding} />
         </motion.li>
       </ul>
 
       <AnimatePresence initial={false}>
         {props.analysisError ? (
           <Card key="analysis-error" overline="Analysis paused">
-            <p className={cx('text-caption', styles.cardText)}>{props.analysisError}. Your note is saved, and you can keep writing.</p>
+            <p className={styles.cardText}>{props.analysisError}. Your note is saved, and you can keep writing.</p>
             <div className={styles.cardActions}>
-              <button type="button" className={cx('text-caption', styles.action)} onClick={props.onRetryAnalysis}>
+              <button type="button" className={styles.action} onClick={props.onRetryAnalysis}>
                 Try again
-                <Icon name="chevronRight" />
+                <Icon name="chevronRight" tone="current" />
               </button>
             </div>
           </Card>
@@ -135,11 +176,11 @@ export function TasksInspector(props: TasksInspectorProps) {
           <Card key={suggestion.id} overline={OVERLINES[suggestion.kind]} label={`Suggestion for ${suggestion.taskTitle ?? 'a task'}`}>
             <SuggestionBody suggestion={suggestion} />
             <div className={styles.cardActions}>
-              <button type="button" className={cx('text-caption', styles.action)} onClick={() => props.onAcceptSuggestion(suggestion)}>
+              <button type="button" className={styles.action} onClick={() => props.onAcceptSuggestion(suggestion)}>
                 Accept
-                <Icon name="chevronRight" />
+                <Icon name="chevronRight" tone="current" />
               </button>
-              <button type="button" className={cx('text-caption', styles.action, styles.dismiss)} onClick={() => props.onDismissSuggestion(suggestion)}>
+              <button type="button" className={cx(styles.action, styles.dismiss)} onClick={() => props.onDismissSuggestion(suggestion)}>
                 Dismiss
               </button>
             </div>
@@ -150,23 +191,66 @@ export function TasksInspector(props: TasksInspectorProps) {
   );
 }
 
-function InspectorRow({
+/** A linked task card (`91:1632`): check, title, the AI mark, the project chip and the date. */
+function TaskCard({
   task,
   highlightedIds,
   focusIds,
   onToggleComplete,
-}: { task: Task } & Pick<TasksInspectorProps, 'highlightedIds' | 'focusIds' | 'onToggleComplete'>) {
+  projectName,
+}: { task: Task } & Pick<TasksInspectorProps, 'highlightedIds' | 'focusIds' | 'onToggleComplete' | 'projectName'>) {
+  const pop = useSpring('bouncy');
+  const done = task.status === 'COMPLETED';
+  const date = formatTaskDate(task.dueDate, task.dueTime);
+  const fromAi = task.source === 'AI';
   return (
-    <TaskRow
-      title={task.title}
-      note={task.description}
-      date={formatTaskDate(task.dueDate, task.dueTime)}
-      status={task.status}
-      fromAi={task.source === 'AI'}
-      state={highlightedIds.has(task.id) ? 'linked' : 'default'}
-      dimmed={focusIds !== null && !focusIds.has(task.id)}
-      onToggleComplete={() => onToggleComplete(task)}
-    />
+    <div
+      className={styles.task}
+      data-state={highlightedIds.has(task.id) ? 'linked' : 'default'}
+      data-dimmed={focusIds !== null && !focusIds.has(task.id) ? 'true' : undefined}
+      data-status={task.status}
+    >
+      <button
+        type="button"
+        className={styles.check}
+        aria-pressed={done}
+        aria-label={done ? `Mark “${task.title}” as not completed` : `Mark “${task.title}” as completed`}
+        onClick={() => onToggleComplete(task)}
+      >
+        <AnimatePresence initial={false}>
+          {done ? (
+            <motion.span key="done" className={styles.checkDone} initial={{ scale: 0.4, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={pop}>
+              <Icon name="noteCheck16" tone="current" />
+            </motion.span>
+          ) : null}
+        </AnimatePresence>
+      </button>
+      <div className={styles.taskText}>
+        <p className={styles.taskTitle}>{task.title}</p>
+        {task.description ? <p className={styles.taskNote}>{task.description}</p> : null}
+      </div>
+      {fromAi ? (
+        <span className={styles.aiMark} role="img" aria-label="Created by Mimir" title="Created by Mimir">
+          <Icon name="noteAi18" tone="current" />
+        </span>
+      ) : null}
+      {projectName || date ? (
+        <div className={styles.taskMeta}>
+          {projectName ? (
+            <span className={styles.chip}>
+              <Icon name="noteFolder14" tone="current" />
+              {projectName}
+            </span>
+          ) : null}
+          {date ? (
+            <span className={styles.date} data-testid="task-row-date">
+              <Icon name="noteCalendar16" tone="current" />
+              {date}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 }
 
@@ -189,8 +273,8 @@ function Card({ overline, label, children }: { overline: string; label?: string;
       exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.16 } }}
       transition={spring}
     >
-      <p className={cx('text-overline', styles.overline)}>
-        <Icon name="ai11" />
+      <p className={styles.overline}>
+        <Icon name="noteAi18" tone="current" />
         {overline}
       </p>
       {children}
@@ -202,17 +286,17 @@ function SuggestionBody({ suggestion }: { suggestion: Suggestion }) {
   const changes = describeChanges(suggestion.changes);
   return (
     <>
-      {suggestion.taskTitle ? <p className={cx('text-caption', styles.cardTitle)}>“{suggestion.taskTitle}”</p> : null}
+      {suggestion.taskTitle ? <p className={styles.cardTitle}>“{suggestion.taskTitle}”</p> : null}
       {changes.length > 0 ? (
         <ul className={styles.changes}>
           {changes.map((change) => (
-            <li key={change} className={cx('text-caption', styles.cardText)}>
+            <li key={change} className={styles.cardText}>
               {change}
             </li>
           ))}
         </ul>
       ) : null}
-      {suggestion.reason ? <p className={cx('text-caption', styles.cardText)}>{suggestion.reason}</p> : null}
+      {suggestion.reason ? <p className={styles.cardText}>{suggestion.reason}</p> : null}
     </>
   );
 }
@@ -228,9 +312,16 @@ export function describeChanges(changes: SuggestedChanges | null): string[] {
   return lines;
 }
 
-/** "New Task" (`51:332`): turns into a title field; Enter creates a manual task, Esc cancels. */
-function NewTaskRow({ onCreate }: { onCreate: (title: string) => Promise<boolean> }) {
-  const [editing, setEditing] = useState(false);
+/** "New Task": turns into a title field; Enter creates a manual task, Esc cancels. The header's + opens it too. */
+function NewTaskRow({
+  onCreate,
+  editing,
+  onEditingChange: setEditing,
+}: {
+  onCreate: (title: string) => Promise<boolean>;
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
+}) {
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -248,8 +339,8 @@ function NewTaskRow({ onCreate }: { onCreate: (title: string) => Promise<boolean
 
   if (!editing) {
     return (
-      <button type="button" className={cx('text-body', styles.newTask)} onClick={() => setEditing(true)}>
-        <Icon name="plus18" />
+      <button type="button" className={styles.newTask} onClick={() => setEditing(true)}>
+        <Icon name="plus18" tone="current" />
         New Task
       </button>
     );
@@ -257,10 +348,10 @@ function NewTaskRow({ onCreate }: { onCreate: (title: string) => Promise<boolean
 
   return (
     <div className={styles.newTask}>
-      <Icon name="plus18" />
+      <Icon name="plus18" tone="current" />
       <input
         autoFocus
-        className={cx('text-body', styles.newTaskInput)}
+        className={styles.newTaskInput}
         aria-label="New task title"
         placeholder="Task title"
         value={title}

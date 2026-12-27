@@ -8,9 +8,6 @@ import { Icon } from '@/shared/ui/icon/Icon';
 import { type InstructResult, summarizeChanges } from './instruct';
 import styles from './AskMimirPopover.module.css';
 
-/** Figma `51:459` Icon/arrow-up, not yet registered in `icons.ts`. */
-const ARROW_UP = { src: '/figma/icon-arrow-up.svg', width: 13, height: 13 };
-
 type Phase = { name: 'ask' } | { name: 'pending'; instruction: string } | { name: 'result'; result: InstructResult };
 
 export interface AskMimirPopoverProps {
@@ -24,8 +21,9 @@ export interface AskMimirPopoverProps {
 }
 
 /**
- * Ask Mimir as an iOS Messages-style speech bubble: Mimir's logo is the sender avatar, and the
- * bubble's tail points up at the selected text. Ask about the selection, then show what changed.
+ * Ask Mimir (screen 02 `93:1141`): a high-contrast pill beside the selected text, with Mimir's logo
+ * as the avatar and a round send button. Ask about the selection, then show what changed in a card
+ * under the pill.
  */
 export function AskMimirPopover({ selection, onSubmit, onClose, onPhaseChange }: AskMimirPopoverProps) {
   const [instruction, setInstruction] = useState('');
@@ -85,83 +83,69 @@ export function AskMimirPopover({ selection, onSubmit, onClose, onPhaseChange }:
       role="dialog"
       aria-label="Ask Mimir"
       className={styles.popover}
-      // Grows out of the tail's tip, right under the selection.
-      style={{ transformOrigin: '44px 0' }}
-      initial={{ opacity: 0, scale: 0.6, y: -8 }}
-      animate={{ opacity: 1, scale: 1, y: 0, transition: pop }}
-      exit={{ opacity: 0, scale: 0.9, y: -4, transition: surface }}
+      // Grows out of Mimir's avatar, next to the selection.
+      style={{ transformOrigin: '26px 24px' }}
+      initial={{ opacity: 0, scale: 0.6, x: -8 }}
+      animate={{ opacity: 1, scale: 1, x: 0, transition: pop }}
+      exit={{ opacity: 0, scale: 0.9, x: -4, transition: surface }}
     >
-      <span role="img" aria-label="Mimir" className={styles.avatar}>
-        <Icon name="logoMark24" />
-      </span>
+      <form className={styles.pill} onSubmit={submit}>
+        <span role="img" aria-label="Mimir" className={styles.avatar}>
+          <Icon name="noteLogoMark34" />
+        </span>
+        {/* The selection stays highlighted in the note; screen readers hear it here. */}
+        <blockquote className={styles.quote}>{selection}</blockquote>
+        <input
+          ref={inputRef}
+          className={styles.input}
+          aria-label="Instruction for Mimir"
+          placeholder="Ask Mimir…"
+          value={instruction}
+          maxLength={1000}
+          disabled={phase.name === 'pending'}
+          onChange={(event) => setInstruction(event.target.value)}
+        />
+        <motion.button type="submit" className={styles.send} aria-label="Send instruction" disabled={!instruction.trim() || phase.name === 'pending'} {...pressable}>
+          <Icon name="noteArrowUp18" tone="current" />
+        </motion.button>
+      </form>
 
-      <div className={styles.bubble}>
-        <div className={styles.bubbleBody}>
-          <form className={styles.ask} onSubmit={submit}>
-            <div className={styles.header}>
-              <span className="text-body-strong">Ask Mimir</span>
-              <span className={styles.spacer} />
-              <kbd className={cx('text-caption', styles.esc)}>esc</kbd>
-            </div>
+      <div className={styles.lowerSlot}>
+        <AnimatePresence initial={false} mode="popLayout">
+          {phase.name === 'pending' ? (
+            <motion.section
+              key="pending"
+              className={styles.lower}
+              aria-live="polite"
+              aria-busy
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={swap}
+            >
+              <p className={cx('text-overline', styles.overline)}>Mimir is working on it</p>
+              <div className={styles.shimmer} data-testid="ask-shimmer">
+                <span />
+                <span />
+                <span />
+              </div>
+            </motion.section>
+          ) : null}
 
-            <blockquote className={styles.quote}>
-              <span className={styles.quoteBar} aria-hidden />
-              <span className={cx('text-caption', styles.quoteText)}>{selection}</span>
-            </blockquote>
-
-            <div className={styles.field}>
-              <input
-                ref={inputRef}
-                className={cx('text-body', styles.input)}
-                aria-label="Instruction for Mimir"
-                placeholder="Tell Mimir what to change…"
-                value={instruction}
-                maxLength={1000}
-                disabled={phase.name === 'pending'}
-                onChange={(event) => setInstruction(event.target.value)}
-              />
-              <motion.button type="submit" className={styles.send} aria-label="Send instruction" disabled={!instruction.trim() || phase.name === 'pending'} {...pressable}>
-                <img src={ARROW_UP.src} width={ARROW_UP.width} height={ARROW_UP.height} alt="" aria-hidden />
-              </motion.button>
-            </div>
-          </form>
-
-          <AnimatePresence initial={false} mode="popLayout">
-            {phase.name === 'pending' ? (
-              <motion.section
-                key="pending"
-                className={styles.lower}
-                aria-live="polite"
-                aria-busy
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={swap}
-              >
-                <p className={cx('text-overline', styles.overline)}>Mimir is working on it</p>
-                <div className={styles.shimmer} data-testid="ask-shimmer">
-                  <span />
-                  <span />
-                  <span />
-                </div>
-              </motion.section>
-            ) : null}
-
-            {phase.name === 'result' ? (
-              <motion.section
-                key="result"
-                className={styles.lower}
-                aria-live="polite"
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
-                transition={swap}
-              >
-                <ResultView result={phase.result} onAskAgain={askAgain} onDone={onClose} />
-              </motion.section>
-            ) : null}
-          </AnimatePresence>
-        </div>
+          {phase.name === 'result' ? (
+            <motion.section
+              key="result"
+              className={styles.lower}
+              aria-live="polite"
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              transition={swap}
+            >
+              <ResultView result={phase.result} onAskAgain={askAgain} onDone={onClose} />
+            </motion.section>
+          ) : null}
+        </AnimatePresence>
       </div>
     </motion.div>
   );

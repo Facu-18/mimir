@@ -29,6 +29,9 @@ function exitEmptyMarkup(view: EditorView): boolean {
   return true;
 }
 
+/** Ctrl/⌘ + key → what it formats. */
+const SHORTCUT_FORMATS: Record<string, InlineFormat | 'link'> = { b: 'bold', i: 'italic', u: 'underline', k: 'link' };
+
 /** Marks a transaction that mirrors a value React passed in, so it is not reported back as an edit. */
 const External = Annotation.define<boolean>();
 
@@ -49,8 +52,8 @@ export interface NoteTextEditorProps {
   onSelectionEnd: (view: EditorView) => void;
   /** After the selection or the text changed. */
   onSelectionChange: (view: EditorView) => void;
-  /** Ctrl/⌘+B and Ctrl/⌘+I. */
-  onFormatShortcut: (format: InlineFormat) => void;
+  /** Ctrl/⌘+B, I and U (inline marks) and Ctrl/⌘+K (link). */
+  onFormatShortcut: (format: InlineFormat | 'link') => void;
 }
 
 /** The single character inserted by a typed input, as `[from, to)` in the new document, or null. */
@@ -94,8 +97,8 @@ export function NoteTextEditor(props: NoteTextEditorProps) {
           Prec.high(
             keymap.of([
               {
-                // The same rule as before: Ctrl or ⌘ with B, I (format) or S (no browser save dialog;
-                // the note screen saves on it), and no Alt or Shift.
+                // Ctrl or ⌘ with B, I, U, K (format) or S (no browser save dialog; the note screen
+                // saves on it), and no Alt or Shift.
                 any: (_view, event) => {
                   if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return false;
                   const key = event.key.toLowerCase();
@@ -103,9 +106,10 @@ export function NoteTextEditor(props: NoteTextEditorProps) {
                     event.preventDefault();
                     return false;
                   }
-                  if (key !== 'b' && key !== 'i') return false;
+                  const format = SHORTCUT_FORMATS[key];
+                  if (!format) return false;
                   event.preventDefault();
-                  latest.current.onFormatShortcut(key === 'b' ? 'bold' : 'italic');
+                  latest.current.onFormatShortcut(format);
                   return true;
                 },
               },
@@ -131,6 +135,8 @@ export function NoteTextEditor(props: NoteTextEditorProps) {
             quote: styles.quote ?? '',
             listMark: styles.listMark ?? '',
             bullet: styles.bullet ?? '',
+            underline: styles.underline ?? '',
+            link: styles.link ?? '',
           }),
           noteHighlights({ excerpt: styles.excerpt ?? '', selection: styles.selection ?? '' }),
           EditorView.domEventHandlers({

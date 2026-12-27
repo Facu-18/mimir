@@ -23,7 +23,7 @@ import { type SaveState, useNoteAutosave } from './use-note-autosave';
 
 const GENERATE = { label: 'Generate tasks', icon: 'aiButton' } as const;
 
-/** Screen 01 (`13:120`) + 02 (`51:278`): the project's note, its tasks, and Ask Mimir. */
+/** Screen 01 (`91:1540`) + 02 (`91:1668`): the project's note, its tasks, and Ask Mimir; 07 (`93:1183`) is its Writing focus. */
 export function NoteScreen({ projectId }: { projectId: string }) {
   const projects = useProjects();
   const project = projects.data?.find((candidate) => candidate.id === projectId);
@@ -350,6 +350,7 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
           title={note.title ?? ''}
           titlePlaceholder={project?.name ?? 'Untitled note'}
           onRename={(next) => rename.mutate(next)}
+          projectName={project?.name ?? title}
           dateLabel={formatLongDay(note.createdAt)}
           taskCount={linkedTasks.length}
           editedTime={formatTime(note.updatedAt)}
@@ -392,6 +393,9 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
         onDismissSuggestion={(suggestion) => resolve.mutate({ suggestion, accept: false })}
         analysisError={analysis.state.status === 'failed' ? analysis.state.message : null}
         onRetryAnalysis={() => void analysis.run()}
+        projectName={project?.name ?? null}
+        onGenerate={() => void generate()}
+        generateDisabled={analysis.state.status === 'analyzing'}
       />
     </div>
   );

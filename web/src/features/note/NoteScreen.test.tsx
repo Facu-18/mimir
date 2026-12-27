@@ -167,6 +167,32 @@ describe('NoteScreen', () => {
     expect(screen.getByText('2 tasks')).toBeInTheDocument();
   });
 
+  it('opens the new task field from the panel’s Add task button', async () => {
+    renderScreen();
+    const inspector = await screen.findByRole('complementary', { name: 'Tasks from this note' });
+    await within(inspector).findByText('Implementar la feature');
+
+    await userEvent.click(within(inspector).getByRole('button', { name: 'Add task' }));
+
+    expect(within(inspector).getByRole('textbox', { name: 'New task title' })).toHaveFocus();
+  });
+
+  it('hides completed tasks with the filter button', async () => {
+    routes['GET /api/notes/n1/tasks'] = () => ({
+      status: 200,
+      body: { data: [noteTasks[0], { ...noteTasks[1], status: 'COMPLETED' }] },
+    });
+    renderScreen();
+    const inspector = await screen.findByRole('complementary', { name: 'Tasks from this note' });
+    expect(await within(inspector).findByText('Ajustar frontend de Darío')).toBeInTheDocument();
+
+    await userEvent.click(within(inspector).getByRole('button', { name: 'Hide completed tasks' }));
+
+    await waitFor(() => expect(within(inspector).queryByText('Ajustar frontend de Darío')).not.toBeInTheDocument());
+    expect(within(inspector).getByText('Implementar la feature')).toBeInTheDocument();
+    expect(within(inspector).getByRole('button', { name: 'Hide completed tasks' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('shows the note and its linked tasks', async () => {
     renderScreen();
 

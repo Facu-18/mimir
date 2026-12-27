@@ -1,142 +1,64 @@
 /*
- * Ask Mimir as an iOS Messages-style speech bubble (S2). Mimir is the sender, so the bubble is the
- * light "incoming" kind: --bg-surface with the dark logo avatar beside it. Shadows and hairlines are
- * token mixes (ink = --text-primary), so no new color is introduced.
+ * Ask Mimir (screen 02 `93:1141`): a --contrast pill beside the selection with Mimir's logo as the
+ * avatar and a round --panel send button; the outcome shows in a card under it.
  */
 .popover {
   display: flex;
-  gap: 6px;
-  align-items: flex-start;
-  width: 400px;
-  padding-top: 10px; /* room for the tail, which rises above the bubble */
+  flex-direction: column;
+  gap: 8px;
+  width: 320px;
 }
 
-/* The sender avatar: the logo mark clipped to a circle. Its fill is --bg-inverse, so the ring matches. */
+.pill {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 48px;
+  padding: 0 7px 0 9px;
+  border-radius: 24px;
+  background: var(--contrast);
+  box-shadow: var(--elevation-lift);
+}
+
 .avatar {
   display: flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--radius-full);
-  background: var(--bg-inverse);
-  box-shadow: var(--elevation-1);
 }
 
-/*
- * The bubble and its tail. drop-shadow (not box-shadow) follows the tail's outline too, and the
- * 0.5px one stands in for a hairline border, which could not wrap the tail.
- */
-.bubble {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  filter: drop-shadow(0 0 0.5px color-mix(in srgb, var(--text-primary) 30%, transparent))
-    drop-shadow(0 12px 22px color-mix(in srgb, var(--text-primary) 14%, transparent))
-    drop-shadow(0 2px 4px color-mix(in srgb, var(--text-primary) 6%, transparent));
-}
-
-/*
- * The tail: a square with an elliptical bite out of its upper right, leaving a curved horn whose tip
- * points up and left at the selection. Its lower 4px overlap the bubble's rounded corner.
- */
-.bubble::before {
-  position: absolute;
-  top: -10px;
-  left: 10px;
-  width: 16px;
-  height: 14px;
-  background: var(--bg-surface);
-  content: '';
-  -webkit-mask: radial-gradient(16px 10px at 100% 0, transparent 96%, var(--bg-inverse) 100%);
-  mask: radial-gradient(16px 10px at 100% 0, transparent 96%, var(--bg-inverse) 100%);
-}
-
-.bubbleBody {
-  position: relative;
-  overflow: hidden;
-  border-radius: 20px;
-  background: var(--bg-surface);
-}
-
-.ask {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px 12px;
-}
-
-.header {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  color: var(--text-primary);
-}
-
-
-.spacer {
-  flex: 1;
-}
-
-.esc {
-  font-family: var(--font-text);
-  color: var(--text-tertiary);
-}
-
+/* Read by screen readers, never shown: the highlight in the note already says what is selected. */
 .quote {
-  display: flex;
-  gap: 8px;
-  align-items: flex-start;
-  margin: 0;
-}
-
-.quoteBar {
-  flex-shrink: 0;
-  width: 2px;
-  height: 16px;
-  border-radius: 1px;
-  background: var(--primitive-status-progress);
-}
-
-.quoteText {
-  display: -webkit-box;
+  position: absolute;
   overflow: hidden;
-  flex: 1;
-  min-width: 0;
-  color: var(--text-secondary);
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-
-.field {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding: 4px 4px 4px 10px;
-  border: 1px solid var(--border-default);
-  border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--bg-surface) 85%, transparent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text-primary) 8%, transparent);
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .input {
   flex: 1;
   min-width: 0;
-  padding: 3px 0;
+  padding: 0 0 0 0;
   border: 0;
   outline: none;
   background: none;
-  color: var(--text-primary);
+  color: var(--base);
+  font-family: var(--font-text);
+  font-size: 17px;
+  font-weight: 510;
+  line-height: 22px;
 }
 
 .input::placeholder {
-  color: var(--text-tertiary);
+  color: var(--base);
 }
 
 .input:disabled {
-  color: var(--text-secondary);
+  opacity: 0.6;
 }
 
 .send {
@@ -144,29 +66,45 @@
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 34px;
+  height: 34px;
   padding: 0;
   border: 0;
-  border-radius: var(--radius-md);
-  background: var(--bg-inverse);
+  border-radius: 17px;
+  background: var(--panel);
+  color: var(--ink);
   cursor: pointer;
   transition: opacity 160ms ease;
 }
 
+.send:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+}
+
 .send:disabled {
-  opacity: 0.35;
+  opacity: 0.5;
   cursor: default;
 }
 
-/* The lower section ("Proposed change" `51:462`) holds the shimmer and the outcome. */
+.lowerSlot {
+  display: contents;
+}
+
+.spacer {
+  flex: 1;
+}
+
+/* The outcome card: the shimmer while Mimir works, then what changed. */
 .lower {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px 14px 14px;
-  border-top: 1px solid var(--border-subtle);
-  background: var(--bg-surface-muted);
+  padding: 16px 18px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-card);
+  background: var(--tile);
+  box-shadow: var(--elevation-lift);
 }
 
 .overline {
@@ -205,16 +143,15 @@
 
 .secondary,
 .primary {
-  padding: 4px 12px;
-  border-radius: 10px;
+  padding: 6px 14px;
+  border-radius: var(--radius-full);
   white-space: nowrap;
   cursor: pointer;
-  box-shadow: var(--elevation-1);
 }
 
 .secondary {
-  border: 1px solid var(--border-default);
-  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  background: var(--base);
   color: var(--text-primary);
 }
 

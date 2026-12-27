@@ -1,8 +1,10 @@
-import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, cleanup, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MotionConfig } from 'motion/react';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resolveShortcut } from '@/features/shell/shortcuts';
+import { PREFERENCES_STORAGE_KEY } from '@/lib/preferences';
 import { NoteEditor, type NoteSelection } from './NoteEditor';
 import { noteSelection, noteText, noteTextbox, renderedLines, selectInNote, typeInNote } from './note-editor-testing';
 
@@ -23,6 +25,7 @@ function Harness({
         title="Notes"
         titlePlaceholder="Notes"
         onRename={() => undefined}
+        projectName="Suite Operaciones"
         dateLabel="Thursday, Nov 19"
         taskCount={0}
         editedTime="10:42"
@@ -48,6 +51,8 @@ function setup(initial: string, options: { autocorrect?: boolean; onSelectText?:
 
 const stored = () => screen.getByTestId('stored').textContent;
 
+afterEach(() => window.localStorage.clear());
+
 describe('NoteEditor formatting toolbar', () => {
   it('names every control and announces the shortcuts', () => {
     setup('');
@@ -59,6 +64,38 @@ describe('NoteEditor formatting toolbar', () => {
     expect(screen.getByRole('button', { name: 'Bulleted list' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Numbered list' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Quote' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Underline' })).toHaveAttribute('aria-keyshortcuts', 'Control+U Meta+U');
+    expect(screen.getByRole('button', { name: 'Link' })).toHaveAttribute('aria-keyshortcuts', 'Control+K Meta+K');
+    expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Writing focus' })).toBeInTheDocument();
+  });
+
+  it('Underline wraps the selection in <u> tags, in the stored value too', async () => {
+    setup('Hola mundo');
+    selectInNote(5, 10);
+    await userEvent.click(screen.getByRole('button', { name: 'Underline' }));
+    expect(noteText()).toBe('Hola <u>mundo</u>');
+    expect(stored()).toBe('Hola <u>mundo</u>');
+    expect(noteSelection()).toEqual([8, 13]);
+  });
+
+  it('Link wraps the selection as [text](https://) with the caret inside the parentheses', async () => {
+    setup('Ver el sitio');
+    selectInNote(7, 12);
+    await userEvent.click(screen.getByRole('button', { name: 'Link' }));
+    expect(noteText()).toBe('Ver el [sitio](https://)');
+    expect(stored()).toBe('Ver el [sitio](https://)');
+    expect(noteSelection()).toEqual([23, 23]);
+  });
+
+  it('Undo reverts the last edit', async () => {
+    setup('Hola mundo');
+    selectInNote(5, 10);
+    await userEvent.click(screen.getByRole('button', { name: 'Bold' }));
+    expect(noteText()).toBe('Hola **mundo**');
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(noteText()).toBe('Hola mundo');
+    expect(stored()).toBe('Hola mundo');
   });
 
   it('Bold wraps the selection in ** markers, in the stored value too', async () => {
@@ -130,6 +167,17 @@ describe('NoteEditor shortcuts', () => {
     selectInNote(0);
     fireEvent.keyDown(editor, { key: 'B', metaKey: true });
     expect(noteText()).toBe('******uno** *dos*');
+  });
+
+  it('Ctrl+U underlines and Meta+K inserts a link', () => {
+    const editor = setup('uno dos');
+    selectInNote(0, 3);
+    expect(fireEvent.keyDown(editor, { key: 'u', ctrlKey: true })).toBe(false);
+    expect(noteText()).toBe('<u>uno</u> dos');
+
+    selectInNote(11, 14);
+    expect(fireEvent.keyDown(editor, { key: 'K', metaKey: true })).toBe(false);
+    expect(noteText()).toBe('<u>uno</u> [dos](https://)');
   });
 
   it('Ctrl+S never opens the browser save dialog', () => {
@@ -218,6 +266,83 @@ describe('NoteEditor live preview', () => {
 
     selectInNote(12);
     expect(renderedLines(editor)[1]).toHaveTextContent(/^- uno$/);
+  });
+});
+
+describe('NoteEditor live preview of underline and links', () => {
+  it('underlines <u> text and hides its tags off the caret line', () => {
+    const editor = setup('<u>subrayado</u> aquí\nfin');
+    selectInNote(23);
+    const [first] = renderedLines(editor);
+    expect(first).toHaveTextContent(/^subrayado aquí$/);
+    expect(first?.querySelector('.underline')).toHaveTextContent('subrayado');
+
+    selectInNote(5);
+    expect(renderedLines(editor)[0]).toHaveTextContent(/^<u>subrayado<\/u> aquí$/);
+    expect(noteText()).toBe('<u>subrayado</u> aquí\nfin');
+  });
+
+  it('styles a link and hides its brackets and address off the caret line', () => {
+    const editor = setup('Ver [el sitio](https://mimir.app) hoy\nfin');
+    selectInNote(40);
+    const [first] = renderedLines(editor);
+    expect(first).toHaveTextContent(/^Ver el sitio hoy$/);
+    expect(first?.querySelector('.link')).toHaveTextContent('el sitio');
+
+    selectInNote(6);
+    expect(renderedLines(editor)[0]).toHaveTextContent(/^Ver \[el sitio\]\(https:\/\/mimir\.app\) hoy$/);
+  });
+});
+
+describe('NoteEditor writing focus', () => {
+  it('opens a full-window focus view of the same note with the eye button', async () => {
+    setup('Hola mundo');
+    expect(screen.queryByRole('dialog', { name: 'Writing focus' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Writing focus' }));
+
+    const focus = screen.getByRole('dialog', { name: 'Writing focus' });
+    expect(focus).toHaveTextContent('Suite Operaciones');
+    expect(screen.getByRole('button', { name: 'Exit focus' })).toBeInTheDocument();
+    expect(screen.getByRole('toolbar', { name: 'Formatting' })).toBeInTheDocument();
+    // The same editor keeps working: formatting from the floating bar reaches the stored value.
+    selectInNote(5, 10);
+    await userEvent.click(screen.getByRole('button', { name: 'Bold' }));
+    expect(stored()).toBe('Hola **mundo**');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Exit focus' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Writing focus' })).not.toBeInTheDocument());
+    expect(noteText()).toBe('Hola **mundo**');
+  });
+
+  it('Esc exits focus mode without reaching the global shortcuts', async () => {
+    const reached = vi.fn();
+    const onKey = (event: KeyboardEvent) => reached(resolveShortcut(event));
+    window.addEventListener('keydown', onKey);
+    try {
+      setup('Hola');
+      await userEvent.click(screen.getByRole('button', { name: 'Writing focus' }));
+      selectInNote(2);
+      fireEvent.keyDown(noteTextbox(), { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Writing focus' })).not.toBeInTheDocument());
+      expect(reached).toHaveBeenCalledTimes(1);
+      expect(reached).toHaveBeenCalledWith(null);
+      expect(noteText()).toBe('Hola');
+    } finally {
+      window.removeEventListener('keydown', onKey);
+    }
+  });
+
+  it('switches the theme from the focus view', async () => {
+    setup('Hola');
+    await userEvent.click(screen.getByRole('button', { name: 'Writing focus' }));
+    const appearance = screen.getByRole('radiogroup', { name: 'Appearance' });
+    await userEvent.click(within(appearance).getByRole('radio', { name: 'Light' }));
+    expect(within(appearance).getByRole('radio', { name: 'Light' })).toBeChecked();
+    expect(JSON.parse(window.localStorage.getItem(PREFERENCES_STORAGE_KEY) ?? '{}')).toMatchObject({ theme: 'light' });
+
+    await userEvent.click(within(appearance).getByRole('radio', { name: 'Dark' }));
+    expect(JSON.parse(window.localStorage.getItem(PREFERENCES_STORAGE_KEY) ?? '{}')).toMatchObject({ theme: 'dark' });
   });
 });
 

@@ -12,7 +12,14 @@ export interface LivePreviewClasses {
   quote: string;
   listMark: string;
   bullet: string;
+  /** `<u>…</u>` text (S1: the toolbar's underline). */
+  underline: string;
+  /** The text of a `[text](url)` link. */
+  link: string;
 }
+
+/** An underline written as HTML tags, the only HTML the toolbar writes. */
+const UNDERLINE = /<u>(.+?)<\/u>/g;
 
 /** The `•` drawn in place of a `-`, `*` or `+` list marker on a line the caret is not on. */
 class BulletWidget extends WidgetType {
@@ -46,7 +53,7 @@ function activeLines(state: EditorState): Set<number> {
 const HEADING = /^ATXHeading(\d)$/;
 
 /**
- * Builds the live preview of the Markdown note (S1): headings, bold, italic, quotes and lists are
+ * Builds the live preview of the Markdown note (S1): headings, bold, italic, underline, links, quotes and lists are
  * styled from the syntax tree, and their markers are hidden except on the lines holding the
  * selection while the editor has focus. Only decorations change; the document stays the same Markdown text.
  */
@@ -105,6 +112,17 @@ export function buildLivePreview(
           case 'QuoteMark':
             hideMarker(node.from, node.to, true);
             break;
+          case 'Link': {
+            const marks = node.node.getChildren('LinkMark');
+            const open = marks[0];
+            const close = marks[1];
+            if (!open || !close || state.doc.sliceString(open.from, open.to) !== '[') break;
+            if (close.from > open.to) decorations.push(Decoration.mark({ class: classes.link }).range(open.to, close.from));
+            hideMarker(open.from, open.to, false);
+            // "](url)" goes with the closing bracket.
+            hideMarker(close.from, node.to, false);
+            break;
+          }
           case 'ListMark': {
             const marker = state.doc.sliceString(node.from, node.to);
             if (/^[-*+]$/.test(marker) && !isActive(node.from)) {
@@ -119,6 +137,22 @@ export function buildLivePreview(
         }
       },
     });
+  }
+
+  // <u>…</u>: Markdown parses the tags as inline HTML, so they are found on each visible line.
+  for (const { from, to } of visible) {
+    const first = state.doc.lineAt(from).number;
+    const last = state.doc.lineAt(to).number;
+    for (let number = first; number <= last; number += 1) {
+      const line = state.doc.line(number);
+      for (const match of line.text.matchAll(UNDERLINE)) {
+        const start = line.from + (match.index ?? 0);
+        const end = start + match[0].length;
+        decorations.push(Decoration.mark({ class: classes.underline }).range(start + 3, end - 4));
+        hideMarker(start, start + 3, false);
+        hideMarker(end - 4, end, false);
+      }
+    }
   }
   return Decoration.set(decorations, true);
 }
