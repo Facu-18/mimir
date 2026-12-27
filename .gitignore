@@ -6,3 +6,6 @@ coverage/
 !.env.example
 backend/src/generated/
 .codegraph/
+
+# Internal ODD feature tracking docs (kept locally, not versioned)
+odd/
