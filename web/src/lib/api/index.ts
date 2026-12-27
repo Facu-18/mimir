@@ -1,6 +1,7 @@
 export * from './types';
-export { ApiError, API_BASE, buildUrl, request } from './http';
+export { ApiError, API_BASE, buildUrl, onUnauthenticated, request } from './http';
+export { LOGIN_PATH, loginHref, safeNextPath } from './auth-redirect';
 export type { Query, RequestOptions } from './http';
-export { aiApi, analysisApi, ideasApi, notesApi, projectsApi, suggestionsApi, tasksApi } from './endpoints';
+export { aiApi, authApi, analysisApi, ideasApi, notesApi, projectsApi, suggestionsApi, tasksApi } from './endpoints';
 export { queryKeys } from './query-keys';
-export { useAiInfo, useNoteIdeas, useNoteTasks, useProjects, useTasksOfProjects } from './hooks';
+export { useAiInfo, useMe, useNoteIdeas, useNoteTasks, useProjects, useTasksOfProjects } from './hooks';

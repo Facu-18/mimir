@@ -26,6 +26,23 @@ export class ApiError extends Error {
   }
 }
 
+type UnauthenticatedListener = () => void;
+const unauthenticatedListeners = new Set<UnauthenticatedListener>();
+
+/** Calls whose own 401 is an answer, not an expired session. */
+const SESSION_CALLS = new Set(['/auth/login', '/auth/logout']);
+
+/**
+ * Subscribes to "the session is gone": any API call except login and logout answering
+ * 401 UNAUTHENTICATED. Returns the unsubscribe function.
+ */
+export function onUnauthenticated(listener: UnauthenticatedListener): () => void {
+  unauthenticatedListeners.add(listener);
+  return () => {
+    unauthenticatedListeners.delete(listener);
+  };
+}
+
 export type Query = Record<string, string | number | boolean | undefined>;
 
 export interface RequestOptions {
@@ -70,6 +87,9 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
   if (isErrorBody(payload)) {
     const { code, message, details } = payload.error;
+    if (response.status === 401 && code === 'UNAUTHENTICATED' && !SESSION_CALLS.has(path)) {
+      for (const listener of unauthenticatedListeners) listener();
+    }
     throw new ApiError(response.status, code, message, details);
   }
   throw new ApiError(response.status, 'HTTP_ERROR', `Request failed with status ${response.status}`);

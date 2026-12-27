@@ -2,6 +2,7 @@ import { request } from './http';
 import type {
   AiInfo,
   AnalysisOutcome,
+  AuthResponse,
   CreateNoteInput,
   CreateProjectInput,
   ConvertIdeaResponse,
@@ -13,6 +14,7 @@ import type {
   ListProjectsFilter,
   ListResponse,
   ListTasksFilter,
+  LoginInput,
   Note,
   Project,
   SaveNoteContentInput,
@@ -96,4 +98,13 @@ export const ideasApi = {
   /** Creates a manual task linked to the note; a resolved idea answers 409 IDEA_RESOLVED. */
   convert: (ideaId: string) => request<ConvertIdeaResponse>(`/ideas/${id(ideaId)}/convert`, { method: 'POST' }),
   dismiss: (ideaId: string) => request<Idea>(`/ideas/${id(ideaId)}/dismiss`, { method: 'POST' }),
+};
+
+export const authApi = {
+  /** 401 INVALID_CREDENTIALS for a wrong email or password, 429 TOO_MANY_ATTEMPTS when rate limited. */
+  login: (input: LoginInput) => request<AuthResponse>('/auth/login', { method: 'POST', body: input }),
+  /** 204; the server deletes the session and clears the httpOnly cookie. */
+  logout: () => request<void>('/auth/logout', { method: 'POST' }),
+  /** The signed-in user, or 401 UNAUTHENTICATED. The web never reads the cookie itself. */
+  me: () => request<AuthResponse>('/auth/me'),
 };

@@ -6,6 +6,12 @@ import { PREFERENCES_STORAGE_KEY } from '@/lib/preferences';
 import { SettingsWindow } from './SettingsWindow';
 import { SETTINGS_STORAGE_KEY } from './use-settings';
 
+// The General pane holds the Log out action, which navigates with the router.
+vi.mock('next/navigation', () => ({
+  usePathname: () => '/settings',
+  useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace: vi.fn(), prefetch: vi.fn() }),
+}));
+
 let aiInfo: () => Response;
 
 function json(status: number, body: unknown) {

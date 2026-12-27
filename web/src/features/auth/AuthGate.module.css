@@ -1,0 +1,15 @@
+/* The page behind a pending or failed session check: the app background, nothing else. */
+.quiet {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  background: var(--base);
+}
+
+.failure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  color: var(--soft);
+}
