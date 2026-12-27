@@ -1,4 +1,4 @@
-import type { ListProjectsFilter, ListTasksFilter, SuggestionStatus } from './types';
+import type { IdeaStatus, ListProjectsFilter, ListTasksFilter, SuggestionStatus } from './types';
 
 /** One place for React Query keys, so mutations can invalidate exactly what they change. */
 export const queryKeys = {
@@ -25,5 +25,11 @@ export const queryKeys = {
   suggestions: {
     all: ['suggestions'] as const,
     byNote: (noteId: string, status: SuggestionStatus = 'PENDING') => ['suggestions', 'note', noteId, status] as const,
+  },
+  ideas: {
+    all: ['ideas'] as const,
+    /** Every status list of one note; invalidate this after an analysis or a conversion. */
+    ofNote: (noteId: string) => ['ideas', 'note', noteId] as const,
+    byNote: (noteId: string, status: IdeaStatus = 'KEPT') => ['ideas', 'note', noteId, status] as const,
   },
 };

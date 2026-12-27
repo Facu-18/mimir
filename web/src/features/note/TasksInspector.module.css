@@ -365,3 +365,59 @@ button.newTask:hover {
     transition: none;
   }
 }
+
+/* "Kept as idea" (`92:1154`): 💡 24px at 18px from the top, the idea in 17px --soft, then the action. */
+.idea {
+  padding-top: 18px;
+}
+
+.ideaHead {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.ideaOverline {
+  gap: 8px;
+  margin: 0;
+}
+
+.ideaDismiss {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin: -2px -6px -2px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--dim);
+  cursor: default;
+}
+
+.ideaDismiss:hover {
+  background: var(--tile);
+  color: var(--soft);
+}
+
+.ideaDismiss:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+}
+
+.ideaText {
+  margin: 0;
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 17px;
+  line-height: 22px;
+}
+
+.ideaActions {
+  padding-top: 19px;
+}

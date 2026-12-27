@@ -40,6 +40,17 @@ const suggestion = {
   resolvedAt: null,
 };
 
+const IDEA_TEXT = 'Probar una vista más compacta del panel.';
+const idea = {
+  id: 'i1',
+  noteId: 'n1',
+  text: IDEA_TEXT,
+  sourceExcerpt: 'Idea: probar una vista más compacta del panel',
+  status: 'KEPT',
+  taskId: null,
+  ...stamp,
+};
+
 type Route = (body: unknown) => { status: number; body: unknown };
 let routes: Record<string, Route>;
 let calls: { key: string; body: unknown }[];
@@ -59,6 +70,7 @@ beforeEach(() => {
     'GET /api/notes/n1/suggestions': () => ({ status: 200, body: { data: [suggestion] } }),
     'POST /api/suggestions/s1/accept': () => ({ status: 200, body: { ...suggestion, status: 'ACCEPTED' } }),
     'POST /api/suggestions/s1/reject': () => ({ status: 200, body: { ...suggestion, status: 'REJECTED' } }),
+    'GET /api/notes/n1/ideas': () => ({ status: 200, body: { data: [] } }),
   };
   vi.stubGlobal(
     'fetch',
@@ -377,6 +389,86 @@ describe('NoteScreen', () => {
 
     await typeInNote(' ok  ,', { element: editor });
     await waitFor(() => expect(noteText(editor)).toBe(`${CONTENT} Ok,`));
+  });
+
+  describe('kept ideas', () => {
+    beforeEach(() => {
+      routes['GET /api/notes/n1/ideas'] = () => ({ status: 200, body: { data: [idea] } });
+    });
+
+    it('shows a "Kept as idea" card for each kept idea and counts it in the note meta', async () => {
+      renderScreen();
+      const card = await screen.findByRole('region', { name: 'Kept as idea' });
+
+      expect(within(card).getByText(`“${IDEA_TEXT}”`)).toBeInTheDocument();
+      expect(within(card).getByRole('button', { name: 'Convert to task' })).toBeInTheDocument();
+      expect(within(card).getByRole('button', { name: 'Dismiss idea' })).toBeInTheDocument();
+      expect(await screen.findByText('2 tasks · 1 idea')).toBeInTheDocument();
+      expect(calls.find((call) => call.key.startsWith('GET /api/notes/n1/ideas'))?.key).toBe('GET /api/notes/n1/ideas');
+    });
+
+    it('counts several ideas in the plural', async () => {
+      routes['GET /api/notes/n1/ideas'] = () => ({ status: 200, body: { data: [idea, { ...idea, id: 'i2', text: 'Otra idea' }] } });
+      renderScreen();
+
+      expect(await screen.findByText('2 tasks · 2 ideas')).toBeInTheDocument();
+      expect(screen.getAllByRole('region', { name: 'Kept as idea' })).toHaveLength(2);
+    });
+
+    it('converts an idea to a task, removes its card, and refreshes the tasks', async () => {
+      const task = { ...taskBase, id: 't7', title: IDEA_TEXT, status: 'PENDING', source: 'MANUAL', links: [{ noteId: 'n1', sourceExcerpt: idea.sourceExcerpt }] };
+      routes['POST /api/ideas/i1/convert'] = () => {
+        routes['GET /api/notes/n1/ideas'] = () => ({ status: 200, body: { data: [] } });
+        return { status: 200, body: { idea: { ...idea, status: 'CONVERTED', taskId: 't7' }, task } };
+      };
+      renderScreen();
+      const card = await screen.findByRole('region', { name: 'Kept as idea' });
+      await waitFor(() => expect(calls.filter((call) => call.key === 'GET /api/notes/n1/tasks')).toHaveLength(1));
+
+      await userEvent.click(within(card).getByRole('button', { name: 'Convert to task' }));
+
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Kept as idea' })).not.toBeInTheDocument());
+      expect(calls.some((call) => call.key === 'POST /api/ideas/i1/convert')).toBe(true);
+      await waitFor(() => expect(calls.filter((call) => call.key === 'GET /api/notes/n1/tasks').length).toBeGreaterThan(1));
+      await waitFor(() => expect(calls.filter((call) => call.key === 'GET /api/notes/n1/ideas').length).toBeGreaterThan(1));
+      expect(screen.getByText('2 tasks')).toBeInTheDocument();
+    });
+
+    it('dismisses an idea and removes its card', async () => {
+      routes['POST /api/ideas/i1/dismiss'] = () => ({ status: 200, body: { ...idea, status: 'DISMISSED' } });
+      renderScreen();
+      const card = await screen.findByRole('region', { name: 'Kept as idea' });
+
+      await userEvent.click(within(card).getByRole('button', { name: 'Dismiss idea' }));
+
+      await waitFor(() => expect(screen.queryByRole('region', { name: 'Kept as idea' })).not.toBeInTheDocument());
+      expect(calls.some((call) => call.key === 'POST /api/ideas/i1/dismiss')).toBe(true);
+    });
+
+    it('brings the card back and says so when converting fails', async () => {
+      routes['POST /api/ideas/i1/convert'] = () => ({ status: 409, body: { error: { code: 'IDEA_RESOLVED', message: 'resolved' } } });
+      renderScreen();
+      const card = await screen.findByRole('region', { name: 'Kept as idea' });
+
+      await userEvent.click(within(card).getByRole('button', { name: 'Convert to task' }));
+
+      expect(await screen.findByRole('region', { name: 'Idea not changed' })).toHaveTextContent('This idea was already handled');
+      expect(screen.getByRole('region', { name: 'Kept as idea' })).toBeInTheDocument();
+    });
+
+    it('refreshes the ideas after an analysis', async () => {
+      routes['POST /api/notes/n1/analyze'] = () => ({
+        status: 200,
+        body: { status: 'applied', runId: 'r1', revision: 2, created: 0, updated: 0, suggested: 0 },
+      });
+      renderScreen();
+      await screen.findByRole('region', { name: 'Kept as idea' });
+      expect(calls.filter((call) => call.key === 'GET /api/notes/n1/ideas')).toHaveLength(1);
+
+      await userEvent.click(screen.getByRole('button', { name: 'Generate tasks' }));
+
+      await waitFor(() => expect(calls.filter((call) => call.key === 'GET /api/notes/n1/ideas').length).toBeGreaterThan(1));
+    });
   });
 
   it('leaves the note as typed when Autocorrect is off in Settings', async () => {

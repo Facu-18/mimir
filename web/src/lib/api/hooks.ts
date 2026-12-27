@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { aiApi, notesApi, projectsApi, tasksApi } from './endpoints';
+import { aiApi, ideasApi, notesApi, projectsApi, tasksApi } from './endpoints';
 import { queryKeys } from './query-keys';
 import type { ListProjectsFilter, Project, Task } from './types';
 
@@ -12,6 +12,11 @@ export function useProjects(filter: ListProjectsFilter = {}) {
 /** The tasks linked to one note (not every project task). */
 export function useNoteTasks(noteId: string) {
   return useQuery({ queryKey: queryKeys.tasks.byNote(noteId), queryFn: () => notesApi.tasks(noteId) });
+}
+
+/** The ideas the analysis kept for one note (KEPT only). */
+export function useNoteIdeas(noteId: string) {
+  return useQuery({ queryKey: queryKeys.ideas.byNote(noteId), queryFn: () => ideasApi.list(noteId) });
 }
 
 /** The configured AI provider and model; it changes only with a server restart. */

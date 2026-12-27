@@ -26,7 +26,7 @@ export function analysisErrorMessage(error: unknown): string {
 
 /**
  * Runs the note analysis (README §5) one at a time: a request made while one runs is queued
- * once. After an applied analysis it refreshes tasks and suggestions and reports the ids of the
+ * once. After an applied analysis it refreshes tasks, suggestions and ideas and reports the ids of the
  * tasks it added, so the inspector can highlight them.
  */
 export function useNoteAnalysis({ noteId, projectId }: { noteId: string; projectId: string }) {
@@ -61,6 +61,7 @@ export function useNoteAnalysis({ noteId, projectId }: { noteId: string; project
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all }),
           queryClient.invalidateQueries({ queryKey: queryKeys.suggestions.byNote(noteId) }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.ideas.ofNote(noteId) }),
         ]);
         const fresh = [...taskIds()].filter((id) => !before.has(id));
         if (fresh.length > 0) {

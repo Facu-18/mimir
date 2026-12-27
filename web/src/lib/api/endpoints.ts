@@ -4,7 +4,10 @@ import type {
   AnalysisOutcome,
   CreateNoteInput,
   CreateProjectInput,
+  ConvertIdeaResponse,
   CreateTaskInput,
+  Idea,
+  IdeaStatus,
   InstructInput,
   InstructionOutcome,
   ListProjectsFilter,
@@ -84,4 +87,13 @@ export const suggestionsApi = {
     request<Suggestion>(`/suggestions/${id(suggestionId)}/accept`, { method: 'POST' }),
   reject: (suggestionId: string) =>
     request<Suggestion>(`/suggestions/${id(suggestionId)}/reject`, { method: 'POST' }),
+};
+
+export const ideasApi = {
+  /** The API lists KEPT ideas when no status is given. */
+  list: (noteId: string, status?: IdeaStatus) =>
+    request<ListResponse<Idea>>(`/notes/${id(noteId)}/ideas`, { query: { status } }).then(unwrap),
+  /** Creates a manual task linked to the note; a resolved idea answers 409 IDEA_RESOLVED. */
+  convert: (ideaId: string) => request<ConvertIdeaResponse>(`/ideas/${id(ideaId)}/convert`, { method: 'POST' }),
+  dismiss: (ideaId: string) => request<Idea>(`/ideas/${id(ideaId)}/dismiss`, { method: 'POST' }),
 };

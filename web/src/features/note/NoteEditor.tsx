@@ -10,6 +10,7 @@ import { Emoji } from '@/shared/ui/emoji/Emoji';
 import { Icon } from '@/shared/ui/icon/Icon';
 import type { IconName } from '@/shared/ui/icon/icons';
 import { type Option, PopupButton } from '@/shared/ui/popup-button/PopupButton';
+import { formatNoteMeta } from './format';
 import type { TextRange } from './excerpts';
 import {
   type BlockFormat,
@@ -51,6 +52,8 @@ export interface NoteEditorProps {
   /** "Thursday, Nov 19" */
   dateLabel: string;
   taskCount: number;
+  /** Kept ideas of the note; the meta omits them at 0. */
+  ideaCount?: number;
   /** "10:42", the sheet's "Saved at" time. */
   editedTime: string;
   content: string;
@@ -100,7 +103,7 @@ type FormatId = InlineFormat | BlockFormat | 'link';
  * and Ask Mimir keep working; Esc or "Exit focus" leaves it.
  */
 export function NoteEditor(props: NoteEditorProps) {
-  const { emoji, dateLabel, taskCount, editedTime, content, onChange, onBlur, excerpts, askSelection, onSelectText, popover } = props;
+  const { emoji, dateLabel, taskCount, ideaCount = 0, editedTime, content, onChange, onBlur, excerpts, askSelection, onSelectText, popover } = props;
   const autocorrectOn = props.autocorrect ?? true;
   const bodyRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<EditorView | null>(null);
@@ -254,7 +257,7 @@ export function NoteEditor(props: NoteEditorProps) {
             <Emoji emoji={emoji} size={52} />
             <div className={styles.headText}>
               <span className={styles.date}>{dateLabel}</span>
-              <span className={styles.meta}>{taskCount === 1 ? '1 task' : `${taskCount} tasks`}</span>
+              <span className={styles.meta}>{formatNoteMeta(taskCount, ideaCount)}</span>
             </div>
           </header>
           <TitleField title={props.title} placeholder={props.titlePlaceholder} onRename={props.onRename} />

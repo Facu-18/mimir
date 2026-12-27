@@ -29,3 +29,10 @@ export function modelDisplayName(model: string): string {
   if (model.startsWith('claude-haiku-')) return 'Claude Haiku';
   return model;
 }
+
+/** The note header meta: "3 tasks", "3 tasks · 1 idea", "0 tasks · 2 ideas" (no ideas part at 0). */
+export function formatNoteMeta(taskCount: number, ideaCount: number): string {
+  const tasks = taskCount === 1 ? '1 task' : `${taskCount} tasks`;
+  if (ideaCount === 0) return tasks;
+  return `${tasks} · ${ideaCount === 1 ? '1 idea' : `${ideaCount} ideas`}`;
+}

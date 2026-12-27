@@ -180,6 +180,31 @@ export interface Suggestion {
   resolvedAt: string | null;
 }
 
+/* Ideas */
+
+export const IDEA_STATUSES = ['KEPT', 'CONVERTED', 'DISMISSED'] as const;
+export type IdeaStatus = (typeof IDEA_STATUSES)[number];
+
+/** A non-committal thought the analysis kept instead of turning it into a task. */
+export interface Idea {
+  id: string;
+  noteId: string;
+  text: string;
+  /** The verbatim note text the idea came from. */
+  sourceExcerpt: string;
+  status: IdeaStatus;
+  /** The task a converted idea became; null otherwise. */
+  taskId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** `POST /api/ideas/:id/convert`: the converted idea and the manual task linked to the note. */
+export interface ConvertIdeaResponse {
+  idea: Idea;
+  task: Task;
+}
+
 /* Errors */
 
 export interface ApiErrorDetail {

@@ -2,9 +2,10 @@
 
 import { AnimatePresence, motion } from 'motion/react';
 import { type ReactNode, useState } from 'react';
-import type { Suggestion, SuggestedChanges, Task } from '@/lib/api/types';
+import type { Idea, Suggestion, SuggestedChanges, Task } from '@/lib/api/types';
 import { pressable, useSpring } from '@/lib/motion';
 import { cx } from '@/shared/lib/cx';
+import { Emoji } from '@/shared/ui/emoji/Emoji';
 import { Icon } from '@/shared/ui/icon/Icon';
 import { formatTaskDate } from '@/shared/ui/task-row/format-date';
 import styles from './TasksInspector.module.css';
@@ -29,6 +30,13 @@ export interface TasksInspectorProps {
   suggestions: readonly Suggestion[];
   onAcceptSuggestion: (suggestion: Suggestion) => void;
   onDismissSuggestion: (suggestion: Suggestion) => void;
+  /** Thoughts the analysis kept as ideas (KEPT), one "Kept as idea" card each. */
+  ideas?: readonly Idea[];
+  onConvertIdea?: (idea: Idea) => void;
+  onDismissIdea?: (idea: Idea) => void;
+  /** A convert or dismiss that failed; the card is back and this says why. */
+  ideaError?: string | null;
+  onClearIdeaError?: () => void;
   /** A failed analysis, with a retry. */
   analysisError: string | null;
   onRetryAnalysis: () => void;
@@ -41,7 +49,7 @@ export interface TasksInspectorProps {
 
 /**
  * The Tasks panel of screen 01 (`91:1621`–`91:1656`): a large title with filter, ai and add
- * buttons, the cards of the tasks linked to this note, then suggestion cards.
+ * buttons, the cards of the tasks linked to this note, then suggestion and "Kept as idea" cards.
  */
 export function TasksInspector(props: TasksInspectorProps) {
   const { highlightedIds, focusIds } = props;
@@ -186,6 +194,19 @@ export function TasksInspector(props: TasksInspectorProps) {
             </div>
           </Card>
         ))}
+        {props.ideaError ? (
+          <Card key="idea-error" overline="Idea not changed">
+            <p className={styles.cardText}>{props.ideaError}</p>
+            <div className={styles.cardActions}>
+              <button type="button" className={cx(styles.action, styles.dismiss)} onClick={props.onClearIdeaError}>
+                OK
+              </button>
+            </div>
+          </Card>
+        ) : null}
+        {(props.ideas ?? []).map((idea) => (
+          <IdeaCard key={idea.id} idea={idea} onConvert={props.onConvertIdea} onDismiss={props.onDismissIdea} />
+        ))}
       </AnimatePresence>
     </aside>
   );
@@ -278,6 +299,46 @@ function Card({ overline, label, children }: { overline: string; label?: string;
         {overline}
       </p>
       {children}
+    </motion.section>
+  );
+}
+
+/** "Kept as idea" (`92:1154`): the 💡 overline, the idea quoted, "Convert to task ›", and a small × to dismiss it. */
+function IdeaCard({ idea, onConvert, onDismiss }: { idea: Idea; onConvert?: (idea: Idea) => void; onDismiss?: (idea: Idea) => void }) {
+  const spring = useSpring('gentle');
+  return (
+    <motion.section
+      layout
+      className={cx(styles.card, styles.idea)}
+      aria-label="Kept as idea"
+      initial={{ opacity: 0, y: 8, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.96, transition: { duration: 0.16 } }}
+      transition={spring}
+    >
+      <div className={styles.ideaHead}>
+        <p className={cx(styles.overline, styles.ideaOverline)}>
+          <Emoji emoji="💡" size={24} />
+          Kept as idea
+        </p>
+        <motion.button
+          type="button"
+          className={styles.ideaDismiss}
+          aria-label="Dismiss idea"
+          title="Dismiss idea"
+          onClick={() => onDismiss?.(idea)}
+          {...pressable}
+        >
+          <Icon name="x20" tone="current" />
+        </motion.button>
+      </div>
+      <p className={styles.ideaText}>“{idea.text}”</p>
+      <div className={cx(styles.cardActions, styles.ideaActions)}>
+        <button type="button" className={styles.action} onClick={() => onConvert?.(idea)}>
+          Convert to task
+          <Icon name="chevronRight17" tone="current" />
+        </button>
+      </div>
     </motion.section>
   );
 }

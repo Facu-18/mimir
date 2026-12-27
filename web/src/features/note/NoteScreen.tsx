@@ -2,12 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { analysisApi, notesApi, suggestionsApi, tasksApi } from '@/lib/api/endpoints';
-import { useAiInfo, useNoteTasks, useProjects } from '@/lib/api/hooks';
+import { analysisApi, ideasApi, notesApi, suggestionsApi, tasksApi } from '@/lib/api/endpoints';
+import { useAiInfo, useNoteIdeas, useNoteTasks, useProjects } from '@/lib/api/hooks';
 import { ApiError } from '@/lib/api/http';
 import { usePreferences } from '@/lib/preferences';
 import { queryKeys } from '@/lib/api/query-keys';
-import type { Note, Project, Suggestion, Task } from '@/lib/api/types';
+import type { Idea, Note, Project, Suggestion, Task } from '@/lib/api/types';
 import { useAnalyzeDelayMs } from '@/features/settings/use-settings';
 import { PagePlaceholder } from '@/features/shell/PagePlaceholder';
 import { usePageToolbar } from '@/features/shell/toolbar/toolbar-context';
@@ -167,6 +167,8 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
   const linkedIds = useMemo(() => new Set(linkedTasks.map((task) => task.id)), [linkedTasks]);
   const sessionManual = useSessionManualTasks(tasks.data, linkedIds);
   const suggestions = useQuery({ queryKey: suggestionsKey, queryFn: () => suggestionsApi.list(note.id) });
+  const ideas = useNoteIdeas(note.id);
+  const ideasKey = queryKeys.ideas.byNote(note.id);
   const analysis = useNoteAnalysis({ noteId: note.id, projectId });
   const [flashIds, flash] = useFlash();
   const { preferences } = usePreferences();
@@ -274,6 +276,33 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
     },
   });
 
+  // Convert or dismiss a kept idea: its card leaves at once and comes back, with the reason, on failure.
+  const [ideaError, setIdeaError] = useState<string | null>(null);
+  const resolveIdea = useMutation({
+    mutationFn: ({ idea, convert }: { idea: Idea; convert: boolean }) =>
+      convert ? ideasApi.convert(idea.id).then((result) => result.task.id) : ideasApi.dismiss(idea.id).then(() => null),
+    onMutate: async ({ idea }) => {
+      setIdeaError(null);
+      await queryClient.cancelQueries({ queryKey: ideasKey });
+      const previous = queryClient.getQueryData<Idea[]>(ideasKey);
+      queryClient.setQueryData<Idea[]>(ideasKey, (list) => list?.filter((item) => item.id !== idea.id));
+      return { previous };
+    },
+    onError: (error, _variables, context) => {
+      if (context?.previous) queryClient.setQueryData(ideasKey, context.previous);
+      setIdeaError(ideaErrorMessage(error));
+      // Someone else resolved it: the server list is the truth.
+      if (error instanceof ApiError && error.code === 'IDEA_RESOLVED') void queryClient.invalidateQueries({ queryKey: ideasKey });
+    },
+    onSuccess: (taskId) => {
+      if (taskId) {
+        flash(taskId);
+        void queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all });
+        void queryClient.invalidateQueries({ queryKey: queryKeys.ideas.ofNote(note.id) });
+      }
+    },
+  });
+
   /* Ask Mimir */
   const [ask, setAsk] = useState<NoteSelection | null>(null);
   const [askPhase, setAskPhase] = useState<'ask' | 'pending' | 'result' | null>(null);
@@ -353,6 +382,7 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
           projectName={project?.name ?? title}
           dateLabel={formatLongDay(note.createdAt)}
           taskCount={linkedTasks.length}
+          ideaCount={ideas.data?.length ?? 0}
           editedTime={formatTime(note.updatedAt)}
           content={autosave.content}
           onChange={autosave.setContent}
@@ -391,6 +421,11 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
         suggestions={suggestions.data ?? []}
         onAcceptSuggestion={(suggestion) => resolve.mutate({ suggestion, accept: true })}
         onDismissSuggestion={(suggestion) => resolve.mutate({ suggestion, accept: false })}
+        ideas={ideas.data ?? []}
+        onConvertIdea={(idea) => resolveIdea.mutate({ idea, convert: true })}
+        onDismissIdea={(idea) => resolveIdea.mutate({ idea, convert: false })}
+        ideaError={ideaError}
+        onClearIdeaError={() => setIdeaError(null)}
         analysisError={analysis.state.status === 'failed' ? analysis.state.message : null}
         onRetryAnalysis={() => void analysis.run()}
         projectName={project?.name ?? null}
@@ -399,6 +434,14 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
       />
     </div>
   );
+}
+
+export function ideaErrorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === 'IDEA_RESOLVED') return 'This idea was already handled.';
+    if (error.code === 'NETWORK_ERROR') return 'Mimir is offline. The idea is kept; try again.';
+  }
+  return 'The idea couldn’t be changed. It is kept; try again.';
 }
 
 /** The toolbar subtitle: the most relevant state, said quietly. */

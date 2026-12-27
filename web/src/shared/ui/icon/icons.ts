@@ -103,6 +103,8 @@ export const icons = {
   check20: { src: '/figma/icon-check-20.svg', size: 20 },
   archive20: { src: '/figma/icon-archive-20.svg', size: 20 },
   chevronRight20: { src: '/figma/icon-chevron-right-20.svg', size: 20 },
+  /** The "Kept as idea" card's "Convert to task" chevron (`92:1160`). */
+  chevronRight17: { src: '/figma/icon-chevron-right-17.svg', size: 17 },
   cloud26: { src: '/figma/icon-cloud-26.svg', size: 26 },
   cpu26: { src: '/figma/icon-cpu-26.svg', size: 26 },
   /* note v3: screens 01 (`91:1540`), 02 (`91:1668`) and 07 Writing focus (`93:1183`). */
