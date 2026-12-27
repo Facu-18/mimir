@@ -3,6 +3,7 @@ import { type AiProvider, AiProviderError, type AnalysisPrompt, type ProviderUsa
 import type { AnalysisContext, AnalysisRepository, ApplyOutcome, RunMetrics, RunStart } from '../domain/analysis.js';
 import { aiOperationsSchema } from './ai-operations.js';
 import { type ReconcileOptions, reconcile } from './reconcile.js';
+import { correctRelativeDates, localDate } from './weekday-guard.js';
 
 /**
  * One AI operation per note at a time, whether a full analysis or a contextual
@@ -67,7 +68,11 @@ export class AnalysisRunner {
       throw new AiUnavailableError('AI analysis failed: the model returned an invalid result', { runId });
     }
 
-    const plan = reconcile(parsed.data.operations, context, options);
+    const plan = reconcile(
+      correctRelativeDates(parsed.data.operations, localDate(note.editedAt, context.timezone)),
+      context,
+      options,
+    );
     try {
       const outcome = await this.analyses.apply(runId, note.id, note.projectId, note.revision, plan, this.metrics(started, usage));
       return { ...outcome, runId };

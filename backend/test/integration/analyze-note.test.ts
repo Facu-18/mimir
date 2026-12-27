@@ -18,7 +18,7 @@ const CREATE_FLETE = {
   dueDate: '2026-11-23',
   dueTime: null,
   priority: null,
-  sourceExcerpt: 'mañana llamar al flete',
+  sourceExcerpt: 'el 23/11 llamar al flete',
 };
 
 describe('AnalyzeNote (Postgres)', () => {
@@ -64,7 +64,7 @@ describe('AnalyzeNote (Postgres)', () => {
   });
 
   it('creates AI tasks linked to the note and logs the run with tokens, latency, and cost', async () => {
-    const note = await noteWith('mañana llamar al flete');
+    const note = await noteWith('el 23/11 llamar al flete');
     provider.reply([CREATE_FLETE]);
 
     const outcome = await analyze.execute(owner, note.id);
@@ -73,7 +73,7 @@ describe('AnalyzeNote (Postgres)', () => {
     const task = await prisma.task.findFirstOrThrow({ include: { noteLinks: true } });
     expect(task).toMatchObject({ title: 'Llamar al flete', source: 'AI', description: null, dueTime: null });
     expect(task.dueDate?.toISOString().slice(0, 10)).toBe('2026-11-23');
-    expect(task.noteLinks).toEqual([expect.objectContaining({ noteId: note.id, sourceExcerpt: 'mañana llamar al flete' })]);
+    expect(task.noteLinks).toEqual([expect.objectContaining({ noteId: note.id, sourceExcerpt: 'el 23/11 llamar al flete' })]);
 
     const run = await prisma.aiAnalysisRun.findFirstOrThrow();
     expect(run).toMatchObject({
@@ -94,7 +94,7 @@ describe('AnalyzeNote (Postgres)', () => {
   });
 
   it('resolves dates from the edit time in the user time zone', async () => {
-    const note = await noteWith('mañana llamar al flete');
+    const note = await noteWith('el 23/11 llamar al flete');
     await prisma.noteRevision.updateMany({
       where: { noteId: note.id, revision: 1 },
       data: { createdAt: new Date('2026-11-23T02:30:00.000Z') },
@@ -107,7 +107,7 @@ describe('AnalyzeNote (Postgres)', () => {
   });
 
   it('does not call the model again when nothing changed', async () => {
-    const note = await noteWith('mañana llamar al flete');
+    const note = await noteWith('el 23/11 llamar al flete');
     await analyze.execute(owner, note.id);
 
     const again = await analyze.execute(owner, note.id);
@@ -130,18 +130,18 @@ describe('AnalyzeNote (Postgres)', () => {
   });
 
   it('updates its own tasks but only suggests changes to manually edited ones', async () => {
-    const note = await noteWith('mañana llamar al flete y pagar la luz');
+    const note = await noteWith('el 23/11 llamar al flete y pagar la luz');
     provider.reply([CREATE_FLETE, { ...CREATE_FLETE, title: 'Pagar la luz', dueDate: null, sourceExcerpt: 'pagar la luz' }]);
     await analyze.execute(owner, note.id);
     const flete = await prisma.task.findFirstOrThrow({ where: { title: 'Llamar al flete' } });
     const luz = await prisma.task.findFirstOrThrow({ where: { title: 'Pagar la luz' } });
     await prisma.task.update({ where: { id: luz.id }, data: { title: 'Pagar la luz (Edenor)', manuallyEditedAt: new Date() } });
 
-    await save(note.id, 'el jueves llamar al flete y pagar la luz el viernes');
+    await save(note.id, 'el 26/11 llamar al flete y pagar la luz el 27/11');
     const change = { title: null, description: null, dueTime: null, priority: null };
     provider.reply([
-      { type: 'update', taskId: flete.id, ...change, dueDate: '2026-11-26', sourceExcerpt: 'el jueves llamar al flete' },
-      { type: 'update', taskId: luz.id, ...change, dueDate: '2026-11-27', sourceExcerpt: 'pagar la luz el viernes' },
+      { type: 'update', taskId: flete.id, ...change, dueDate: '2026-11-26', sourceExcerpt: 'el 26/11 llamar al flete' },
+      { type: 'update', taskId: luz.id, ...change, dueDate: '2026-11-27', sourceExcerpt: 'pagar la luz el 27/11' },
     ]);
 
     const outcome = await analyze.execute(owner, note.id);
@@ -149,7 +149,7 @@ describe('AnalyzeNote (Postgres)', () => {
     expect(outcome).toMatchObject({ status: 'applied', created: 0, updated: 1, suggested: 1 });
     const fleteNow = await prisma.task.findUniqueOrThrow({ where: { id: flete.id }, include: { noteLinks: true } });
     expect(fleteNow.dueDate?.toISOString().slice(0, 10)).toBe('2026-11-26');
-    expect(fleteNow.noteLinks[0]?.sourceExcerpt).toBe('el jueves llamar al flete');
+    expect(fleteNow.noteLinks[0]?.sourceExcerpt).toBe('el 26/11 llamar al flete');
     const luzNow = await prisma.task.findUniqueOrThrow({ where: { id: luz.id } });
     expect(luzNow).toMatchObject({ title: 'Pagar la luz (Edenor)', dueDate: null });
     expect(await prisma.taskSuggestion.findMany({ select: { kind: true, taskId: true, changes: true, status: true } })).toEqual([
@@ -162,7 +162,7 @@ describe('AnalyzeNote (Postgres)', () => {
     provider.reply([CREATE_FLETE]);
     await analyze.execute(owner, note.id);
     const flete = await prisma.task.findFirstOrThrow();
-    await save(note.id, 'llamar al flete el jueves');
+    await save(note.id, 'llamar al flete el 26/11');
     provider.reply([
       {
         type: 'update',
@@ -172,7 +172,7 @@ describe('AnalyzeNote (Postgres)', () => {
         dueDate: '2026-11-26',
         dueTime: null,
         priority: null,
-        sourceExcerpt: 'llamar al flete el jueves',
+        sourceExcerpt: 'llamar al flete el 26/11',
       },
     ]);
     provider.beforeReply = async () => {
@@ -192,7 +192,7 @@ describe('AnalyzeNote (Postgres)', () => {
     provider.reply([CREATE_FLETE]);
     await analyze.execute(owner, note.id);
     const flete = await prisma.task.findFirstOrThrow();
-    await save(note.id, 'llamar al flete el jueves');
+    await save(note.id, 'llamar al flete el 26/11');
     provider.reply([
       {
         type: 'update',
@@ -202,7 +202,7 @@ describe('AnalyzeNote (Postgres)', () => {
         dueDate: null,
         dueTime: null,
         priority: null,
-        sourceExcerpt: 'llamar al flete el jueves',
+        sourceExcerpt: 'llamar al flete el 26/11',
       },
     ]);
     // Same effect as accepting an UNLINK suggestion while the model is running.

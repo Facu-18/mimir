@@ -52,7 +52,19 @@ describe('parseEnv AI settings', () => {
     const env = parseEnv({});
 
     expect(env.PORT).toBe(4000);
-    expect(env.LOCAL_USER_TIMEZONE).toBe('UTC');
+  });
+
+  it('defaults the local user time zone to the machine zone', () => {
+    const machineZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+
+    expect(parseEnv({}).LOCAL_USER_TIMEZONE).toBe(machineZone);
+  });
+
+  it('honors an explicit local user time zone', () => {
+    expect(parseEnv({ LOCAL_USER_TIMEZONE: 'America/Argentina/Buenos_Aires' }).LOCAL_USER_TIMEZONE).toBe(
+      'America/Argentina/Buenos_Aires',
+    );
+    expect(parseEnv({ LOCAL_USER_TIMEZONE: 'UTC' }).LOCAL_USER_TIMEZONE).toBe('UTC');
   });
 });
 

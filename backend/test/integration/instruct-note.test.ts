@@ -19,9 +19,9 @@ const notes = new PrismaNoteRepository(prisma);
 // The example from MIMIR_README.md §3.
 const NOTE =
   'Mañana tengo que implementar la nueva feature que hablamos con el cliente sobre el viaje express con QR. ' +
-  'El jueves debo ajustar el frontend para el negocio de Darío y cargarle algunos productos. ' +
+  'El 26/11 debo ajustar el frontend para el negocio de Darío y cargarle algunos productos. ' +
   'También tengo que terminar la verificación de la versión mobile contra la web.';
-const DARIO_FRAGMENT = 'El jueves debo ajustar el frontend para el negocio de Darío';
+const DARIO_FRAGMENT = 'El 26/11 debo ajustar el frontend para el negocio de Darío';
 const NO_CHANGE = { title: null, description: null, dueDate: null, dueTime: null, priority: null };
 
 describe('InstructNote (Postgres)', () => {

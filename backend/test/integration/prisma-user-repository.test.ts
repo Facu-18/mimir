@@ -27,4 +27,14 @@ describe('PrismaUserRepository', () => {
     expect(second.name).toBe('Edited name');
     expect(await prisma.user.count()).toBe(1);
   });
+
+  it('syncs the stored time zone to the configured one on later calls', async () => {
+    const first = await users.findOrCreateByEmail({ ...profile, timezone: 'UTC' });
+
+    const second = await users.findOrCreateByEmail(profile);
+
+    expect(second.id).toBe(first.id);
+    expect(second.timezone).toBe(profile.timezone);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: first.id } })).timezone).toBe(profile.timezone);
+  });
 });

@@ -10,6 +10,18 @@ const AI_DEFAULTS = {
   lmstudio: { model: 'qwen/qwen3-8b', inputPerMTok: 0, outputPerMTok: 0 },
 } as const;
 
+/** The server machine's IANA time zone, or UTC when the runtime reports none or an invalid one. */
+export function machineTimeZone(): string {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (!zone) return 'UTC';
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return zone;
+  } catch {
+    return 'UTC';
+  }
+}
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -18,7 +30,8 @@ const envSchema = z
     CORS_ORIGIN: z.string().min(1).default('http://localhost:3000'),
     LOCAL_USER_EMAIL: z.email().default('local@mimir.dev'),
     LOCAL_USER_NAME: z.string().min(1).default('Local user'),
-    LOCAL_USER_TIMEZONE: z.string().min(1).default('UTC'),
+    // Relative dates ("mañana", "jueves") resolve in this zone, so it follows the machine unless set.
+    LOCAL_USER_TIMEZONE: z.string().min(1).default(machineTimeZone),
     // Which AiProvider adapter the container wires. Local LM Studio is the default.
     AI_PROVIDER: z.enum(['lmstudio', 'anthropic']).default('lmstudio'),
     // LM Studio's OpenAI-compatible server; point it at another machine to run models there.
