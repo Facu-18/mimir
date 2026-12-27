@@ -8,6 +8,7 @@ import { SETTINGS_STORAGE_KEY } from '@/features/settings/use-settings';
 import { ToolbarProvider, useToolbarConfig } from '@/features/shell/toolbar/toolbar-context';
 import { queryKeys } from '@/lib/api/query-keys';
 import { PREFERENCES_STORAGE_KEY } from '@/lib/preferences';
+import { noteText, replaceNoteText, selectInNote, typeInNote } from './note-editor-testing';
 import { NoteScreen } from './NoteScreen';
 
 const CONTENT = 'Mañana tengo que implementar la feature. El jueves debo ajustar el frontend de Darío.';
@@ -113,7 +114,7 @@ function renderScreen({ strict = false, seed }: { strict?: boolean; seed?: (clie
 async function selectText(text: string) {
   const editor = await screen.findByRole('textbox', { name: 'Note' });
   const start = CONTENT.indexOf(text);
-  (editor as HTMLTextAreaElement).setSelectionRange(start, start + text.length);
+  selectInNote(start, start + text.length, editor);
   fireEvent.mouseUp(editor);
   return start;
 }
@@ -137,7 +138,7 @@ describe('NoteScreen', () => {
     await screen.findByRole('textbox', { name: 'Note' });
 
     await waitFor(() => {
-      const underlined = [...screen.getByTestId('note-backdrop').querySelectorAll('[class*="excerpt"]')].map((node) => node.textContent);
+      const underlined = [...screen.getByTestId('note-editor').querySelectorAll('[class*="excerpt"]')].map((node) => node.textContent);
       expect(underlined).toEqual(['implementar la feature', SELECTED]);
     });
   });
@@ -169,7 +170,7 @@ describe('NoteScreen', () => {
   it('shows the note and its linked tasks', async () => {
     renderScreen();
 
-    expect(await screen.findByRole('textbox', { name: 'Note' })).toHaveValue(CONTENT);
+    expect(noteText(await screen.findByRole('textbox', { name: 'Note' }))).toBe(CONTENT);
     const inspector = screen.getByRole('complementary', { name: 'Tasks from this note' });
     expect(await within(inspector).findByText('Implementar la feature')).toBeInTheDocument();
   });
@@ -231,7 +232,7 @@ describe('NoteScreen', () => {
     await userEvent.type(within(popover).getByRole('textbox', { name: 'Instruction for Mimir' }), 'Ponele fecha{Enter}');
 
     expect(await within(popover).findByRole('alert')).toHaveTextContent('Mimir is unavailable right now');
-    expect(screen.getByRole('textbox', { name: 'Note' })).toHaveValue(CONTENT);
+    expect(noteText()).toBe(CONTENT);
   });
 
   it('closes Ask Mimir with Escape', async () => {
@@ -266,7 +267,7 @@ describe('NoteScreen', () => {
     renderScreen();
     const editor = await screen.findByRole('textbox', { name: 'Note' });
 
-    await userEvent.type(editor, ' Hola');
+    await typeInNote(' Hola', { element: editor });
     fireEvent.blur(editor);
 
     await waitFor(() => expect(calls.some((call) => call.key === 'POST /api/notes/n1/analyze')).toBe(true));
@@ -307,7 +308,7 @@ describe('NoteScreen', () => {
     const editor = await screen.findByRole('textbox', { name: 'Note' });
 
     vi.useFakeTimers();
-    fireEvent.change(editor, { target: { value: `${CONTENT} Hola` } });
+    replaceNoteText(`${CONTENT} Hola`, editor);
     await act(async () => vi.advanceTimersByTime(10_000));
     expect(calls.some((call) => call.key === 'PUT /api/notes/n1/content')).toBe(false);
 
@@ -324,7 +325,7 @@ describe('NoteScreen', () => {
     routes['POST /api/notes/n1/analyze'] = () => ({ status: 200, body: { status: 'skipped', reason: 'unchanged', revision: 3 } });
     renderScreen();
     const editor = await screen.findByRole('textbox', { name: 'Note' });
-    fireEvent.change(editor, { target: { value: `${CONTENT} Hola` } });
+    replaceNoteText(`${CONTENT} Hola`, editor);
 
     const allowed = fireEvent.keyDown(editor, { key: 's', ctrlKey: true });
 
@@ -346,19 +347,19 @@ describe('NoteScreen', () => {
 
   it('autocorrects the note as you type', async () => {
     renderScreen();
-    const editor = (await screen.findByRole('textbox', { name: 'Note' })) as HTMLTextAreaElement;
+    const editor = await screen.findByRole('textbox', { name: 'Note' });
 
-    await userEvent.type(editor, ' ok  ,');
-    await waitFor(() => expect(editor.value).toBe(`${CONTENT} Ok,`));
+    await typeInNote(' ok  ,', { element: editor });
+    await waitFor(() => expect(noteText(editor)).toBe(`${CONTENT} Ok,`));
   });
 
   it('leaves the note as typed when Autocorrect is off in Settings', async () => {
     window.localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify({ autocorrect: false }));
     renderScreen();
-    const editor = (await screen.findByRole('textbox', { name: 'Note' })) as HTMLTextAreaElement;
+    const editor = await screen.findByRole('textbox', { name: 'Note' });
 
-    await userEvent.type(editor, ' ok  ,');
+    await typeInNote(' ok  ,', { element: editor });
     await new Promise((resolve) => setTimeout(resolve, 10));
-    expect(editor.value).toBe(`${CONTENT} ok  ,`);
+    expect(noteText(editor)).toBe(`${CONTENT} ok  ,`);
   });
 });

@@ -1,15 +1,15 @@
 'use client';
 
+import type { EditorView } from '@codemirror/view';
 import { AnimatePresence, motion } from 'motion/react';
-import { type ChangeEvent, type KeyboardEvent, type ReactNode, type SyntheticEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { pressable } from '@/lib/motion';
 import { cx } from '@/shared/lib/cx';
 import { Emoji } from '@/shared/ui/emoji/Emoji';
 import { Icon } from '@/shared/ui/icon/Icon';
 import type { IconName } from '@/shared/ui/icon/icons';
 import { type Option, PopupButton } from '@/shared/ui/popup-button/PopupButton';
-import { autocorrect } from './autocorrect';
-import { type TextRange, findExcerptRanges, splitBySegments } from './excerpts';
+import type { TextRange } from './excerpts';
 import {
   type BlockFormat,
   type InlineFormat,
@@ -20,7 +20,7 @@ import {
   toggleBlock,
   toggleInline,
 } from './markdown-format';
-import { replaceTextareaRange } from './textarea-edit';
+import { NoteTextEditor } from './NoteTextEditor';
 import styles from './NoteEditor.module.css';
 
 export interface NoteSelection extends TextRange {
@@ -60,111 +60,80 @@ export interface NoteEditorProps {
   autocorrect?: boolean;
 }
 
+/** Where the popover hangs: under the selection's last line, from where that line's part of it starts. */
+function anchorUnder(view: EditorView, selection: TextRange, box: DOMRect): PopoverAnchor | null {
+  const end = Math.min(selection.end, view.state.doc.length);
+  const lineFrom = Math.max(selection.start, view.state.doc.lineAt(end).from);
+  const last = view.coordsAtPos(end, -1);
+  const lineStart = view.coordsAtPos(lineFrom, 1);
+  if (!last || !lineStart) return null;
+  const maxLeft = Math.max(0, box.width - POPOVER_WIDTH);
+  return {
+    left: Math.min(Math.max(0, lineStart.left - box.left - 32), maxLeft),
+    top: last.bottom - box.top + POPOVER_GAP,
+  };
+}
+
 /**
  * The note: a formatting toolbar above one large rounded card (emoji, title, meta, and the
- * writing surface). The surface stays a plain textarea; formatting is Markdown inside the text.
+ * writing surface). The surface is a CodeMirror editor with a live Markdown preview; the text
+ * itself stays plain Markdown.
  */
 export function NoteEditor(props: NoteEditorProps) {
   const { emoji, dateLabel, taskCount, editedTime, content, onChange, onBlur, excerpts, askSelection, onSelectText, popover } = props;
   const autocorrectOn = props.autocorrect ?? true;
   const bodyRef = useRef<HTMLDivElement>(null);
-  const backdropRef = useRef<HTMLDivElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const viewRef = useRef<EditorView | null>(null);
   const [anchor, setAnchor] = useState<PopoverAnchor>({ left: 0, top: 0 });
   const [textStyle, setTextStyleState] = useState<TextStyle>('body');
 
-  const segments = useMemo(
-    () => splitBySegments(content, findExcerptRanges(content, excerpts), askSelection),
-    [content, excerpts, askSelection],
-  );
-
   // Anchor the popover under the highlighted selection, inside the paper.
   useLayoutEffect(() => {
-    if (!askSelection || !bodyRef.current || !backdropRef.current) return;
-    // The selection's last line box: the popover hangs just under where that line starts.
-    const marks = backdropRef.current.querySelectorAll('mark');
-    const lastRects = marks[marks.length - 1]?.getClientRects();
-    const last = lastRects?.[lastRects.length - 1];
-    const lineStart = [...marks].flatMap((mark) => [...mark.getClientRects()]).find((rect) => rect.top === last?.top);
-    if (!last || !lineStart) return;
-    const box = bodyRef.current.getBoundingClientRect();
-    const maxLeft = Math.max(0, box.width - POPOVER_WIDTH);
-    setAnchor({
-      left: Math.min(Math.max(0, lineStart.left - box.left - 32), maxLeft),
-      top: last.bottom - box.top + POPOVER_GAP,
-    });
+    const view = viewRef.current;
+    if (!askSelection || !bodyRef.current || !view) return;
+    const next = anchorUnder(view, askSelection, bodyRef.current.getBoundingClientRect());
+    if (next) setAnchor(next);
   }, [askSelection]);
 
   /** The text style popup follows the line under the caret. */
-  const syncTextStyle = () => {
-    const textarea = textareaRef.current;
-    if (textarea) setTextStyleState(lineStyleAt(textarea.value, textarea.selectionStart));
+  const syncTextStyle = (view: EditorView) => {
+    setTextStyleState(lineStyleAt(view.state.doc.toString(), view.state.selection.main.head));
   };
 
-  const reportSelection = (event: SyntheticEvent<HTMLTextAreaElement>) => {
-    syncTextStyle();
-    const { selectionStart: start, selectionEnd: end, value } = event.currentTarget;
-    const text = value.slice(start, end);
+  const reportSelection = (view: EditorView) => {
+    const { from: start, to: end } = view.state.selection.main;
+    const text = view.state.sliceDoc(start, end);
     if (end > start && text.trim()) onSelectText({ start, end, text });
   };
 
-  const onKeyUp = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    syncTextStyle();
-    if (event.shiftKey || event.key === 'a') reportSelection(event);
-  };
-
+  /** One edit, one transaction: a single undo step. */
   const applyEdit = (edit: TextEdit) => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    replaceTextareaRange(textarea, edit, onChange);
-    syncTextStyle();
+    const view = viewRef.current;
+    if (!view) return;
+    view.dispatch({
+      changes: { from: edit.from, to: edit.to, insert: edit.insert },
+      selection: { anchor: edit.selectionStart, head: edit.selectionEnd },
+      userEvent: 'input.format',
+      scrollIntoView: true,
+    });
+    if (!view.hasFocus) view.focus();
   };
 
   const format = (kind: InlineFormat | BlockFormat) => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    const { value, selectionStart: start, selectionEnd: end } = textarea;
+    const view = viewRef.current;
+    if (!view) return;
+    const value = view.state.doc.toString();
+    const { from: start, to: end } = view.state.selection.main;
     applyEdit(kind === 'bold' || kind === 'italic' ? toggleInline(value, start, end, kind) : toggleBlock(value, start, end, kind));
   };
 
   const chooseTextStyle = (style: TextStyle) => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    applyEdit(setTextStyle(textarea.value, textarea.selectionStart, textarea.selectionEnd, style));
+    const view = viewRef.current;
+    if (!view) return;
+    const { from, to } = view.state.selection.main;
+    applyEdit(setTextStyle(view.state.doc.toString(), from, to, style));
     // The popup returns focus to its button as it closes; hand it back to the note after that.
-    requestAnimationFrame(() => textareaRef.current?.focus({ preventScroll: true }));
-  };
-
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (!(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
-    const key = event.key.toLowerCase();
-    if (key === 'b' || key === 'i') {
-      event.preventDefault();
-      format(key === 'b' ? 'bold' : 'italic');
-    }
-  };
-
-  const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
-    const textarea = event.currentTarget;
-    const { value, selectionStart: caret, selectionEnd } = textarea;
-    const previous = content;
-    onChange(value);
-    if (!autocorrectOn || caret !== selectionEnd) return;
-    // Only right after one typed character: never on paste, delete, or our own edits.
-    const typedOne = value.length === previous.length + 1 && value.slice(0, caret - 1) + value.slice(caret) === previous;
-    if (!typedOne) return;
-    const correction = autocorrect(value, caret);
-    if (!correction) return;
-    // After React has handled this input; skip it if the person kept typing in between.
-    queueMicrotask(() => {
-      if (textarea.value !== value || textarea.selectionStart !== caret) return;
-      const next = caret + correction.text.length - (correction.end - correction.start);
-      replaceTextareaRange(
-        textarea,
-        { from: correction.start, to: correction.end, insert: correction.text, selectionStart: next, selectionEnd: next },
-        onChange,
-      );
-    });
+    requestAnimationFrame(() => viewRef.current?.focus());
   };
 
   return (
@@ -182,40 +151,19 @@ export function NoteEditor(props: NoteEditorProps) {
             <span>{taskCount === 1 ? '1 task' : `${taskCount} tasks`}</span>
           </p>
 
-          <div className={styles.editor}>
-            <div ref={backdropRef} className={cx('text-editor', styles.backdrop)} aria-hidden data-testid="note-backdrop">
-              {segments.map((segment, index) =>
-                segment.selected ? (
-                  <mark key={index} className={cx(styles.selection, segment.underline && styles.excerpt)}>
-                    {segment.text}
-                  </mark>
-                ) : segment.underline ? (
-                  <span key={index} className={styles.excerpt}>
-                    {segment.text}
-                  </span>
-                ) : (
-                  <span key={index}>{segment.text}</span>
-                ),
-              )}
-              {/* A trailing newline needs a character after it to take up its line. */}
-              {'​'}
-            </div>
-            <textarea
-              ref={textareaRef}
-              className={cx('text-editor', styles.textarea)}
-              aria-label="Note"
-              placeholder="Write freely. Mimir turns what you write into tasks."
-              value={content}
-              lang="es"
-              spellCheck
-              onChange={handleChange}
-              onKeyDown={onKeyDown}
-              onBlur={onBlur}
-              onSelect={syncTextStyle}
-              onMouseUp={reportSelection}
-              onKeyUp={onKeyUp}
-            />
-          </div>
+          <NoteTextEditor
+            value={content}
+            onChange={onChange}
+            onBlur={onBlur}
+            placeholder="Write freely. Mimir turns what you write into tasks."
+            autocorrect={autocorrectOn}
+            excerpts={excerpts}
+            askSelection={askSelection}
+            viewRef={viewRef}
+            onSelectionEnd={reportSelection}
+            onSelectionChange={syncTextStyle}
+            onFormatShortcut={format}
+          />
 
           <AnimatePresence>
             {popover ? (

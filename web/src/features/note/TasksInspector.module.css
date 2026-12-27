@@ -6,8 +6,9 @@
   gap: 4px;
   width: 368px;
   overflow-y: auto;
+  margin: 0 var(--panel-gap) var(--panel-gap) 0;
   padding: 18px 8px 24px;
-  border-left: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
   background: var(--bg-surface-muted);
 }
 

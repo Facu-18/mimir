@@ -10,7 +10,7 @@
   padding-bottom: 28px;
 }
 
-/* The card. It lifts a little while the person writes in it. */
+/* The card: a rounded panel; on the white content panel a subtle border and the paper elevation keep it visible. */
 .paper {
   position: relative;
   display: flex;
@@ -18,17 +18,9 @@
   flex-direction: column;
   width: 100%;
   border: 1px solid var(--border-subtle);
-  border-radius: 20px;
+  border-radius: var(--radius-lg);
   background: var(--bg-surface);
   box-shadow: var(--elevation-paper);
-  transition:
-    box-shadow 240ms ease,
-    border-color 240ms ease;
-}
-
-.paper:focus-within {
-  border-color: var(--border-default);
-  box-shadow: var(--elevation-lift);
 }
 
 /* Formatting toolbar: a slim bar above the card. */
@@ -38,9 +30,8 @@
   align-items: center;
   padding: 6px 8px 6px 6px;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--bg-surface);
-  box-shadow: var(--elevation-1);
 }
 
 .divider {
@@ -123,51 +114,83 @@
   color: var(--text-tertiary);
 }
 
-/* The textarea sits on a backdrop that draws excerpt underlines and the asked selection. */
-.editor {
-  display: grid;
+/* The CodeMirror editor: the note text with its Markdown previewed live. */
+.codeEditor {
   width: 100%;
   /* A comfortable measure: about 70 characters of the 18px editor text. */
   max-width: 70ch;
-  font-size: 18px;
-}
-
-.backdrop,
-.textarea {
-  grid-area: 1 / 1;
-  width: 100%;
   min-height: 320px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-  word-break: normal;
-}
-
-.backdrop {
-  color: transparent;
-  pointer-events: none;
-  user-select: none;
-}
-
-.textarea {
-  position: relative;
-  z-index: 1;
-  overflow: hidden;
-  resize: none;
-  outline: none;
-  background: transparent;
   color: var(--text-primary);
+}
+
+.codeEditor :global(.cm-editor) {
+  min-height: 320px;
+  background: transparent;
+}
+
+.codeEditor :global(.cm-editor.cm-focused) {
+  outline: none;
+}
+
+.codeEditor :global(.cm-scroller) {
+  overflow: visible;
+  font-family: inherit;
+  line-height: inherit;
+}
+
+.codeEditor :global(.cm-content) {
+  min-height: 320px;
+  padding: 0;
   caret-color: var(--text-primary);
 }
 
-.textarea::placeholder {
+.codeEditor :global(.cm-content .cm-line) {
+  padding: 0;
+}
+
+.codeEditor :global(.cm-content ::selection) {
+  background: var(--bg-sunken);
+}
+
+.codeEditor :global(.cm-placeholder) {
   color: var(--text-tertiary);
 }
 
-.textarea::selection {
-  background: var(--bg-sunken);
+/* Live preview (S1): the styles of the Markdown the markers stand for. */
+.heading {
+  color: var(--text-primary);
+}
+
+.codeEditor :global(.cm-content .cm-line).heading1 {
+  padding-block: 6px 2px;
+}
+
+.codeEditor :global(.cm-content .cm-line).heading2 {
+  padding-block: 4px 0;
+}
+
+.strong {
+  font-weight: 600;
+}
+
+.emphasis {
+  font-style: italic;
+}
+
+.codeEditor :global(.cm-content .cm-line).quote {
+  padding-left: 14px;
+  border-left: 3px solid var(--border-default);
+  color: var(--text-secondary);
+}
+
+.listMark,
+.bullet {
+  color: var(--text-secondary);
+}
+
+.bullet {
+  display: inline-block;
+  min-width: 0.6em;
 }
 
 .excerpt {
@@ -180,7 +203,6 @@
 .selection {
   border-radius: 4px;
   background: var(--bg-sunken);
-  color: transparent;
   box-decoration-break: clone;
   -webkit-box-decoration-break: clone;
 }
@@ -192,7 +214,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .paper,
   .tool {
     transition: none;
   }
