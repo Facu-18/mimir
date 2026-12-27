@@ -1,0 +1,34 @@
+import { z } from 'zod';
+import { type User, normalizeEmail } from '../../users/domain/user.js';
+import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from '../domain/password-hasher.js';
+
+const email = z.string().max(320).transform(normalizeEmail);
+
+function isTimeZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Login does not check the email format: any wrong value is just invalid credentials. */
+export const loginDto = z.object({
+  email: email.pipe(z.string().min(1, 'Email is required')),
+  password: z.string().min(1, 'Password is required').max(MAX_PASSWORD_LENGTH),
+});
+
+export const signupDto = z.object({
+  name: z.string().trim().min(1, 'Name is required').max(120),
+  email: email.pipe(z.email('Email is invalid')),
+  password: z
+    .string()
+    .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
+    .max(MAX_PASSWORD_LENGTH),
+  timezone: z.string().trim().refine(isTimeZone, 'Time zone is not a valid IANA zone').optional(),
+});
+
+export function toUserResponse(user: User) {
+  return { user: { id: user.id, name: user.name, email: user.email, timezone: user.timezone } };
+}

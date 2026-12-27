@@ -1,6 +1,9 @@
 import type { ModuleRoute } from './app.js';
-import type { Env } from './config/env.js';
+import { type Env, machineTimeZone } from './config/env.js';
 import { createAiModule } from './modules/ai/index.js';
+import { createAuthModule } from './modules/auth/index.js';
+import { PrismaSessionRepository } from './modules/auth/infrastructure/prisma-session-repository.js';
+import { ScryptPasswordHasher } from './modules/auth/infrastructure/scrypt-password-hasher.js';
 import type { AiProvider } from './modules/ai/domain/ai-provider.js';
 import { AnthropicProvider } from './modules/ai/infrastructure/anthropic-provider.js';
 import { LmStudioProvider } from './modules/ai/infrastructure/lmstudio-provider.js';
@@ -15,13 +18,22 @@ import { createSuggestionsModule } from './modules/suggestions/index.js';
 import { PrismaSuggestionRepository } from './modules/suggestions/infrastructure/prisma-suggestion-repository.js';
 import { createTasksModule } from './modules/tasks/index.js';
 import { PrismaTaskRepository } from './modules/tasks/infrastructure/prisma-task-repository.js';
-import { EnsureLocalUser } from './modules/users/application/ensure-local-user.js';
 import { PrismaUserRepository } from './modules/users/infrastructure/prisma-user-repository.js';
 import type { PrismaClient } from './shared/infrastructure/prisma.js';
 
 /** Composition root: the only place that wires infrastructure adapters to application ports. */
 export function buildContainer(prisma: PrismaClient, env: Env) {
-  const userRepository = new PrismaUserRepository(prisma);
+  const auth = createAuthModule({
+    users: new PrismaUserRepository(prisma),
+    sessions: new PrismaSessionRepository(prisma),
+    hasher: new ScryptPasswordHasher(),
+    config: {
+      signupEnabled: env.SIGNUP_ENABLED,
+      cookieSecure: env.COOKIE_SECURE,
+      sessionTtlDays: env.SESSION_TTL_DAYS,
+      defaultTimezone: machineTimeZone(),
+    },
+  });
 
   const provider = createAiProvider(env);
 
@@ -34,10 +46,7 @@ export function buildContainer(prisma: PrismaClient, env: Env) {
     createIdeasModule(new PrismaIdeaRepository(prisma)),
   ];
 
-  return {
-    ensureLocalUser: new EnsureLocalUser(userRepository),
-    modules,
-  };
+  return { auth, modules };
 }
 
 /** Picks the model adapter from AI_PROVIDER. Both implement the same AiProvider port. */

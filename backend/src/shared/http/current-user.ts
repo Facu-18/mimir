@@ -1,13 +1,18 @@
-import type { RequestHandler, Response } from 'express';
+import type { Request, RequestHandler, Response } from 'express';
+import { UnauthenticatedError } from '../domain/errors.js';
+
+/** Resolves the signed-in user's id from a request, or null when it carries no valid session. */
+export type Authenticate = (req: Request) => Promise<string | null>;
 
 /**
- * Identifies who is making the request. Authentication is still an open decision
- * (README §13), so for now every request runs as the local user. Replacing this
- * middleware with real authentication is the only change the modules need.
+ * Requires a signed-in user for every route after it and stores their id in `res.locals.userId`.
+ * Requests without a valid, unexpired session get 401 UNAUTHENTICATED.
  */
-export function currentUser(resolveUserId: () => string): RequestHandler {
-  return (_req, res, next) => {
-    res.locals.userId = resolveUserId();
+export function currentUser(authenticate: Authenticate): RequestHandler {
+  return async (req, res, next) => {
+    const userId = await authenticate(req);
+    if (!userId) throw new UnauthenticatedError();
+    res.locals.userId = userId;
     next();
   };
 }

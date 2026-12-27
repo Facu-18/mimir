@@ -60,3 +60,48 @@ export class NotFoundError extends DomainError {
     super(`${resource} ${id} was not found`);
   }
 }
+
+/** The request has no valid, unexpired session. */
+export class UnauthenticatedError extends DomainError {
+  readonly code = 'UNAUTHENTICATED';
+
+  constructor() {
+    super('You need to log in');
+  }
+}
+
+/** Wrong email or password. One message for both, so it does not reveal which accounts exist. */
+export class InvalidCredentialsError extends DomainError {
+  readonly code = 'INVALID_CREDENTIALS';
+
+  constructor() {
+    super('Invalid email or password');
+  }
+}
+
+/** Too many failed logins for this email or client in the current window. */
+export class TooManyAttemptsError extends DomainError {
+  readonly code = 'TOO_MANY_ATTEMPTS';
+
+  constructor(retryAfterSeconds: number) {
+    super('Too many failed login attempts. Try again later', { retryAfterSeconds });
+  }
+}
+
+/** Sign-up is turned off on this server (SIGNUP_ENABLED is not true). */
+export class SignupDisabledError extends DomainError {
+  readonly code = 'SIGNUP_DISABLED';
+
+  constructor() {
+    super('Sign-up is disabled');
+  }
+}
+
+/** Another user already has this email. */
+export class EmailTakenError extends DomainError {
+  readonly code = 'EMAIL_TAKEN';
+
+  constructor() {
+    super('An account with this email already exists');
+  }
+}

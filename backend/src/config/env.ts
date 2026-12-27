@@ -22,16 +22,31 @@ export function machineTimeZone(): string {
   }
 }
 
+/** Maps TRUST_PROXY to Express's "trust proxy" value: a boolean, a hop count, or an address list. */
+function parseTrustProxy(value: string): boolean | number | string {
+  if (value === '' || value === 'false') return false;
+  if (value === 'true') return true;
+  if (/^\d+$/.test(value)) return Number(value);
+  return value;
+}
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(4000),
     DATABASE_URL: z.url().default(DEFAULT_DATABASE_URL),
     CORS_ORIGIN: z.string().min(1).default('http://localhost:3000'),
-    LOCAL_USER_EMAIL: z.email().default('local@mimir.dev'),
-    LOCAL_USER_NAME: z.string().min(1).default('Local user'),
-    // Relative dates ("mañana", "jueves") resolve in this zone, so it follows the machine unless set.
-    LOCAL_USER_TIMEZONE: z.string().min(1).default(machineTimeZone),
+    // POST /api/auth/signup answers 403 SIGNUP_DISABLED unless this is "true". Accounts are
+    // otherwise created on the server with `pnpm user:set-password`.
+    SIGNUP_ENABLED: z.stringbool().default(false),
+    // Adds Secure to the session cookie. Unset, it is on only when NODE_ENV=production.
+    COOKIE_SECURE: z.stringbool().optional(),
+    // How long a login session (and its cookie) lasts.
+    SESSION_TTL_DAYS: z.coerce.number().int().positive().max(365).default(30),
+    // Express "trust proxy" setting, so req.ip (used by the login rate limit) is the client behind a
+    // reverse proxy: "true", "false" (the default), a hop count such as "1", or addresses/subnets
+    // such as "loopback" or "10.0.0.0/8". Only enable it when a proxy you control sets X-Forwarded-For.
+    TRUST_PROXY: z.string().trim().default('false').transform(parseTrustProxy),
     // Which AiProvider adapter the container wires. Local LM Studio is the default.
     AI_PROVIDER: z.enum(['lmstudio', 'anthropic']).default('lmstudio'),
     // LM Studio's OpenAI-compatible server; point it at another machine to run models there.
@@ -49,6 +64,7 @@ const envSchema = z
     const defaults = AI_DEFAULTS[env.AI_PROVIDER];
     return {
       ...env,
+      COOKIE_SECURE: env.COOKIE_SECURE ?? env.NODE_ENV === 'production',
       AI_MODEL: env.AI_MODEL ?? defaults.model,
       AI_INPUT_PRICE_PER_MTOK: env.AI_INPUT_PRICE_PER_MTOK ?? defaults.inputPerMTok,
       AI_OUTPUT_PRICE_PER_MTOK: env.AI_OUTPUT_PRICE_PER_MTOK ?? defaults.outputPerMTok,
