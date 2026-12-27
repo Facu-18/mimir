@@ -2,10 +2,14 @@
 
 import { motion } from 'motion/react';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { pageEnter, useSpring } from '@/lib/motion';
 import { Icon } from '@/shared/ui/icon/Icon';
 import styles from './AppShell.module.css';
+import { projectIdFromPath, viewHref } from './navigation';
+import { resolveShortcut } from './shortcuts';
+import { ShortcutsDialog } from './ShortcutsDialog';
 import { Sidebar } from './sidebar/Sidebar';
 import { Toolbar } from './toolbar/Toolbar';
 import { ToolbarProvider, useToolbarConfig } from './toolbar/toolbar-context';
@@ -30,6 +34,30 @@ function ShellLayout({ children }: { children: ReactNode }) {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const panelSpring = useSpring('gentle');
   const toggleSidebar = () => setSidebarOpen((open) => !open);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const closeShortcuts = useCallback(() => setShortcutsOpen(false), []);
+  const router = useRouter();
+  const { pathname, currentProjectId } = data;
+
+  // Global shortcuts. Bubble phase on window, so anything that handles the key first
+  // (and marks it with preventDefault) wins over the shell.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const action = resolveShortcut(event);
+      if (!action) return;
+      event.preventDefault();
+      if (action.type === 'toggleSidebar') setSidebarOpen((open) => !open);
+      else if (action.type === 'showShortcuts') setShortcutsOpen(true);
+      else {
+        // Same scope as the view switch: the note follows the current project, the others the URL.
+        const projectId = action.view === 'note' ? currentProjectId : projectIdFromPath(pathname);
+        const href = viewHref(action.view, projectId);
+        if (href && href !== pathname) router.push(href);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [router, pathname, currentProjectId]);
 
   return (
     <div className={styles.window}>
@@ -68,6 +96,7 @@ function ShellLayout({ children }: { children: ReactNode }) {
           {children}
         </motion.div>
       </main>
+      {shortcutsOpen && <ShortcutsDialog onClose={closeShortcuts} />}
     </div>
   );
 }
