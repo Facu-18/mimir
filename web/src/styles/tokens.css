@@ -54,6 +54,8 @@
 
   /* Layout */
   --sidebar-width: 256px;
+  /* Gap between the app panels (sidebar, content, inspector) and around them. */
+  --panel-gap: 8px;
   --toolbar-height: 52px;
   --window-min-width: 1100px;
   --window-min-height: 720px;

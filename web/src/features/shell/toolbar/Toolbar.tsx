@@ -45,7 +45,7 @@ export function Toolbar({ config, viewSwitch, leading }: ToolbarProps) {
         </AnimatePresence>
 
         <div className={styles.title}>
-          <h1 className="text-heading">{config.title}</h1>
+          <h1 className="text-title">{config.title}</h1>
           {config.subtitle && <p className={`text-caption ${styles.subtitle}`}>{config.subtitle}</p>}
         </div>
         {config.accessory && <div className={styles.accessory}>{config.accessory}</div>}

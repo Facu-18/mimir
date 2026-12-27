@@ -7,7 +7,7 @@
   min-width: 0;
   height: 100%;
   padding: 10px 8px 8px;
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--bg-surface-muted);
 }
 
@@ -47,7 +47,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: var(--radius-full);
 }
 
 .headerButton:hover {
@@ -68,7 +68,7 @@
 
 .item {
   flex-shrink: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   touch-action: none;
   user-select: none;
 }
@@ -86,5 +86,5 @@
 .dropTarget {
   flex-shrink: 0;
   border: 1.5px dashed var(--border-default);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }

@@ -3,17 +3,22 @@
   flex-shrink: 0;
 }
 
-/* `Popup` (61:1374): white, default border, radius 6, Elevation/1, padding 4 6 4 10, gap 6. */
+/* `Popup` (61:1374) as a pill filter chip, Spotify-style: white, default border, Elevation/1. */
 .button {
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 6px 4px 10px;
+  padding: 4px 8px 4px 12px;
   border: 1px solid var(--border-default);
-  border-radius: 6px;
+  border-radius: var(--radius-full);
   background: var(--bg-surface);
   box-shadow: var(--elevation-1);
   white-space: nowrap;
+  transition: background-color 120ms ease;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--bg-surface-muted);
 }
 
 .button:active {
@@ -36,9 +41,9 @@
   min-width: 100%;
   padding: 5px;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   background: var(--bg-surface);
-  box-shadow: var(--elevation-paper);
+  box-shadow: var(--elevation-lift);
 }
 
 .item {

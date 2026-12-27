@@ -23,7 +23,7 @@ export interface ViewSwitchProps<T extends string> {
   onChange: (value: T) => void;
 }
 
-/** The macOS segmented control (`13:241`). The white pill slides between options. */
+/** The view switch (`13:241`) as pill chips; the inverse selection fill slides between options. */
 export function ViewSwitch<T extends string>({ label, options, value, onChange }: ViewSwitchProps<T>) {
   const groupId = useId();
   const spring = useSpring('snappy');

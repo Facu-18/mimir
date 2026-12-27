@@ -8,8 +8,29 @@
   padding: 10px 12px 12px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   box-shadow: var(--elevation-1);
+  transition:
+    box-shadow 180ms ease,
+    border-color 180ms ease,
+    transform 180ms ease;
+}
+
+/* Hover: a subtle lift, like Spotify's cards. */
+.card:hover {
+  border-color: var(--border-default);
+  box-shadow: var(--elevation-paper);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+
+  .card:hover {
+    transform: none;
+  }
 }
 
 .project {

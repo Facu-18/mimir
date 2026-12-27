@@ -38,7 +38,7 @@
   align-items: center;
   justify-content: center;
   border: 1px solid var(--border-default);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   background: var(--bg-surface);
   color: var(--text-secondary);
 }
@@ -50,7 +50,7 @@
 
 .todayButton {
   height: 26px;
-  padding: 0 10px;
+  padding: 0 12px;
   color: var(--text-primary);
 }
 
@@ -71,7 +71,7 @@
   margin: 0 20px 16px;
   overflow: auto;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
 }
 
 .headerRow,
@@ -158,10 +158,25 @@
   background: var(--bg-sunken);
   color: var(--text-primary);
   text-align: left;
+  transition:
+    box-shadow 140ms ease,
+    transform 140ms ease;
 }
 
+/* Hover: a small lift instead of a color change, so status tints stay as they are. */
 .chip:hover {
-  background: var(--bg-surface-muted);
+  box-shadow: var(--elevation-1);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chip {
+    transition: none;
+  }
+
+  .chip:hover {
+    transform: none;
+  }
 }
 
 .chip[data-status='IN_PROGRESS'] {

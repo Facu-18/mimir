@@ -57,10 +57,13 @@
   border: 1.5px dashed var(--border-default);
   border-radius: var(--radius-lg);
   color: var(--text-primary);
-  transition: background-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    border-color 120ms ease;
 }
 
 .newCard:hover {
+  border-color: var(--text-tertiary);
   background: var(--bg-surface);
 }
 

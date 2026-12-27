@@ -1,17 +1,46 @@
-/* Figma Sidebar `12:59`: 256px, `bg/app` at 62% with a 20px backdrop blur over the page background. */
+/*
+ * Figma Sidebar `12:59` in a Spotify-like structure: two rounded `bg/surface` panels on the app
+ * background (a top nav panel and a library panel), with `--panel-gap` between them and after them.
+ * The trailing gap lives inside the nav, so collapsing the sidebar slot to 0 removes it too.
+ */
 .sidebar {
   display: flex;
   flex-direction: column;
-  gap: 20px;
-  width: var(--sidebar-width);
+  gap: var(--panel-gap);
+  width: calc(var(--sidebar-width) + var(--panel-gap));
   height: 100%;
-  padding: 0 16px 16px;
-  background: color-mix(in srgb, var(--bg-app) 62%, transparent);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-right: 1px solid var(--border-subtle);
-  overflow-y: auto;
+  padding-right: var(--panel-gap);
   user-select: none;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+}
+
+/* Top panel: the header row lines up with the content panel's toolbar. */
+.navPanel {
+  flex-shrink: 0;
+  gap: 12px;
+  padding: 0 12px 12px;
+}
+
+/* Library panel: scrolls its lists and keeps the footer pinned at the bottom. */
+.libraryPanel {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 8px;
+}
+
+.libraryScroll {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  overflow-y: auto;
 }
 
 .header {
@@ -20,28 +49,40 @@
   gap: 10px;
   height: var(--toolbar-height);
   flex-shrink: 0;
-  padding: 0 4px 0 8px;
+  padding: 0 0 0 8px;
+  margin-bottom: -12px;
 }
 
-.spacer,
-.fill {
+.spacer {
   flex: 1;
 }
 
 .headerButton {
   display: flex;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
+  transition: background-color 120ms ease;
 }
 
-/* Search `12:90` */
+.headerButton:hover {
+  background: var(--bg-sunken);
+}
+
+/* Search `12:90` as a pill. */
 .search {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-  padding: 6px 8px 6px 12px;
-  border-radius: var(--radius-md);
-  background: var(--bg-sunken);
+  padding: 7px 10px 7px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-muted);
+  transition: border-color 120ms ease;
+}
+
+.search:hover,
+.search:focus-within {
+  border-color: var(--border-default);
 }
 
 .searchInput {
@@ -65,8 +106,8 @@
 .kbd {
   padding: 1px 6px;
   border: 1px solid var(--border-subtle);
-  border-radius: var(--radius-sm);
-  background: var(--bg-surface-muted);
+  border-radius: var(--radius-full);
+  background: var(--bg-surface);
   color: var(--text-tertiary);
   font-family: var(--font-text);
 }
@@ -91,7 +132,7 @@
 }
 
 .item::before {
-  /* Hover: a lighter wash of the selection color, fading in like AppKit's source lists. */
+  /* Hover: a lighter wash of the selection color, like Spotify's library rows. */
   content: '';
   position: absolute;
   inset: 0;
@@ -106,12 +147,30 @@
   opacity: 0.55;
 }
 
+.item:hover {
+  color: var(--text-primary);
+}
+
 .navItem {
   height: 36px;
 }
 
+/* Library row: a 32px cover and a strong name. */
 .projectItem {
-  height: 34px;
+  height: 44px;
+  padding: 0 8px 0 6px;
+  color: var(--text-primary);
+}
+
+.cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-surface-muted);
+  box-shadow: inset 0 0 0 1px var(--border-subtle);
 }
 
 .active {
@@ -120,6 +179,10 @@
 
 .active::before {
   display: none;
+}
+
+.active .cover {
+  background: var(--bg-surface);
 }
 
 .selection {
@@ -152,7 +215,7 @@
 .sectionHeading {
   display: flex;
   align-items: center;
-  padding: 0 8px 6px 12px;
+  padding: 0 6px 6px 8px;
 }
 
 .overline {
@@ -162,7 +225,12 @@
 
 .sectionAction {
   display: flex;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
+  transition: background-color 120ms ease;
+}
+
+.sectionAction:hover {
+  background: var(--bg-sunken);
 }
 
 .footer {
@@ -170,22 +238,33 @@
   align-items: center;
   justify-content: space-between;
   flex-shrink: 0;
+  gap: 8px;
+  padding: 10px 4px 0;
+  border-top: 1px solid var(--border-subtle);
+  margin-top: 8px;
 }
 
-/* New project `50:342` */
+/* New project `50:342` as a pill. */
 .newProject {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 0 6px 12px;
-  color: var(--text-secondary);
+  gap: 6px;
+  padding: 6px 14px 6px 10px;
+  border-radius: var(--radius-full);
+  background: var(--bg-surface-muted);
+  color: var(--text-primary);
+  transition: background-color 120ms ease;
+}
+
+.newProject:hover {
+  background: var(--bg-sunken);
 }
 
 /* Settings lives inside the app, since the browser has no macOS menu bar to open it from. */
 .settingsLink {
   display: flex;
   padding: 2px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   opacity: 0.7;
   transition: opacity 150ms ease;
 }
@@ -196,7 +275,12 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .settingsLink {
+  .settingsLink,
+  .item::before,
+  .search,
+  .newProject,
+  .headerButton,
+  .sectionAction {
     transition: none;
   }
 }
@@ -205,6 +289,7 @@
 .disclosureGroup {
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
 }
 
 .disclosureRow {
@@ -225,7 +310,7 @@
   width: 22px;
   height: 22px;
   margin-top: -11px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
   color: var(--text-tertiary);
 }
 
@@ -237,12 +322,13 @@
   display: flex;
 }
 
-/* The project list under Projects, indented under the folder icon. */
+/* The project list under Projects: library rows. */
 .projectList {
   display: flex;
   flex-direction: column;
+  gap: 2px;
   margin: 0;
-  padding: 2px 0 0 14px;
+  padding: 4px 0 0;
   list-style: none;
   overflow: hidden;
 }

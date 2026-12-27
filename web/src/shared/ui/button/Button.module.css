@@ -4,10 +4,13 @@
   justify-content: center;
   gap: 6px;
   padding: 8px 14px 8px 12px;
-  border-radius: var(--radius-md);
+  /* Pill buttons, Spotify-style. */
+  border-radius: var(--radius-full);
   white-space: nowrap;
   user-select: none;
-  transition: background-color 120ms ease;
+  transition:
+    background-color 120ms ease,
+    box-shadow 120ms ease;
 }
 
 .button:disabled {
@@ -22,6 +25,14 @@
   background: var(--bg-inverse);
   color: var(--text-inverse);
   box-shadow: var(--elevation-button-primary), var(--highlight-button-primary);
+}
+
+.primary:hover:not(:disabled) {
+  box-shadow: var(--elevation-lift), var(--highlight-button-primary);
+}
+
+.secondary:hover:not(:disabled) {
+  border-color: var(--text-tertiary);
 }
 
 .secondary {

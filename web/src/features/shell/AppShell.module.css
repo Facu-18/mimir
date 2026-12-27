@@ -1,32 +1,44 @@
 /*
- * Window `13:120`, minus the macOS chrome: in the browser the app is the whole viewport, with no
- * desktop around it, no rounded corners and no window shadow. Below the minimum size the page scrolls.
+ * The app frame fills the viewport, with no macOS chrome. Spotify-like structure on our light palette:
+ * the app background shows between separate rounded panels (sidebar panels, content panel), with
+ * `--panel-gap` between them and around the edges. Below the minimum size the page scrolls.
  */
 .window {
   display: flex;
   min-width: var(--window-min-width);
   min-height: var(--window-min-height);
   height: 100dvh;
+  padding: var(--panel-gap);
   overflow: hidden;
+  background: var(--bg-app);
 }
 
+/* Holds the sidebar panels and the gap after them; its width collapses to 0. */
 .sidebarSlot {
   flex-shrink: 0;
   height: 100%;
   overflow: hidden;
 }
 
+/* The content panel: toolbar and page in one rounded surface. Pages paint inside it. */
 .main {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
   background: var(--bg-surface);
 }
 
 .showSidebar {
   display: flex;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-full);
+  transition: background-color 120ms ease;
+}
+
+.showSidebar:hover {
+  background: var(--bg-sunken);
 }
 
 .content {

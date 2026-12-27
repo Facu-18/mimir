@@ -1,26 +1,30 @@
-/* Text styles from Figma. Weights 510/590 are SF Pro's Medium/Semibold variable weights. */
+/*
+ * Text styles from Figma. Weights 510/590 are SF Pro's Medium/Semibold variable weights.
+ * Display, title, and heading are heavier and tighter than Figma, for a Spotify-like hierarchy.
+ */
 .text-display {
   font-family: var(--font-rounded);
   font-size: 28px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 34px;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.02em;
 }
 
-/* Figma "Title": section titles (screen 05 `58:1025`), letter spacing -0.2px. */
+/* Figma "Title": page and section titles (screen 05 `58:1025`). */
 .text-title {
   font-family: var(--font-rounded);
   font-size: 20px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 26px;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.018em;
 }
 
 .text-heading {
   font-family: var(--font-rounded);
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
   line-height: 22px;
+  letter-spacing: -0.01em;
 }
 
 .text-body {

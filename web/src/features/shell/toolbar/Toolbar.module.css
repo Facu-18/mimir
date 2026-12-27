@@ -10,8 +10,8 @@
   height: var(--toolbar-height);
   flex-shrink: 0;
   padding: 0 16px 0 20px;
-  background: var(--bg-surface);
-  border-bottom: 1px solid var(--border-subtle);
+  /* Inside the rounded content panel: no fill or separator of its own, like Spotify's header. */
+  background: transparent;
 }
 
 .start {

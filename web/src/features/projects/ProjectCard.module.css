@@ -10,11 +10,27 @@
   border-radius: var(--radius-lg);
   background: var(--bg-surface);
   box-shadow: var(--elevation-1);
-  transition: box-shadow 160ms ease;
+  transition:
+    box-shadow 200ms ease,
+    border-color 200ms ease,
+    transform 200ms ease;
 }
 
+/* Hover: a subtle lift, like Spotify's cards. */
 .card:hover {
-  box-shadow: var(--elevation-paper);
+  border-color: var(--border-default);
+  box-shadow: var(--elevation-lift);
+  transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    transition: none;
+  }
+
+  .card:hover {
+    transform: none;
+  }
 }
 
 /* Archived cards are muted (`58:1383`, opacity 60%). */

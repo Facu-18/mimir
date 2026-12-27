@@ -17,7 +17,7 @@ export interface SidebarLinkProps {
   selectionId: string;
   leading: ReactNode;
   trailing?: ReactNode;
-  /** `nav` rows are 36px tall (NavItem `11:12`); `project` rows are 34px (ProjectItem `12:58`). */
+  /** `nav` rows are 36px tall (NavItem `11:12`); `project` rows are 44px library rows with a cover and a strong name. */
   kind: 'nav' | 'project';
   className?: string | undefined;
 }
@@ -34,7 +34,7 @@ export function SidebarLink({ href, label, active, selectionId, leading, trailin
     >
       {active && <motion.span layoutId={selectionId} className={styles.selection} transition={spring} />}
       <span className={styles.itemLeading}>{leading}</span>
-      <span className={cx(styles.itemLabel, active ? 'text-body-strong' : 'text-body')}>{label}</span>
+      <span className={cx(styles.itemLabel, active || kind === 'project' ? 'text-body-strong' : 'text-body')}>{label}</span>
       {trailing}
     </MotionLink>
   );

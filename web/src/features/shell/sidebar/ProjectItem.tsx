@@ -3,6 +3,7 @@
 import { DEFAULT_PROJECT_EMOJI, Emoji } from '@/shared/ui/emoji/Emoji';
 import { Icon } from '@/shared/ui/icon/Icon';
 import { SidebarLink } from './NavItem';
+import styles from './Sidebar.module.css';
 
 export interface ProjectItemProps {
   href: string;
@@ -15,7 +16,7 @@ export interface ProjectItemProps {
   selectionId?: string;
 }
 
-/** Figma ProjectItem `12:58`: an 18px emoji image and the project name. */
+/** Figma ProjectItem `12:58` as a library row: the emoji on a rounded-square cover and the project name. */
 export function ProjectItem({ href, name, emoji, active, showDot = false, selectionId = 'sidebar-project-selection' }: ProjectItemProps) {
   return (
     <SidebarLink
@@ -24,7 +25,11 @@ export function ProjectItem({ href, name, emoji, active, showDot = false, select
       label={name}
       active={active}
       selectionId={selectionId}
-      leading={<Emoji emoji={emoji ?? DEFAULT_PROJECT_EMOJI} size={18} />}
+      leading={
+        <span className={styles.cover}>
+          <Emoji emoji={emoji ?? DEFAULT_PROJECT_EMOJI} size={18} />
+        </span>
+      }
       trailing={showDot && <Icon name="dotUnsynced" />}
     />
   );

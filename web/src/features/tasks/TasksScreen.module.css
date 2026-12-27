@@ -108,12 +108,15 @@
   outline: 2px solid var(--border-default);
 }
 
-/* Inspector slot: animates its width so the list reflows; the panel inside stays 360px. */
+/*
+ * Inspector slot: animates its width so the list reflows; the panel inside stays 360px. The panel is
+ * a nested rounded muted panel inset by `--panel-gap` from the content panel's edges.
+ */
 .inspector {
+  display: flex;
   flex-shrink: 0;
   overflow: hidden;
-  border-left: 1px solid var(--border-subtle);
-  background: var(--bg-surface-muted);
+  padding: 0 var(--panel-gap) var(--panel-gap) 0;
 }
 
 .message {

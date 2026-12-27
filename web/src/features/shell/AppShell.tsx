@@ -16,10 +16,16 @@ import { ToolbarProvider, useToolbarConfig } from './toolbar/toolbar-context';
 import { ViewSwitchNav } from './toolbar/ViewSwitchNav';
 import { useShellData } from './use-shell-data';
 
-/** Matches `--sidebar-width` in tokens.css; motion animates numbers, not CSS variables. */
-const SIDEBAR_WIDTH = 256;
+/**
+ * The sidebar panels (`--sidebar-width`) plus the `--panel-gap` after them, from tokens.css;
+ * motion animates numbers, not CSS variables. Collapsing to 0 also removes the gap.
+ */
+const SIDEBAR_WIDTH = 256 + 8;
 
-/** The app frame, filling the browser: glass sidebar, unified toolbar, page content. */
+/**
+ * The app frame, filling the browser: separate rounded panels on the app background, Spotify-style:
+ * the sidebar panels, then one content panel holding the toolbar and the page.
+ */
 export function AppShell({ children }: { children: ReactNode }) {
   return (
     <ToolbarProvider>

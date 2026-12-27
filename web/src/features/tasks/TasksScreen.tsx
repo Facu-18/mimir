@@ -38,6 +38,9 @@ export interface TasksScreenProps {
   projectId?: string;
 }
 
+/** The 360px inspector panel plus the `--panel-gap` (8px) after it; motion animates numbers, not CSS variables. */
+const INSPECTOR_SLOT_WIDTH = 360 + 8;
+
 /** Screen 04 (`53:683`): one project's tasks, or every active project's, grouped by date, with a detail inspector. */
 export function TasksScreen({ now: fixedNow, projectId }: TasksScreenProps = {}) {
   const projectsQuery = useProjects();
@@ -257,7 +260,7 @@ export function TasksScreen({ now: fixedNow, projectId }: TasksScreenProps = {})
             className={styles.inspector}
             aria-label="Task details"
             initial={{ width: 0, opacity: 0 }}
-            animate={{ width: 361, opacity: 1 }}
+            animate={{ width: INSPECTOR_SLOT_WIDTH, opacity: 1 }}
             exit={{ width: 0, opacity: 0 }}
             transition={panel}
           >
