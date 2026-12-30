@@ -22,6 +22,7 @@ import type {
   SignupInput,
   SignupResponse,
   ResetNote,
+  ResetPasswordInput,
   SavedNote,
   Suggestion,
   SuggestionStatus,
@@ -125,4 +126,12 @@ export const authApi = {
   resendVerification: (email: string) =>
     request<void>('/auth/resend-verification', { method: 'POST', body: { email } }),
   options: () => request<AuthOptions>('/auth/options'),
+  /** Always 202 with no body, whether or not the account exists; 400 VALIDATION_ERROR for an invalid email. */
+  forgotPassword: (email: string) => request<void>('/auth/forgot-password', { method: 'POST', body: { email } }),
+  /**
+   * Sets the new password and signs the user in (sets the cookies); 400 INVALID_RESET_TOKEN when
+   * unknown, used or expired, 400 VALIDATION_ERROR with field details for a rejected password.
+   */
+  resetPassword: (input: ResetPasswordInput) =>
+    request<AuthResponse>('/auth/reset-password', { method: 'POST', body: input }),
 };

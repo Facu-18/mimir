@@ -36,7 +36,18 @@ describe('routes', () => {
     expect(existsSync(at('login/page.tsx'))).toBe(true);
     expect(existsSync(at('signup/page.tsx'))).toBe(true);
     expect(existsSync(at('verify-email/page.tsx'))).toBe(true);
-    expect(readdirSync(appDir).filter((entry) => !entry.endsWith('.test.tsx')).sort()).toEqual(['(app)', 'icon.svg', 'layout.tsx', 'login', 'signup', 'verify-email']);
+    expect(existsSync(at('forgot-password/page.tsx'))).toBe(true);
+    expect(existsSync(at('reset-password/page.tsx'))).toBe(true);
+    expect(readdirSync(appDir).filter((entry) => !entry.endsWith('.test.tsx')).sort()).toEqual([
+      '(app)',
+      'forgot-password',
+      'icon.svg',
+      'layout.tsx',
+      'login',
+      'reset-password',
+      'signup',
+      'verify-email',
+    ]);
   });
 
   it('renders /settings inside the app frame, with the sidebar and no traffic lights', () => {

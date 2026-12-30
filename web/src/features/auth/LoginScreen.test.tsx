@@ -127,15 +127,34 @@ describe('LoginScreen', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach Mimir. Check your connection and try again.');
   });
 
-  it('shows and hides the password with the toggle', async () => {
+  it('shows and hides the password with an eye icon button that keeps the typed value', async () => {
     renderLogin();
     const ui = userEvent.setup();
     const password = screen.getByLabelText('Password');
+    await ui.type(password, 'secret value');
 
-    await ui.click(screen.getByRole('button', { name: 'Show password' }));
-    expect(password).toHaveAttribute('type', 'text');
-    await ui.click(screen.getByRole('button', { name: 'Hide password' }));
+    const show = screen.getByRole('button', { name: 'Show password' });
+    expect(show).toHaveAttribute('aria-pressed', 'false');
+    expect(show).toHaveAttribute('title', 'Show password');
+    expect(show.textContent).toBe('');
     expect(password).toHaveAttribute('type', 'password');
+
+    await ui.click(show);
+    const hide = screen.getByRole('button', { name: 'Hide password' });
+    expect(hide).toHaveAttribute('aria-pressed', 'true');
+    expect(hide).toHaveAttribute('title', 'Hide password');
+    expect(hide.textContent).toBe('');
+    expect(password).toHaveAttribute('type', 'text');
+    expect(password).toHaveValue('secret value');
+
+    await ui.click(hide);
+    expect(password).toHaveAttribute('type', 'password');
+    expect(password).toHaveValue('secret value');
+  });
+
+  it('links to /forgot-password with "Forgot password?"', () => {
+    renderLogin();
+    expect(screen.getByRole('link', { name: 'Forgot password?' })).toHaveAttribute('href', '/forgot-password');
   });
 
   it('links to /signup with "Create account" only when sign-up is enabled', async () => {

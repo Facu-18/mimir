@@ -255,6 +255,12 @@ export interface SignupResponse {
   verificationRequired: true;
 }
 
+/** `POST /api/auth/reset-password`: the token from the emailed link and the new password. */
+export interface ResetPasswordInput {
+  token: string;
+  password: string;
+}
+
 /** `GET /api/auth/options`: public switches the login and sign-up pages read. */
 export interface AuthOptions {
   signupEnabled: boolean;

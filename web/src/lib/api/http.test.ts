@@ -88,6 +88,21 @@ describe('expired access token', () => {
     expect(urls()).not.toContain('/api/auth/refresh');
   });
 
+  it('never refreshes or reports the session gone for forgot-password and reset-password', async () => {
+    const { urls } = stubSession({ refreshOk: true });
+    const listener = vi.fn();
+    const unsubscribe = onUnauthenticated(listener);
+
+    await expect(authApi.forgotPassword('me@example.com')).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    await expect(authApi.resetPassword({ token: 't', password: 'correct horse battery' })).rejects.toMatchObject({
+      code: 'UNAUTHENTICATED',
+    });
+    unsubscribe();
+
+    expect(urls()).toEqual(['/api/auth/forgot-password', '/api/auth/reset-password']);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
   it('refreshes for GET /api/auth/me, so a reload after the access token expired keeps the session', async () => {
     const { urls } = stubSession({ refreshOk: true });
 

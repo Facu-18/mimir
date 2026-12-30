@@ -2,6 +2,7 @@
 
 import { type InputHTMLAttributes, useState } from 'react';
 import { cx } from '@/shared/lib/cx';
+import { Icon } from '@/shared/ui/icon/Icon';
 import styles from './LoginScreen.module.css';
 
 interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 'className'> {
@@ -55,9 +56,13 @@ export function TextField({ id, label, hint, error, invalid, ...input }: FieldPr
   );
 }
 
-/** A labeled password input with a Show / Hide toggle that keeps the typed value. */
+/**
+ * A labeled password input with an eye toggle that keeps the typed value: the eye while hidden,
+ * the slashed eye while shown. `aria-pressed` tells assistive tech whether the text is visible.
+ */
 export function PasswordField({ id, label, hint, error, invalid, ...input }: Omit<FieldProps, 'type'>) {
   const [visible, setVisible] = useState(false);
+  const toggleLabel = visible ? 'Hide password' : 'Show password';
   return (
     <div className={styles.field}>
       <label htmlFor={id} className={styles.label}>
@@ -75,11 +80,13 @@ export function PasswordField({ id, label, hint, error, invalid, ...input }: Omi
         <button
           type="button"
           className={styles.toggle}
-          aria-label={visible ? 'Hide password' : 'Show password'}
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          aria-pressed={visible}
           aria-controls={id}
           onClick={() => setVisible((current) => !current)}
         >
-          {visible ? 'Hide' : 'Show'}
+          <Icon name={visible ? 'eyeOff22' : 'noteEye22'} tone="current" />
         </button>
       </div>
       <FieldNotes id={id} hint={hint} error={error} />

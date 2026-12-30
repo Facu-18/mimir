@@ -14,6 +14,7 @@ import type { LoginInput } from '@/lib/api/types';
 import { Button } from '@/shared/ui/button/Button';
 import { Icon } from '@/shared/ui/icon/Icon';
 import { PasswordField, TextField } from './AuthFields';
+import { NETWORK_MESSAGE } from './field-errors';
 import { ResendEmail } from './ResendEmail';
 import { useShake } from './use-shake';
 import styles from './LoginScreen.module.css';
@@ -26,7 +27,7 @@ export function loginErrorMessage(error: unknown): string {
     if (error.code === 'INVALID_CREDENTIALS') return 'Wrong email or password.';
     if (error.code === 'EMAIL_NOT_VERIFIED') return 'Confirm your email first. We sent you a link.';
     if (error.code === 'TOO_MANY_ATTEMPTS') return 'Too many attempts. Wait a few minutes and try again.';
-    if (error.code === 'NETWORK_ERROR') return 'Could not reach Mimir. Check your connection and try again.';
+    if (error.code === 'NETWORK_ERROR') return NETWORK_MESSAGE;
   }
   return 'Could not log in. Try again.';
 }
@@ -101,6 +102,12 @@ export function LoginScreen() {
             onChange={(event) => setPassword(event.target.value)}
             invalid={fieldsInvalid}
           />
+
+          <p className={styles.forgot}>
+            <Link href="/forgot-password" className={styles.link}>
+              Forgot password?
+            </Link>
+          </p>
 
           {failed && (
             <p id={errorId} role="alert" className={styles.error}>
