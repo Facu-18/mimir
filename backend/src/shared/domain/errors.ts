@@ -124,6 +124,24 @@ export class InvalidResetTokenError extends DomainError {
   }
 }
 
+/** The Google credential is malformed, badly signed, for another client, expired, or its email is unverified. */
+export class InvalidGoogleCredentialError extends DomainError {
+  readonly code = 'INVALID_GOOGLE_CREDENTIAL';
+
+  constructor() {
+    super('The Google sign-in could not be verified');
+  }
+}
+
+/** Google sign-in is turned off on this server (GOOGLE_CLIENT_ID is not set). */
+export class GoogleSignInDisabledError extends DomainError {
+  readonly code = 'GOOGLE_SIGN_IN_DISABLED';
+
+  constructor() {
+    super('Google sign-in is not enabled');
+  }
+}
+
 /** Another user already has this email. */
 export class EmailTakenError extends DomainError {
   readonly code = 'EMAIL_TAKEN';

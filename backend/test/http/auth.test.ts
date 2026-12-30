@@ -468,8 +468,8 @@ describe('Auth API', () => {
       );
 
       expect(closed.status).toBe(200);
-      expect(closed.body).toEqual({ signupEnabled: false });
-      expect(open.body).toEqual({ signupEnabled: true });
+      expect(closed.body).toEqual({ signupEnabled: false, googleClientId: null });
+      expect(open.body).toEqual({ signupEnabled: true, googleClientId: null });
     });
   });
 

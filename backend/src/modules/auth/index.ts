@@ -4,6 +4,7 @@ import type { UserRepository } from '../users/domain/user.js';
 import { type AuthConfig, AuthService } from './application/auth-use-cases.js';
 import { LoginRateLimiter } from './application/login-rate-limiter.js';
 import type { EmailVerificationRepository } from './domain/email-verification.js';
+import type { GoogleIdentityVerifier } from './domain/google-identity.js';
 import type { Mailer } from './domain/mailer.js';
 import type { PasswordResetRepository } from './domain/password-reset.js';
 import type { PasswordHasher } from './domain/password-hasher.js';
@@ -11,6 +12,7 @@ import type { SessionRepository } from './domain/session.js';
 import { AuthController, accessTokenOf } from './http/auth.controller.js';
 import { createAuthRouter } from './http/auth.routes.js';
 import { JoseAccessTokens } from './infrastructure/jose-access-tokens.js';
+import { JoseGoogleIdentityVerifier } from './infrastructure/jose-google-identity-verifier.js';
 
 /** More than 10 failed logins per email or per IP within 15 minutes are refused. */
 export const LOGIN_MAX_FAILURES = 10;
@@ -37,6 +39,8 @@ export interface AuthModuleOptions {
   hasher: PasswordHasher;
   mailer: Mailer;
   config: AuthModuleConfig;
+  /** Defaults to Google's remote keys when `config.googleClientId` is set; tests pass their own. */
+  googleVerifier?: GoogleIdentityVerifier;
   limiter?: LoginRateLimiter;
   verificationEmailLimiter?: LoginRateLimiter;
   logger?: Pick<Console, 'error'>;
@@ -56,6 +60,9 @@ export function createAuthModule(options: AuthModuleOptions): AuthModule {
   const verificationEmailLimiter =
     options.verificationEmailLimiter ??
     new LoginRateLimiter({ maxFailures: VERIFICATION_EMAIL_MAX_SENDS, windowMs: VERIFICATION_EMAIL_WINDOW_MS });
+  const { googleClientId } = options.config;
+  const google =
+    options.googleVerifier ?? (googleClientId ? new JoseGoogleIdentityVerifier({ clientId: googleClientId }) : undefined);
   const service = new AuthService({
     users: options.users,
     sessions: options.sessions,
@@ -69,6 +76,7 @@ export function createAuthModule(options: AuthModuleOptions): AuthModule {
     }),
     limiter,
     verificationEmailLimiter,
+    ...(google ? { google } : {}),
     config: options.config,
     ...(options.logger ? { logger: options.logger } : {}),
     ...(options.now ? { now: options.now } : {}),

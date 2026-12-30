@@ -4,6 +4,7 @@ import { parseDto } from '../../../shared/http/parse.js';
 import type { AuthService, IssuedSession } from '../application/auth-use-cases.js';
 import {
   forgotPasswordDto,
+  googleSignInDto,
   loginDto,
   resendVerificationDto,
   resetPasswordDto,
@@ -35,7 +36,17 @@ export class AuthController {
   ) {}
 
   options = (_req: Request, res: Response): void => {
-    res.json({ signupEnabled: this.auth.signupEnabled });
+    res.json({ signupEnabled: this.auth.signupEnabled, googleClientId: this.auth.googleClientId });
+  };
+
+  google = async (req: Request, res: Response): Promise<void> => {
+    // Checked before parsing, so a server without Google sign-in answers the same whatever the body.
+    this.auth.assertGoogleSignInEnabled();
+    const { credential, timezone } = parseDto(googleSignInDto, req.body);
+    const session = await this.auth.signInWithGoogle(timezone === undefined ? { credential } : { credential, timezone });
+    this.setSessionCookies(res, session);
+    // 200 for every outcome (existing, linked, or created account), like login.
+    res.json(toUserResponse(session.user));
   };
 
   login = async (req: Request, res: Response): Promise<void> => {

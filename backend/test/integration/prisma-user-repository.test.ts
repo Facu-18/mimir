@@ -111,6 +111,102 @@ describe('PrismaUserRepository', () => {
   });
 });
 
+describe('PrismaUserRepository (Google accounts)', () => {
+  const at = new Date('2026-12-01T10:00:00Z');
+
+  beforeEach(() => resetDatabase(prisma));
+  afterAll(() => prisma.$disconnect());
+
+  it('creates a verified user without a password, linked to a Google id, and finds it by that id', async () => {
+    const created = await users.create({ ...newUser, passwordHash: null, emailVerifiedAt: at, googleId: 'google-1' });
+
+    expect(created.emailVerified).toBe(true);
+    expect(await users.findByGoogleId('google-1')).toEqual(created);
+    expect(await users.findByGoogleId('google-2')).toBeNull();
+    expect((await users.findCredentialsByEmail('me@mimir.dev'))?.passwordHash).toBeNull();
+  });
+
+  it('refuses a second user with the same Google id as EMAIL_TAKEN', async () => {
+    await users.create({ ...newUser, googleId: 'google-1' });
+
+    await expect(users.create({ ...newUser, email: 'twin@mimir.dev', googleId: 'google-1' })).rejects.toMatchObject({
+      code: 'EMAIL_TAKEN',
+    });
+    expect(await prisma.user.count()).toBe(1);
+  });
+
+  it('links a verified account, keeping its password and its earlier verification time', async () => {
+    const earlier = new Date('2026-11-01T10:00:00Z');
+    const verified = await users.create({ ...newUser, emailVerifiedAt: earlier });
+
+    const linked = await users.linkGoogle(verified.id, 'google-1', at, { clearPasswordIfUnverified: true });
+
+    expect(linked).toEqual(verified);
+    expect(await users.findByGoogleId('google-1')).toEqual(verified);
+    expect((await users.findCredentialsByEmail('me@mimir.dev'))?.passwordHash).toBe('scrypt$x');
+    expect((await prisma.user.findUnique({ where: { id: verified.id } }))?.emailVerifiedAt).toEqual(earlier);
+  });
+
+  it('links an unverified account, verifying it and clearing its password only when asked', async () => {
+    const pending = await users.create(newUser);
+    const kept = await users.create({ ...newUser, email: 'kept@mimir.dev' });
+
+    expect(await users.linkGoogle(pending.id, 'google-1', at, { clearPasswordIfUnverified: true })).toEqual({
+      ...pending,
+      emailVerified: true,
+    });
+    await users.linkGoogle(kept.id, 'google-2', at, { clearPasswordIfUnverified: false });
+
+    const rows = await prisma.user.findMany({ orderBy: { email: 'asc' }, select: { email: true, passwordHash: true, googleId: true, emailVerifiedAt: true } });
+    expect(rows).toEqual([
+      { email: 'kept@mimir.dev', passwordHash: 'scrypt$x', googleId: 'google-2', emailVerifiedAt: at },
+      { email: 'me@mimir.dev', passwordHash: null, googleId: 'google-1', emailVerifiedAt: at },
+    ]);
+  });
+
+  it('does not relink an account that already has a different Google id, and keeps its password', async () => {
+    const at = new Date('2026-12-30T12:00:00Z');
+    const owned = await users.create({ name: 'Owned', email: 'owned@mimir.dev', timezone: 'UTC', passwordHash: 'scrypt$x', emailVerifiedAt: null, googleId: 'google-old' });
+
+    expect(await users.linkGoogle(owned.id, 'google-new', at, { clearPasswordIfUnverified: true })).toBeNull();
+    expect(await users.findByGoogleId('google-old')).toMatchObject({ id: owned.id, emailVerified: false });
+    expect((await users.findCredentialsByEmail('owned@mimir.dev'))?.passwordHash).toBe('scrypt$x');
+  });
+
+  it('refuses to link a Google id another user has, changing nothing, and answers null for a missing user', async () => {
+    await users.create({ ...newUser, googleId: 'google-1' });
+    const other = await users.create({ ...newUser, email: 'other@mimir.dev' });
+
+    await expect(users.linkGoogle(other.id, 'google-1', at, { clearPasswordIfUnverified: true })).rejects.toMatchObject({
+      code: 'EMAIL_TAKEN',
+    });
+    expect(await prisma.user.findUnique({ where: { id: other.id }, select: { passwordHash: true, googleId: true, emailVerifiedAt: true } })).toEqual({
+      passwordHash: 'scrypt$x',
+      googleId: null,
+      emailVerifiedAt: null,
+    });
+    expect(await users.linkGoogle('00000000-0000-4000-8000-0000000000ff', 'google-3', at, { clearPasswordIfUnverified: true })).toBeNull();
+  });
+});
+
+describe('users_google_id migration', () => {
+  it('only adds the nullable google_id column and its unique index', () => {
+    const dir = new URL('../../prisma/migrations/', import.meta.url);
+    const name = readdirSync(dir).find((entry) => entry.endsWith('_users_google_id'));
+    expect(name).toBeDefined();
+    const sql = readFileSync(new URL(`${name}/migration.sql`, dir), 'utf8');
+    const statements = sql
+      .split(';')
+      .map((statement) => statement.replace(/--.*$/gm, '').trim())
+      .filter(Boolean);
+
+    expect(statements).toEqual([
+      expect.stringMatching(/^ALTER TABLE "users" ADD COLUMN\s+"google_id" TEXT$/),
+      'CREATE UNIQUE INDEX "users_google_id_key" ON "users"("google_id")',
+    ]);
+  });
+});
+
 describe('add_auth migration', () => {
   it('only adds a nullable column, the sessions table, its indexes, and its foreign key', () => {
     const dir = new URL('../../prisma/migrations/', import.meta.url);
@@ -293,6 +389,24 @@ describe('PrismaEmailVerificationRepository', () => {
     await prisma.user.delete({ where: { id: userId } });
 
     expect(await prisma.emailVerificationToken.count()).toBe(0);
+  });
+});
+
+describe('PrismaEmailVerificationRepository.deleteForUser', () => {
+  beforeEach(() => resetDatabase(prisma));
+  afterAll(() => prisma.$disconnect());
+
+  it('deletes every verification token of one user only', async () => {
+    const userId = (await users.create(newUser)).id;
+    const other = (await users.create({ ...newUser, email: 'other@mimir.dev' })).id;
+    const later = new Date('2026-12-02T12:00:00Z');
+    await verifications.replaceForUser(other, 'theirs', later);
+    await verifications.replaceForUser(userId, 'mine', later);
+
+    await verifications.deleteForUser(userId);
+
+    const rows = await prisma.emailVerificationToken.findMany({ select: { tokenHash: true } });
+    expect(rows.map((row) => row.tokenHash)).toEqual(['theirs']);
   });
 });
 

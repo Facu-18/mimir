@@ -13,6 +13,8 @@ function isTimeZone(zone: string): boolean {
   }
 }
 
+const timezone = z.string().trim().refine(isTimeZone, 'Time zone is not a valid IANA zone');
+
 /** Login does not check the email format: any wrong value is just invalid credentials. */
 export const loginDto = z.object({
   email: email.pipe(z.string().min(1, 'Email is required')),
@@ -29,7 +31,13 @@ export const signupDto = z.object({
   name: z.string().trim().min(1, 'Name is required').max(120),
   email: email.pipe(z.email('Email is invalid')),
   password: newPassword,
-  timezone: z.string().trim().refine(isTimeZone, 'Time zone is not a valid IANA zone').optional(),
+  timezone: timezone.optional(),
+});
+
+/** A Google ID token from Google Identity Services, plus the browser's zone for a new account. */
+export const googleSignInDto = z.object({
+  credential: z.string().min(1, 'Credential is required').max(8192),
+  timezone: timezone.optional(),
 });
 
 /** Resending never checks the email format either: every request answers the same 202. */

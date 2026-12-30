@@ -42,6 +42,7 @@ export function buildContainer(prisma: PrismaClient, env: Env) {
       accessTokenTtlMinutes: env.ACCESS_TOKEN_TTL_MINUTES,
       jwtSecret: env.JWT_SECRET,
       appUrl: env.APP_URL,
+      googleClientId: env.GOOGLE_CLIENT_ID ?? null,
       defaultTimezone: machineTimeZone(),
     },
   });

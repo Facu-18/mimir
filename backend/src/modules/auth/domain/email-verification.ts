@@ -7,4 +7,6 @@ export interface EmailVerificationRepository {
    * expired at `now`; null for an unknown, already used, or expired token.
    */
   claim(tokenHash: string, now: Date): Promise<string | null>;
+  /** Deletes every token of the user, so none of their pending links works anymore. */
+  deleteForUser(userId: string): Promise<void>;
 }

@@ -59,6 +59,13 @@ const envSchema = z
     RESEND_API_KEY: z.string().min(1).optional(),
     // The sender, for example `Mimir <no-reply@yourdomain>`; the domain must be verified in Resend.
     MAIL_FROM: z.string().min(1).optional(),
+    // OAuth client id for "Sign in with Google" (Google Identity Services). Unset or empty, Google
+    // sign-in is off; GET /api/auth/options hands it to the web, which needs no env of its own.
+    GOOGLE_CLIENT_ID: z
+      .string()
+      .trim()
+      .optional()
+      .transform((value) => (value ? value : undefined)),
     // Express "trust proxy" setting, so req.ip (used by the login rate limit) is the client behind a
     // reverse proxy: "true", "false" (the default), a hop count such as "1", or addresses/subnets
     // such as "loopback" or "10.0.0.0/8". Only enable it when a proxy you control sets X-Forwarded-For.

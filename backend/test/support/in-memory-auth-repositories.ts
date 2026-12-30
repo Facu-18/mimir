@@ -4,6 +4,7 @@ import type { PasswordResetRepository } from '../../src/modules/auth/domain/pass
 import type { NewSession, RotateResult, Session, SessionRepository } from '../../src/modules/auth/domain/session.js';
 import { EmailTakenError } from '../../src/shared/domain/errors.js';
 import type {
+  LinkGoogleOptions,
   NewUser,
   User,
   UserCredentials,
@@ -19,17 +20,23 @@ interface UserRow {
   timezone: string;
   passwordHash: string | null;
   emailVerifiedAt: Date | null;
+  googleId: string | null;
 }
 
 /** A user to seed; verified unless `emailVerified` is false. */
-export type SeedUser = Omit<User, 'emailVerified'> & { emailVerified?: boolean };
+export type SeedUser = Omit<User, 'emailVerified'> & { emailVerified?: boolean; googleId?: string | null };
 
 export class InMemoryUserRepository implements UserRepository {
   private readonly rows = new Map<string, UserRow>();
 
   /** Test seam: stores a user with a known id and an optional password hash. */
-  seed({ emailVerified = true, ...user }: SeedUser, passwordHash: string | null = null): User {
-    const row = { ...user, passwordHash, emailVerifiedAt: emailVerified ? new Date('2026-11-01T00:00:00Z') : null };
+  seed({ emailVerified = true, googleId = null, ...user }: SeedUser, passwordHash: string | null = null): User {
+    const row = {
+      ...user,
+      passwordHash,
+      googleId,
+      emailVerifiedAt: emailVerified ? new Date('2026-11-01T00:00:00Z') : null,
+    };
     this.rows.set(user.id, row);
     return toUser(row);
   }
@@ -44,9 +51,14 @@ export class InMemoryUserRepository implements UserRepository {
     return row ? { user: toUser(row), passwordHash: row.passwordHash } : null;
   }
 
-  async create(user: NewUser): Promise<User> {
-    if (this.byEmail(user.email)) throw new EmailTakenError();
-    const row = { id: randomUUID(), ...user };
+  async findByGoogleId(googleId: string): Promise<User | null> {
+    const row = this.byGoogleId(googleId);
+    return row ? toUser(row) : null;
+  }
+
+  async create({ googleId = null, ...user }: NewUser): Promise<User> {
+    if (this.byEmail(user.email) || (googleId !== null && this.byGoogleId(googleId))) throw new EmailTakenError();
+    const row = { id: randomUUID(), ...user, googleId };
     this.rows.set(row.id, row);
     return toUser(row);
   }
@@ -65,11 +77,27 @@ export class InMemoryUserRepository implements UserRepository {
     return toUser(row);
   }
 
+  async linkGoogle(id: string, googleId: string, at: Date, options: LinkGoogleOptions): Promise<User | null> {
+    const row = this.rows.get(id);
+    if (!row) return null;
+    const owner = this.byGoogleId(googleId);
+    if (owner && owner !== row) throw new EmailTakenError();
+    if (row.googleId && row.googleId !== googleId) return null;
+    if (options.clearPasswordIfUnverified && row.emailVerifiedAt === null) row.passwordHash = null;
+    row.googleId = googleId;
+    row.emailVerifiedAt ??= at;
+    return toUser(row);
+  }
+
   async markEmailVerified(id: string, at: Date): Promise<User | null> {
     const row = this.rows.get(id);
     if (!row) return null;
     row.emailVerifiedAt ??= at;
     return toUser(row);
+  }
+
+  googleIdOf(id: string): string | null | undefined {
+    return this.rows.get(id)?.googleId;
   }
 
   passwordHashOf(id: string): string | null | undefined {
@@ -86,6 +114,10 @@ export class InMemoryUserRepository implements UserRepository {
 
   private byEmail(email: string): UserRow | undefined {
     return [...this.rows.values()].find((candidate) => candidate.email === email);
+  }
+
+  private byGoogleId(googleId: string): UserRow | undefined {
+    return [...this.rows.values()].find((candidate) => candidate.googleId === googleId);
   }
 }
 
@@ -169,6 +201,10 @@ class InMemorySingleUseTokens {
     return row.expiresAt.getTime() > now.getTime() ? row.userId : null;
   }
 
+  async deleteForUser(userId: string): Promise<void> {
+    this.removeWhere((row) => row.userId === userId);
+  }
+
   protected removeWhere(predicate: (row: VerificationRow) => boolean): void {
     for (let i = this.rows.length - 1; i >= 0; i -= 1) {
       const row = this.rows[i];
@@ -179,8 +215,4 @@ class InMemorySingleUseTokens {
 
 export class InMemoryEmailVerificationRepository extends InMemorySingleUseTokens implements EmailVerificationRepository {}
 
-export class InMemoryPasswordResetRepository extends InMemorySingleUseTokens implements PasswordResetRepository {
-  async deleteForUser(userId: string): Promise<void> {
-    this.removeWhere((row) => row.userId === userId);
-  }
-}
+export class InMemoryPasswordResetRepository extends InMemorySingleUseTokens implements PasswordResetRepository {}

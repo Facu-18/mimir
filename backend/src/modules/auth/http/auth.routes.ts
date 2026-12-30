@@ -6,6 +6,7 @@ export function createAuthRouter(controller: AuthController): Router {
 
   router.get('/options', controller.options);
   router.post('/login', controller.login);
+  router.post('/google', controller.google);
   router.post('/signup', controller.signup);
   router.post('/verify-email', controller.verifyEmail);
   router.post('/resend-verification', controller.resendVerification);
