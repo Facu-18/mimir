@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LoginRateLimiter } from '../../src/modules/auth/application/login-rate-limiter.js';
 import { generateSessionToken, hashSessionToken } from '../../src/modules/auth/application/session-token.js';
 import { parseCookieHeader } from '../../src/modules/auth/http/cookies.js';
+import { buildPasswordResetEmail } from '../../src/modules/auth/application/password-reset-email.js';
 import { buildVerificationEmail } from '../../src/modules/auth/application/verification-email.js';
 import { ConsoleMailer } from '../../src/modules/auth/infrastructure/console-mailer.js';
 import { ResendMailer } from '../../src/modules/auth/infrastructure/resend-mailer.js';
@@ -201,5 +202,34 @@ describe('buildVerificationEmail', () => {
 
     expect(email.html).not.toContain('<script>');
     expect(email.html).toContain('&lt;script&gt;');
+  });
+});
+
+describe('branded emails', () => {
+  const input = { to: 'a@b.c', name: 'Ana', appUrl: 'https://mimir.example.com/', token: 'tok_EN-1' };
+  const emails = [
+    ['verification', buildVerificationEmail(input), 'Confirm my email', 'https://mimir.example.com/verify-email?token=tok_EN-1'],
+    ['password reset', buildPasswordResetEmail(input), 'Reset my password', 'https://mimir.example.com/reset-password?token=tok_EN-1'],
+  ] as const;
+
+  it.each(emails)('the %s email is a full HTML document with the Mimir logo from APP_URL', (_kind, email) => {
+    expect(email.html.startsWith('<!DOCTYPE html>')).toBe(true);
+    expect(email.html).toContain('<img src="https://mimir.example.com/email/mimir-logo.png" width="48" height="48" alt="Mimir"');
+  });
+
+  it.each(emails)('the %s email uses the app palette and a pill button to the link', (_kind, email, label, link) => {
+    // Light theme tokens: --base, --panel, --ink, --dim; the primary button is the ink pill.
+    for (const color of ['#ffffff', '#f5f5f7', '#19191d', '#63636d']) expect(email.html).toContain(color);
+    expect(email.html).toMatch(new RegExp(`<a href="` + link.replaceAll('?', '\\?') + `"[^>]*border-radius:999px[^>]*>` + label + '</a>'));
+  });
+
+  it.each(emails)('the %s email keeps a plain-text body with the link and no HTML', (_kind, email, _label, link) => {
+    expect(email.text).toContain(link);
+    expect(email.text).not.toMatch(/<[a-z]/i);
+  });
+
+  it('both emails share one layout, so only the copy differs', () => {
+    const skeleton = (html: string) => html.replace(/>[^<]*</g, '><').replace(/href="[^"]*"/g, '').replace(/<title>[^<]*/g, '');
+    expect(skeleton(emails[0][1].html)).toBe(skeleton(emails[1][1].html));
   });
 });
