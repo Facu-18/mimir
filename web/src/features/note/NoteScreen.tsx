@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { analysisApi, ideasApi, notesApi, suggestionsApi, tasksApi } from '@/lib/api/endpoints';
-import { useAiInfo, useNoteIdeas, useNoteTasks, useProjects } from '@/lib/api/hooks';
+import { useNoteIdeas, useNoteTasks, useProjects } from '@/lib/api/hooks';
 import { ApiError } from '@/lib/api/http';
 import { usePreferences } from '@/lib/preferences';
 import { queryKeys } from '@/lib/api/query-keys';
@@ -13,7 +13,7 @@ import { PagePlaceholder } from '@/features/shell/PagePlaceholder';
 import { usePageToolbar } from '@/features/shell/toolbar/toolbar-context';
 import { DEFAULT_PROJECT_EMOJI } from '@/shared/ui/emoji/Emoji';
 import { AskMimirPopover } from './AskMimirPopover';
-import { formatEdited, formatLongDay, formatTime, modelDisplayName } from './format';
+import { formatEdited, formatLongDay, formatTime } from './format';
 import { describeOutcome, type InstructResult, instructErrorMessage } from './instruct';
 import { NoteEditor, type NoteEditorHandle, type NoteSelection } from './NoteEditor';
 import styles from './NoteScreen.module.css';
@@ -162,7 +162,6 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
   // inspector lists only the tasks linked to this note.
   const tasks = useQuery({ queryKey: tasksKey, queryFn: () => tasksApi.listByProject(projectId) });
   const noteTasks = useNoteTasks(note.id);
-  const aiInfo = useAiInfo();
   const linkedTasks = useMemo(() => noteTasks.data ?? [], [noteTasks.data]);
   const linkedIds = useMemo(() => new Set(linkedTasks.map((task) => task.id)), [linkedTasks]);
   const sessionManual = useSessionManualTasks(tasks.data, linkedIds);
@@ -389,7 +388,6 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
       ),
     [linkedTasks, note.id],
   );
-  const modelName = aiInfo.data ? modelDisplayName(aiInfo.data.model) : null;
 
   const title = note.title || project?.name || 'Untitled note';
   usePageToolbar({
@@ -440,7 +438,6 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
         tasks={linkedTasks}
         manualTasks={sessionManual.manualTasks}
         isLoading={noteTasks.isPending}
-        modelName={modelName}
         highlightedIds={highlightedIds}
         focusIds={focusIds}
         onToggleComplete={(task) => {

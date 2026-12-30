@@ -20,7 +20,6 @@ export interface TasksInspectorProps {
   manualTasks: readonly Task[];
   isLoading: boolean;
   /** Display name of the model that extracts the tasks; null while unknown. */
-  modelName: string | null;
   /** Rows shown in the sunken "linked" state (just added, or changed by Ask Mimir). */
   highlightedIds: ReadonlySet<string>;
   /** When set, rows outside it fade (screen 02 while Ask Mimir shows its result). */
@@ -104,7 +103,7 @@ export function TasksInspector(props: TasksInspectorProps) {
       {hasAiTasks ? (
         <p className={styles.sub}>
           <Icon name="noteAi18" tone="current" />
-          {`Extracted by ${props.modelName ?? 'Mimir'} · review anytime`}
+          Extracted by Mimir · review anytime
         </p>
       ) : null}
 

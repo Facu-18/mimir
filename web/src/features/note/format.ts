@@ -24,12 +24,6 @@ export function formatEdited(iso: string, now: Date = new Date()): string {
   return `Edited ${day} at ${time.format(date)}`;
 }
 
-/** A model id as people say it: "claude-haiku-5-5" is "Claude Haiku"; unknown ids stay as they are. */
-export function modelDisplayName(model: string): string {
-  if (model.startsWith('claude-haiku-')) return 'Claude Haiku';
-  return model;
-}
-
 /** The note header meta: "3 tasks", "3 tasks · 1 idea", "0 tasks · 2 ideas" (no ideas part at 0). */
 export function formatNoteMeta(taskCount: number, ideaCount: number): string {
   const tasks = taskCount === 1 ? '1 task' : `${taskCount} tasks`;

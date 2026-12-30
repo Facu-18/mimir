@@ -7,6 +7,7 @@ import type { Task, TaskPriority, TaskStatus, UpdateTaskInput } from '@/lib/api/
 import { cx } from '@/shared/lib/cx';
 import { Icon } from '@/shared/ui/icon/Icon';
 import type { IconName } from '@/shared/ui/icon/icons';
+import { type Option, PopupButton } from '@/shared/ui/popup-button/PopupButton';
 import { activityOf, formatDay, relativePhrase } from './task-details';
 import styles from './TaskInspector.module.css';
 
@@ -17,6 +18,17 @@ export const STATUS_LABELS: Record<TaskStatus, string> = {
 };
 
 const PRIORITY_LABELS: Record<TaskPriority, string> = { LOW: 'Low', MEDIUM: 'Medium', HIGH: 'High' };
+
+const STATUS_OPTIONS: readonly Option<TaskStatus>[] = (Object.keys(STATUS_LABELS) as TaskStatus[]).map((value) => ({
+  value,
+  label: STATUS_LABELS[value],
+}));
+
+/** `''` stands for no priority, because a menu value cannot be null. */
+const PRIORITY_OPTIONS: readonly Option<TaskPriority | ''>[] = [
+  { value: '', label: 'None' },
+  ...(Object.keys(PRIORITY_LABELS) as TaskPriority[]).map((value) => ({ value, label: PRIORITY_LABELS[value] })),
+];
 
 export const PROJECT_LOCKED_HINT = 'Tasks can’t move to another project yet';
 
@@ -68,14 +80,9 @@ export function TaskInspector({ task, projectName, noteTitle, onUpdate, onDelete
       )}
 
       <div className={styles.form}>
-        <Field icon="checkCircle20" label="Status">
-          {(id) => (
-            <SelectControl
-              id={id}
-              value={task.status}
-              onChange={(value) => onUpdate({ status: value as TaskStatus })}
-              options={Object.entries(STATUS_LABELS)}
-            />
+        <Field icon="checkCircle20" label="Status" labelFor={false}>
+          {() => (
+            <PopupButton label="Status" value={task.status} options={STATUS_OPTIONS} onChange={(status) => onUpdate({ status })} />
           )}
         </Field>
         <Field icon="calendar20" label="Date">
@@ -104,13 +111,13 @@ export function TaskInspector({ task, projectName, noteTitle, onUpdate, onDelete
             />
           )}
         </Field>
-        <Field icon="flag16" label="Priority">
-          {(id) => (
-            <SelectControl
-              id={id}
+        <Field icon="flag16" label="Priority" labelFor={false}>
+          {() => (
+            <PopupButton
+              label="Priority"
               value={task.priority ?? ''}
-              onChange={(value) => onUpdate({ priority: value === '' ? null : (value as TaskPriority) })}
-              options={[['', 'None'], ...Object.entries(PRIORITY_LABELS)]}
+              options={PRIORITY_OPTIONS}
+              onChange={(value) => onUpdate({ priority: value === '' ? null : value })}
             />
           )}
         </Field>
@@ -188,41 +195,33 @@ function StatusRing({ status }: { status: TaskStatus }) {
   return <span className={styles.check}>{status === 'COMPLETED' && <Icon name="check16" tone="current" />}</span>;
 }
 
-function Field({ icon, label, last = false, children }: { icon: IconName; label: string; last?: boolean; children: (id: string) => ReactNode }) {
+/** A property row. `labelFor={false}` when the control names itself (a popup button is a button, not a labelable input). */
+function Field({
+  icon,
+  label,
+  last = false,
+  labelFor = true,
+  children,
+}: {
+  icon: IconName;
+  label: string;
+  last?: boolean;
+  labelFor?: boolean;
+  children: (id: string) => ReactNode;
+}) {
   const id = useId();
+  const LabelTag = labelFor ? 'label' : 'span';
   return (
     <div className={cx(styles.field, last && styles.fieldLast)}>
       <span className={styles.fieldIcon}>
         <Icon name={icon} tone="current" />
       </span>
-      <label htmlFor={id} className={styles.fieldLabel}>
+      <LabelTag htmlFor={labelFor ? id : undefined} className={styles.fieldLabel} aria-hidden={labelFor ? undefined : true}>
         {label}
-      </label>
+      </LabelTag>
       <span className={styles.fieldSpacer} />
       {children(id)}
     </div>
-  );
-}
-
-/** A native popup button (`<select>`), drawn as the design's value + chevron. */
-function SelectControl({ id, value, options, onChange }: { id: string; value: string; options: [string, string][]; onChange: (value: string) => void }) {
-  return (
-    <span className={styles.control}>
-      <select
-        id={id}
-        className={styles.select}
-        data-empty={value === '' ? 'true' : undefined}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      >
-        {options.map(([optionValue, label]) => (
-          <option key={optionValue} value={optionValue}>
-            {label}
-          </option>
-        ))}
-      </select>
-      <Icon name="chevronDown18" tone="current" className={styles.chevron} />
-    </span>
   );
 }
 

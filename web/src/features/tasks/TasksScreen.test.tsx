@@ -5,6 +5,12 @@ import { ToolbarProvider, useToolbarConfig } from '@/features/shell/toolbar/tool
 import type { Task } from '@/lib/api/types';
 import { TasksScreen } from './TasksScreen';
 
+/** Chooses an option from a task property, through the same popup menu the rest of the app uses. */
+function pick(property: string, option: string) {
+  fireEvent.click(screen.getByRole('button', { name: property }));
+  fireEvent.click(screen.getByRole('menuitemradio', { name: option }));
+}
+
 const base = { description: null, createdAt: '2026-11-18T10:00:00.000Z', updatedAt: '2026-11-18T10:00:00.000Z' };
 const projects = [
   { ...base, id: 'p1', name: 'Express QR trip', emoji: '🎟️', isFavorite: true, archivedAt: null },
@@ -237,8 +243,8 @@ describe('TasksScreen', () => {
     renderTasks();
     await openTask('Implementar viaje express con QR');
 
-    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'IN_PROGRESS' } });
-    fireEvent.change(screen.getByLabelText('Priority'), { target: { value: 'HIGH' } });
+    pick('Status', 'In progress');
+    pick('Priority', 'High');
     const notesField = screen.getByRole('textbox', { name: 'Notes' });
     fireEvent.focus(notesField);
     fireEvent.change(notesField, { target: { value: '' } });
@@ -251,7 +257,7 @@ describe('TasksScreen', () => {
         ['/api/tasks/t2', { description: null }],
       ]),
     );
-    fireEvent.change(screen.getByLabelText('Priority'), { target: { value: '' } });
+    pick('Priority', 'None');
     await waitFor(() => expect(patches().at(-1)).toEqual(['/api/tasks/t2', { priority: null }]));
   });
 
@@ -326,7 +332,7 @@ describe('TasksScreen', () => {
     expect(within(panel).queryByText(/won’t be overwritten/)).not.toBeInTheDocument();
 
     // An edit stamps manuallyEditedAt on the server, which adds "Edited by you" and the footer note.
-    fireEvent.change(screen.getByLabelText('Priority'), { target: { value: 'LOW' } });
+    pick('Priority', 'Low');
     await within(activity).findByText('Edited by you');
     expect(within(activity).getAllByRole('listitem')).toHaveLength(2);
     expect(within(panel).getByText('Edited by you · won’t be overwritten by Mimir')).toBeInTheDocument();
