@@ -1,5 +1,5 @@
 import type { PrismaClient } from '../../../shared/infrastructure/prisma.js';
-import type { ContentSave, Note, NoteRepository, SaveContentResult } from '../domain/note.js';
+import type { ContentSave, Note, NoteRepository, ResetResult, SaveContentResult } from '../domain/note.js';
 
 export class PrismaNoteRepository implements NoteRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -63,6 +63,33 @@ export class PrismaNoteRepository implements NoteRepository {
     const { count } = await this.prisma.note.updateMany({ where: { id, project: { userId } }, data: { title } });
     if (count === 0) return null;
     return this.prisma.note.findFirst({ where: { id, project: { userId } } });
+  }
+
+  reset(userId: string, id: string, save: ContentSave): Promise<ResetResult> {
+    return this.prisma.$transaction(async (tx) => {
+      // Same compare-and-set as a save. Moving the revision also makes any analysis still running
+      // on the old text end DISCARDED, because its apply re-checks the revision under a row lock.
+      const revision = save.baseRevision + 1;
+      const { count } = await tx.note.updateMany({
+        where: { id, revision: save.baseRevision, project: { userId } },
+        data: { content: save.content, revision, lastAnalyzedRevision: revision },
+      });
+      if (count === 0) {
+        const current = await tx.note.findFirst({ where: { id, project: { userId } }, select: { revision: true } });
+        return current ? { status: 'conflict', currentRevision: current.revision } : { status: 'not_found' };
+      }
+      await tx.noteRevision.create({ data: { noteId: id, revision, contentHash: save.contentHash } });
+
+      // Deleting a task cascades to its links and suggestions; the idea it became keeps no pointer.
+      const { count: deletedTasks } = await tx.task.deleteMany({
+        where: { noteLinks: { some: { noteId: id }, every: { noteId: id } } },
+      });
+      await tx.noteTaskLink.deleteMany({ where: { noteId: id } });
+      await tx.taskSuggestion.deleteMany({ where: { noteId: id } });
+      await tx.idea.deleteMany({ where: { noteId: id } });
+      const note = await tx.note.findUniqueOrThrow({ where: { id } });
+      return { status: 'reset', note, deletedTasks };
+    });
   }
 
   async delete(userId: string, id: string): Promise<boolean> {

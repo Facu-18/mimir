@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ContextTask } from '../domain/analysis.js';
-import { findSpans, locateSelection, selectInstructionScope } from './instruction-scope.js';
+import { findSpans, locateSelection, rewriteExcerpts, selectInstructionScope } from './instruction-scope.js';
 
 const base = {
   description: null,
@@ -88,5 +88,40 @@ describe('locateSelection', () => {
 describe('findSpans', () => {
   it('ignores case', () => {
     expect(findSpans('El Jueves', 'el jueves')).toEqual([[0, 9]]);
+  });
+});
+
+describe('rewriteExcerpts', () => {
+  const note = 'Lista. El dia jueves debo limpiar la pc. Fin.';
+
+  it('gives a task whose excerpt is the selection the rewritten text', () => {
+    const selection = 'El dia jueves debo limpiar la pc';
+    const span = locateSelection(note, selection)[0]!;
+
+    expect(rewriteExcerpts(note, span, 'El dia miércoles debo limpiar la pc', [linked('pc', selection)])).toEqual([
+      { taskId: 'pc', sourceExcerpt: 'El dia miércoles debo limpiar la pc' },
+    ]);
+  });
+
+  it('keeps the rest of a longer excerpt when only part of it was selected', () => {
+    const span = locateSelection(note, 'jueves')[0]!;
+
+    expect(rewriteExcerpts(note, span, 'miércoles', [linked('pc', 'El dia jueves debo limpiar la pc')])).toEqual([
+      { taskId: 'pc', sourceExcerpt: 'El dia miércoles debo limpiar la pc' },
+    ]);
+  });
+
+  it('covers both texts when the selection reaches past the excerpt', () => {
+    const span = locateSelection(note, 'Lista. El dia jueves')[0]!;
+
+    expect(rewriteExcerpts(note, span, 'Lista. El dia miércoles', [linked('pc', 'jueves debo limpiar la pc')])).toEqual([
+      { taskId: 'pc', sourceExcerpt: 'Lista. El dia miércoles debo limpiar la pc' },
+    ]);
+  });
+
+  it('leaves out tasks whose excerpt is not where the selection is', () => {
+    const span = locateSelection(note, 'Fin.')[0]!;
+
+    expect(rewriteExcerpts(note, span, 'Listo.', [linked('pc', 'El dia jueves debo limpiar la pc')])).toEqual([]);
   });
 });

@@ -15,7 +15,7 @@ import { DEFAULT_PROJECT_EMOJI } from '@/shared/ui/emoji/Emoji';
 import { AskMimirPopover } from './AskMimirPopover';
 import { formatEdited, formatLongDay, formatTime, modelDisplayName } from './format';
 import { describeOutcome, type InstructResult, instructErrorMessage } from './instruct';
-import { NoteEditor, type NoteSelection } from './NoteEditor';
+import { NoteEditor, type NoteEditorHandle, type NoteSelection } from './NoteEditor';
 import styles from './NoteScreen.module.css';
 import { TasksInspector } from './TasksInspector';
 import { FRESH_HIGHLIGHT_MS, type AnalysisState, useNoteAnalysis } from './use-note-analysis';
@@ -305,6 +305,7 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
 
   /* Ask Mimir */
   const [ask, setAsk] = useState<NoteSelection | null>(null);
+  const editorRef = useRef<NoteEditorHandle | null>(null);
   const [askPhase, setAskPhase] = useState<'ask' | 'pending' | 'result' | null>(null);
   const [focusIds, setFocusIds] = useState<ReadonlySet<string> | null>(null);
 
@@ -338,7 +339,10 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
           ]);
           if (outcome.scope.length > 0) setFocusIds(new Set(outcome.scope));
         }
-        return describeOutcome(outcome, queryClient.getQueryData<Task[]>(tasksKey) ?? []);
+        // The corrected fragment goes in as an ordinary edit: autosaved, and undone with Ctrl/⌘+Z.
+        const rewrite = outcome.status === 'applied' ? outcome.selectionRewrite : null;
+        const noteCorrected = rewrite ? (editorRef.current?.replaceText(selection.start, selection.text, rewrite) ?? false) : false;
+        return describeOutcome(outcome, queryClient.getQueryData<Task[]>(tasksKey) ?? [], noteCorrected);
       } catch (error) {
         return { kind: 'message', tone: 'error', message: instructErrorMessage(error) };
       } finally {
@@ -348,6 +352,29 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
     },
     [save, analysis, note.id, queryClient, suggestionsKey, tasksKey],
   );
+
+  /* Start over: a blank note without the tasks it produced */
+  const startOver = useCallback(async () => {
+    holdAnalysisRef.current = true;
+    try {
+      const saved = await save();
+      if (!saved.ok) return;
+      await analysis.whenIdle();
+      const reset = await notesApi.reset(note.id, { baseRevision: saved.revision });
+      autosave.adopt(reset);
+      queryClient.setQueryData<Note[]>(notesKey, (list) => list?.map((item) => (item.id === reset.id ? { ...item, ...reset } : item)));
+      closeAsk();
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.tasks.all }),
+        queryClient.invalidateQueries({ queryKey: suggestionsKey }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.ideas.ofNote(note.id) }),
+      ]);
+    } catch {
+      // The note and its tasks are unchanged; the save state already shows a failed save.
+    } finally {
+      holdAnalysisRef.current = false;
+    }
+  }, [save, analysis, note.id, autosave, queryClient, notesKey, suggestionsKey, closeAsk]);
 
   /* Derived view state */
   const highlightedIds = useMemo(
@@ -394,6 +421,8 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
             setAsk(selection);
           }}
           autocorrect={preferences.autocorrect}
+          editorRef={editorRef}
+          onStartOver={() => void startOver()}
           popover={
             ask ? (
               <AskMimirPopover

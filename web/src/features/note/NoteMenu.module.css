@@ -1,0 +1,87 @@
+.root {
+  position: relative;
+  display: flex;
+}
+
+.trigger {
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  display: flex;
+  border-radius: var(--radius-full);
+  color: var(--soft);
+}
+
+.trigger:hover {
+  background: var(--tile);
+  color: var(--ink);
+}
+
+/* A macOS menu on the v3 tokens: a `tile` surface with a `line` border. */
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 168px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--tile);
+  box-shadow: var(--elevation-lift);
+  transform-origin: top right;
+}
+
+.item {
+  padding: 6px 12px;
+  border-radius: 10px;
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 15px;
+  line-height: 20px;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.item:hover,
+.item:focus-visible {
+  background: var(--active);
+  outline: none;
+}
+
+.separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line);
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 220px;
+  padding: 6px 6px 2px;
+  color: var(--text-secondary);
+}
+
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+
+.trigger {
+  border-radius: var(--radius-control);
+}
+
+.confirm p {
+  white-space: normal;
+}
+
+/* The one destructive action: it deletes tasks too. */
+.danger {
+  color: var(--primitive-status-danger);
+}

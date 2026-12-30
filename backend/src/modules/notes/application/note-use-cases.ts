@@ -71,6 +71,28 @@ export class SaveNoteContent {
   }
 }
 
+export interface ResetNoteOutcome {
+  note: Note;
+  deletedTasks: number;
+}
+
+/** "Start over": the note goes blank and the tasks, ideas and suggestions it produced go away. */
+export class ResetNote {
+  constructor(private readonly notes: NoteRepository) {}
+
+  async execute(userId: string, id: string, baseRevision: number): Promise<ResetNoteOutcome> {
+    const result = await this.notes.reset(userId, id, { baseRevision, content: '', contentHash: hashContent('') });
+    switch (result.status) {
+      case 'reset':
+        return { note: result.note, deletedTasks: result.deletedTasks };
+      case 'conflict':
+        throw new RevisionConflictError('Note', id, result.currentRevision);
+      case 'not_found':
+        throw new NotFoundError('Note', id);
+    }
+  }
+}
+
 export class DeleteNote {
   constructor(private readonly notes: NoteRepository) {}
 
@@ -86,6 +108,7 @@ export interface NoteUseCases {
   saveContent: SaveNoteContent;
   rename: RenameNote;
   delete: DeleteNote;
+  reset: ResetNote;
 }
 
 export function createNoteUseCases(notes: NoteRepository): NoteUseCases {
@@ -96,5 +119,6 @@ export function createNoteUseCases(notes: NoteRepository): NoteUseCases {
     saveContent: new SaveNoteContent(notes),
     rename: new RenameNote(notes),
     delete: new DeleteNote(notes),
+    reset: new ResetNote(notes),
   };
 }

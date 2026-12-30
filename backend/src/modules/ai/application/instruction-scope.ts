@@ -45,3 +45,32 @@ export function locateSelection(noteContent: string, selection: string, start?: 
   if (start === undefined) return findSpans(noteContent, selection);
   return noteContent.slice(start, start + selection.length) === selection ? [[start, start + selection.length]] : [];
 }
+
+/** A linked task's new source excerpt after the selected text was rewritten. */
+export interface ExcerptRewrite {
+  taskId: string;
+  sourceExcerpt: string;
+}
+
+/**
+ * The excerpts of the tasks at the selection once `rewrite` replaces the selected text, so a
+ * corrected fragment ("jueves" → "miércoles") keeps its task linked and in scope. Each new
+ * excerpt is the text of the rewritten note over the union of the old excerpt and the selection.
+ */
+export function rewriteExcerpts(
+  noteContent: string,
+  [selStart, selEnd]: Span,
+  rewrite: string,
+  linkedTasks: ContextTask[],
+): ExcerptRewrite[] {
+  const rewritten = noteContent.slice(0, selStart) + rewrite + noteContent.slice(selEnd);
+  const shift = rewrite.length - (selEnd - selStart);
+  return linkedTasks.flatMap((task) => {
+    if (task.sourceExcerpt === null) return [];
+    const excerpt = findSpans(noteContent, task.sourceExcerpt.trim()).find((span) => intersects(span, [selStart, selEnd]));
+    if (!excerpt) return [];
+    const start = Math.min(excerpt[0], selStart);
+    const end = Math.max(excerpt[1], selEnd) + shift;
+    return [{ taskId: task.id, sourceExcerpt: rewritten.slice(start, end) }];
+  });
+}

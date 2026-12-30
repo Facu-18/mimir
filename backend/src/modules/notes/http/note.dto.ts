@@ -27,6 +27,10 @@ export const saveNoteContentDto = z.object({
   baseRevision: z.number().int().min(0, 'baseRevision must be 0 or greater'),
 });
 
+export const resetNoteDto = z.object({
+  baseRevision: z.number().int().min(0, 'baseRevision must be 0 or greater'),
+});
+
 export const projectNotesParamsDto = z.object({ projectId: z.uuid('Project id must be a UUID') });
 export const noteParamsDto = z.object({ id: z.uuid('Note id must be a UUID') });
 

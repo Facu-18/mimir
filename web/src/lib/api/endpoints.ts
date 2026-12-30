@@ -2,6 +2,7 @@ import { request } from './http';
 import type {
   AiInfo,
   AnalysisOutcome,
+  AuthOptions,
   AuthResponse,
   CreateNoteInput,
   CreateProjectInput,
@@ -18,6 +19,9 @@ import type {
   Note,
   Project,
   SaveNoteContentInput,
+  SignupInput,
+  SignupResponse,
+  ResetNote,
   SavedNote,
   Suggestion,
   SuggestionStatus,
@@ -50,6 +54,9 @@ export const notesApi = {
     request<Note>(`/notes/${id(noteId)}`, { method: 'PATCH', body: { title } }),
   saveContent: (noteId: string, input: SaveNoteContentInput) =>
     request<SavedNote>(`/notes/${id(noteId)}/content`, { method: 'PUT', body: input }),
+  /** "Start over": empties the note and deletes the tasks, ideas and suggestions it produced. */
+  reset: (noteId: string, input: { baseRevision: number }) =>
+    request<ResetNote>(`/notes/${id(noteId)}/reset`, { method: 'POST', body: input }),
   remove: (noteId: string) => request<void>(`/notes/${id(noteId)}`, { method: 'DELETE' }),
   /** Only the tasks linked to this note, each with its links. */
   tasks: (noteId: string) => request<ListResponse<Task>>(`/notes/${id(noteId)}/tasks`).then(unwrap),
@@ -101,10 +108,21 @@ export const ideasApi = {
 };
 
 export const authApi = {
-  /** 401 INVALID_CREDENTIALS for a wrong email or password, 429 TOO_MANY_ATTEMPTS when rate limited. */
+  /**
+   * 401 INVALID_CREDENTIALS for a wrong email or password, 403 EMAIL_NOT_VERIFIED for a right
+   * password on an unconfirmed account, 429 TOO_MANY_ATTEMPTS when rate limited.
+   */
   login: (input: LoginInput) => request<AuthResponse>('/auth/login', { method: 'POST', body: input }),
-  /** 204; the server deletes the session and clears the httpOnly cookie. */
+  /** 204; the server deletes the refresh token family and clears both httpOnly cookies. */
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
-  /** The signed-in user, or 401 UNAUTHENTICATED. The web never reads the cookie itself. */
+  /** The signed-in user, or 401 UNAUTHENTICATED. The web never reads the cookies itself. */
   me: () => request<AuthResponse>('/auth/me'),
+  /** 201 with no session; 403 SIGNUP_DISABLED, 409 EMAIL_TAKEN, 400 VALIDATION_ERROR with field details. */
+  signup: (input: SignupInput) => request<SignupResponse>('/auth/signup', { method: 'POST', body: input }),
+  /** Signs the user in (sets the cookies); 400 INVALID_VERIFICATION_TOKEN when unknown, used or expired. */
+  verifyEmail: (token: string) => request<AuthResponse>('/auth/verify-email', { method: 'POST', body: { token } }),
+  /** Always 202 with no body, whether or not the account exists (no account enumeration). */
+  resendVerification: (email: string) =>
+    request<void>('/auth/resend-verification', { method: 'POST', body: { email } }),
+  options: () => request<AuthOptions>('/auth/options'),
 };

@@ -2,7 +2,10 @@ import { NotFoundError, RevisionConflictError, SelectionNotFoundError } from '..
 import type { AnalysisRepository } from '../domain/analysis.js';
 import { buildInstructionPrompt, formatReferenceDateTime, formatUpcomingCalendar, toPromptTask } from './analysis-prompt.js';
 import type { AnalysisRunner, NoteLocks } from './analysis-runner.js';
-import { locateSelection, selectInstructionScope } from './instruction-scope.js';
+import { locateSelection, rewriteExcerpts, selectInstructionScope } from './instruction-scope.js';
+
+/** A corrected fragment longer than this is not a correction of the selection; it is ignored. */
+const MAX_REWRITE_LENGTH = 5000;
 
 export interface InstructionRequest {
   selection: string;
@@ -24,6 +27,12 @@ export type InstructionOutcome =
       created: number;
       updated: number;
       suggested: number;
+      /**
+       * The selected text rewritten with the correction the instruction asked for ("era el
+       * miércoles"), for the client to write into the note; null when the text stays as it is.
+       * The scoped tasks are already relinked to it.
+       */
+      selectionRewrite: string | null;
     };
 
 /** Contextual instruction on selected text (README §3, §4.6): changes only the tasks of that fragment. */
@@ -58,7 +67,16 @@ export class InstructNote {
     });
 
     const scope = new Set(scoped.map((task) => task.id));
-    const outcome = await this.runner.run(context, 'CONTEXTUAL', prompt, { instructionScope: scope });
+    // Rewriting needs one exact place for the selection; with several matches the text stays.
+    const span = selected.length === 1 ? selected[0] : undefined;
+    const relinkSelection = (rewrite: string) => {
+      if (!span || rewrite.trim().length === 0 || rewrite === request.selection || rewrite.length > MAX_REWRITE_LENGTH) return null;
+      return rewriteExcerpts(note.content, span, rewrite, scoped);
+    };
+    const outcome = await this.runner.run(context, 'CONTEXTUAL', prompt, { instructionScope: scope }, {
+      instruction: request.instruction,
+      relinkSelection,
+    });
 
     if (outcome.status === 'stale') return { status: 'discarded', runId: outcome.runId, revision: note.revision };
     return {
@@ -69,6 +87,7 @@ export class InstructNote {
       created: outcome.created,
       updated: outcome.updated,
       suggested: outcome.suggested,
+      selectionRewrite: outcome.selectionRewrite,
     };
   }
 }

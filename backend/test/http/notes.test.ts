@@ -246,4 +246,33 @@ describe('Notes API', () => {
       expect((await request(app).delete(`/api/notes/${MISSING_ID}`)).status).toBe(404);
     });
   });
+
+  describe("POST /api/notes/:id/reset", () => {
+    it("empties the note as a new revision and reports the deleted tasks", async () => {
+      const note = await createNote("El jueves limpiar la pc");
+
+      const res = await request(app).post(`/api/notes/${note.id}/reset`).send({ baseRevision: 1 });
+
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ id: note.id, content: "", revision: 2, lastAnalyzedRevision: 2, deletedTasks: 0 });
+      expect(repository.revisions.at(-1)).toEqual({ noteId: note.id, revision: 2, contentHash: hashContent("") });
+    });
+
+    it("rejects a stale revision with 409 and changes nothing", async () => {
+      const note = await createNote("v1");
+      await request(app).put(`/api/notes/${note.id}/content`).send({ content: "v2", baseRevision: 1 });
+
+      const stale = await request(app).post(`/api/notes/${note.id}/reset`).send({ baseRevision: 1 });
+
+      expect(stale.status).toBe(409);
+      expect(stale.body.error).toMatchObject({ code: "REVISION_CONFLICT", details: { currentRevision: 2 } });
+      expect((await request(app).get(`/api/notes/${note.id}`)).body.content).toBe("v2");
+    });
+
+    it("validates baseRevision and answers 404 for a missing note", async () => {
+      const note = await createNote("v1");
+      expect((await request(app).post(`/api/notes/${note.id}/reset`).send({})).status).toBe(400);
+      expect((await request(app).post(`/api/notes/${MISSING_ID}/reset`).send({ baseRevision: 1 })).status).toBe(404);
+    });
+  });
 });

@@ -24,6 +24,11 @@ export type SaveContentResult =
   | { status: 'conflict'; currentRevision: number }
   | { status: 'not_found' };
 
+export type ResetResult =
+  | { status: 'reset'; note: Note; deletedTasks: number }
+  | { status: 'conflict'; currentRevision: number }
+  | { status: 'not_found' };
+
 /** Port implemented by infrastructure. Every lookup is scoped to the project's owner. */
 export interface NoteRepository {
   projectExists(userId: string, projectId: string): Promise<boolean>;
@@ -46,4 +51,10 @@ export interface NoteRepository {
    */
   rename(userId: string, id: string, title: string | null): Promise<Note | null>;
   delete(userId: string, id: string): Promise<boolean>;
+  /**
+   * Starts the note over, atomically and only from `baseRevision`: writes the (empty) content as a
+   * new revision already marked analyzed, and deletes what came from the note: the tasks no other
+   * note links, its remaining links, ideas, and suggestions. Tasks no note links are left alone.
+   */
+  reset(userId: string, id: string, save: ContentSave): Promise<ResetResult>;
 }

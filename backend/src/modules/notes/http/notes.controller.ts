@@ -6,6 +6,7 @@ import {
   createNoteDto,
   noteParamsDto,
   projectNotesParamsDto,
+  resetNoteDto,
   renameNoteDto,
   saveNoteContentDto,
   toNoteResponse,
@@ -45,6 +46,14 @@ export class NotesController {
     const { title } = parseDto(renameNoteDto, req.body ?? {});
     const note = await this.useCases.rename.execute(getUserId(res), id, title);
     res.json(toNoteResponse(note));
+  };
+
+  /** "Start over": a blank note and none of the tasks it produced. */
+  reset = async (req: Request, res: Response): Promise<void> => {
+    const { id } = parseDto(noteParamsDto, req.params);
+    const { baseRevision } = parseDto(resetNoteDto, req.body ?? {});
+    const { note, deletedTasks } = await this.useCases.reset.execute(getUserId(res), id, baseRevision);
+    res.json({ ...toNoteResponse(note), deletedTasks });
   };
 
   delete = async (req: Request, res: Response): Promise<void> => {

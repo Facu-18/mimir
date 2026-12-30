@@ -148,6 +148,13 @@ export class PrismaAnalysisRepository implements AnalysisRepository {
         }
         // No longer linked to this note: the note's text says nothing about it anymore, so drop it.
       }
+      // The instruction corrected the selected text: point its tasks at the corrected wording.
+      for (const relink of plan.relinks ?? []) {
+        await tx.noteTaskLink.updateMany({
+          where: { noteId, taskId: relink.taskId },
+          data: { sourceExcerpt: relink.sourceExcerpt },
+        });
+      }
 
       if (suggestions.length > 0) {
         await tx.taskSuggestion.createMany({

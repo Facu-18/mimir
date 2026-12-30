@@ -1,6 +1,6 @@
 import { AiUnavailableError, AnalysisInProgressError } from '../../../shared/domain/errors.js';
 import { type AiProvider, AiProviderError, type AnalysisPrompt, type ProviderUsage } from '../domain/ai-provider.js';
-import type { AnalysisContext, AnalysisRepository, ApplyOutcome, RunMetrics, RunStart } from '../domain/analysis.js';
+import type { AnalysisContext, AnalysisRepository, ApplyOutcome, PlannedRelink, RunMetrics, RunStart } from '../domain/analysis.js';
 import { aiOperationsSchema } from './ai-operations.js';
 import { type ReconcileOptions, reconcile } from './reconcile.js';
 import { correctRelativeDates, localDate } from './weekday-guard.js';
@@ -23,7 +23,23 @@ export class NoteLocks {
   }
 }
 
-export type RunOutcome = ApplyOutcome & { runId: string };
+export type RunOutcome = ApplyOutcome & {
+  runId: string;
+  /** The corrected selection the model returned and `relinkSelection` accepted; null otherwise. */
+  selectionRewrite: string | null;
+};
+
+/**
+ * Turns the model's corrected selection into new task excerpts, or returns null to reject it
+ * (empty, unchanged, or too long). Only a contextual instruction passes one.
+ */
+export type RelinkSelection = (rewrite: string) => PlannedRelink[] | null;
+
+/** What a contextual instruction adds to a run: the user's words and how to relink a rewrite. */
+export interface InstructionRun {
+  instruction: string;
+  relinkSelection: RelinkSelection;
+}
 
 /** Shared pipeline: log the run, call the provider, validate, reconcile, and apply. */
 export class AnalysisRunner {
@@ -38,6 +54,7 @@ export class AnalysisRunner {
     mode: RunStart['mode'],
     prompt: AnalysisPrompt,
     options: ReconcileOptions = {},
+    instruction?: InstructionRun,
   ): Promise<RunOutcome> {
     const { note } = context;
     const runId = await this.analyses.startRun({
@@ -68,14 +85,18 @@ export class AnalysisRunner {
       throw new AiUnavailableError('AI analysis failed: the model returned an invalid result', { runId });
     }
 
-    const plan = reconcile(
-      correctRelativeDates(parsed.data.operations, localDate(note.editedAt, context.timezone)),
-      context,
-      options,
-    );
+    const rewrite = parsed.data.selectionRewrite ?? null;
+    const relinks = rewrite !== null && instruction ? instruction.relinkSelection(rewrite) : null;
+    const selectionRewrite = relinks ? rewrite : null;
+    const operations = correctRelativeDates(parsed.data.operations, localDate(note.editedAt, context.timezone), {
+      noteContent: note.content,
+      ...(instruction && { instruction: instruction.instruction, rewrite: selectionRewrite }),
+    });
+    const plan = reconcile(operations, context, options);
+    if (relinks) plan.relinks = relinks;
     try {
       const outcome = await this.analyses.apply(runId, note.id, note.projectId, note.revision, plan, this.metrics(started, usage));
-      return { ...outcome, runId };
+      return { ...outcome, runId, selectionRewrite };
     } catch (error) {
       // The transaction rolled back, so nothing was applied; never leave the run PENDING.
       await this.analyses.failRun(runId, 'Applying the analysis failed', this.metrics(started, usage));

@@ -49,6 +49,7 @@ Rules:
 - sourceExcerpt must be the exact text from the note that the task comes from, keeping the original wording of relative dates.
 - Never create a task that duplicates an existing one, linked or not. Prefer "update" or no operation.
 - When the note adds or changes a date, time, or detail of a task already listed as linked, send "update" with that task's id, never a new "create".
+- A linked task whose sourceExcerpt no longer appears word for word in the note was edited by the person (for example "jueves" became "miércoles"). Find its new wording and send "update" with that new text as sourceExcerpt and every field the edit changed, such as the new dueDate.
 - Never send both a task and an idea for the same text. Never repeat a listed idea.
 - Use only task ids that appear in the context. Do not change task status.
 - If the note contains no actionable tasks and nothing changed, return an empty operations list.`;
@@ -89,8 +90,12 @@ Return operations that carry out the instruction and nothing else:
 - "unlink": a task in scope that the instruction says is not a task (for example "this is only an idea").
 - "review": the instruction is ambiguous or cannot be done; explain why in reason.
 
+Also return selectionRewrite:
+- When the instruction says the fragment itself is wrong (for example "I got it wrong, it was Wednesday" or "the name is Pedro, not Juan"), the whole selected fragment rewritten with that correction. Change only the words the correction needs and keep every other character exactly as written: wording, accents, punctuation, Markdown and line breaks.
+- Otherwise null: when the instruction only adds or changes task details the fragment does not state (a description, a priority, a time it never mentions), or asks to split, unlink or review.
+
 Rules:
-- Touch only the tasks listed as in scope. Never change other tasks or the note.
+- Touch only the tasks listed as in scope. Never change other tasks. Change the note only through selectionRewrite.
 - Never invent information. If neither the fragment nor the instruction states a value, use null. For a missing date, look for it in the fragment, resolved against the reference date and time zone by looking it up in the calendar given (never compute a weekday yourself); if there is none, return "review".
 - Output dueDate as YYYY-MM-DD and dueTime as 24-hour HH:mm. Do not change task status.
 - sourceExcerpt must be text from the selected fragment.`;

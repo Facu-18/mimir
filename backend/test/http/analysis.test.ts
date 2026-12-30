@@ -15,7 +15,10 @@ class StubAnalysisRepository implements AnalysisRepository {
   async loadContext() {
     return this.context;
   }
-  async markAnalyzed() {}
+  readonly marked: number[] = [];
+  async markAnalyzed(_noteId: string, revision: number) {
+    this.marked.push(revision);
+  }
   async startRun() {
     return 'run-1';
   }
@@ -69,6 +72,16 @@ describe('POST /api/notes/:id/analyze', () => {
     expect(provider.prompts).toHaveLength(0);
   });
 
+  it('skips a note that was cleared, so its tasks get no unlink suggestions', async () => {
+    repository.context = { ...contextAt(3), note: { ...contextAt(3).note, content: '  \n\n ' } };
+
+    const res = await request(app).post(`/api/notes/${NOTE_ID}/analyze`);
+
+    expect(res.body).toEqual({ status: 'skipped', reason: 'empty', revision: 3 });
+    expect(provider.prompts).toHaveLength(0);
+    expect(repository.marked).toEqual([3]);
+  });
+
   it('answers 502 with the run id when the provider fails', async () => {
     repository.context = contextAt(1);
     provider.fail('Anthropic API error 401: invalid x-api-key');
@@ -94,7 +107,16 @@ describe('POST /api/notes/:id/analyze', () => {
       const res = await request(app).post(`/api/notes/${NOTE_ID}/instruct`).send(body);
 
       expect(res.status).toBe(200);
-      expect(res.body).toEqual({ status: 'applied', runId: 'run-1', revision: 1, scope: [], created: 1, updated: 0, suggested: 0 });
+      expect(res.body).toEqual({
+        status: 'applied',
+        runId: 'run-1',
+        revision: 1,
+        scope: [],
+        created: 1,
+        updated: 0,
+        suggested: 0,
+        selectionRewrite: null,
+      });
       expect(provider.prompts[0]?.user).toContain('<instruction>\nPonele fecha\n</instruction>');
     });
 
