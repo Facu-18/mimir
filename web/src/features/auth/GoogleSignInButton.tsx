@@ -1,61 +1,85 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
-import { loadGoogleIdentity } from './google-identity';
-import { useColorScheme } from '@/lib/use-color-scheme';
+import { useEffect, useRef, useState } from 'react';
+import { Button } from '@/shared/ui/button/Button';
+import { type GoogleAccountsOAuth2, loadedGoogleOAuth2, loadGoogleOAuth2 } from './google-identity';
 import styles from './LoginScreen.module.css';
 
-/** Google caps the button width at 400px. */
-const MAX_WIDTH = 400;
-/** The form's content width at the card's full size, for when the container cannot be measured. */
-const FALLBACK_WIDTH = 336;
+/** OpenID scopes: enough for the backend to read the verified email, name and Google id. */
+const SCOPE = 'openid email profile';
 
 interface GoogleSignInButtonProps {
   clientId: string;
-  /** Called with the Google ID token after the user picks an account. */
-  onCredential: (credential: string) => void;
+  /** The access token is being exchanged for a Mimir session. */
+  pending: boolean;
+  /** Called with the Google access token after the user picks an account and consents. */
+  onAccessToken: (accessToken: string) => void;
+  /** The GIS script could not load when the user clicked. */
+  onLoadError: () => void;
 }
 
 /**
- * The official "Continue with Google" button, rendered by Google Identity Services into this
- * container (popup flow). The script loads once per page; when it cannot load, nothing shows.
+ * Mimir's own "Continue with Google" pill. A click opens Google's popup through the GIS token
+ * client; a closed popup or a denied consent just re-enables the button. The script starts loading
+ * on mount, so a click usually opens the popup within the same user gesture (no popup blocker).
  */
-export function GoogleSignInButton({ clientId, onCredential }: GoogleSignInButtonProps) {
-  const container = useRef<HTMLDivElement>(null);
-  const latestOnCredential = useRef(onCredential);
-  const scheme = useColorScheme();
+export function GoogleSignInButton({ clientId, pending, onAccessToken, onLoadError }: GoogleSignInButtonProps) {
+  const [waiting, setWaiting] = useState(false);
+  const mounted = useRef(true);
 
   useEffect(() => {
-    latestOnCredential.current = onCredential;
-  }, [onCredential]);
-
-  useEffect(() => {
-    let active = true;
-    loadGoogleIdentity()
-      .then((api) => {
-        const parent = container.current;
-        if (!active || !parent) return;
-        api.initialize({
-          client_id: clientId,
-          callback: (response) => latestOnCredential.current(response.credential),
-          ux_mode: 'popup',
-        });
-        api.renderButton(parent, {
-          type: 'standard',
-          theme: scheme === 'dark' ? 'filled_black' : 'outline',
-          size: 'large',
-          text: 'continue_with',
-          shape: 'pill',
-          width: Math.min(MAX_WIDTH, Math.round(parent.clientWidth) || FALLBACK_WIDTH),
-        });
-      })
-      .catch(() => {
-        // No Google button; password login still works.
-      });
+    mounted.current = true;
+    loadGoogleOAuth2().catch(() => {
+      // Reported on click; password login still works.
+    });
     return () => {
-      active = false;
+      mounted.current = false;
     };
-  }, [clientId, scheme]);
+  }, []);
 
-  return <div ref={container} className={styles.googleButton} data-testid="google-sign-in" />;
+  const done = () => {
+    if (mounted.current) setWaiting(false);
+  };
+
+  const open = (api: GoogleAccountsOAuth2) => {
+    const client = api.initTokenClient({
+      client_id: clientId,
+      scope: SCOPE,
+      callback: (response) => {
+        done();
+        if (response.error || !response.access_token) return;
+        onAccessToken(response.access_token);
+      },
+      error_callback: done,
+    });
+    client.requestAccessToken();
+  };
+
+  const onClick = () => {
+    setWaiting(true);
+    const ready = loadedGoogleOAuth2();
+    if (ready) {
+      open(ready);
+      return;
+    }
+    loadGoogleOAuth2().then(open, () => {
+      done();
+      onLoadError();
+    });
+  };
+
+  const busy = waiting || pending;
+  return (
+    <Button
+      variant="secondary"
+      size="large"
+      className={styles.googleButton}
+      icon={<img src="/icons/google.svg" width={20} height={20} alt="" />}
+      disabled={busy}
+      aria-busy={busy || undefined}
+      onClick={onClick}
+    >
+      Continue with Google
+    </Button>
+  );
 }

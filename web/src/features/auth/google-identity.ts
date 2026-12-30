@@ -1,36 +1,43 @@
 /**
- * The small part of Google Identity Services (`google.accounts.id`) the sign-in button uses,
- * typed from https://developers.google.com/identity/gsi/web/reference/js-reference.
+ * The small part of the Google Identity Services token model (`google.accounts.oauth2`) the
+ * sign-in button uses, typed from https://developers.google.com/identity/oauth2/web/reference/js-reference.
  */
-export interface GoogleCredentialResponse {
-  /** The Google ID token (a JWT) the backend verifies. */
-  credential: string;
+export interface GoogleTokenResponse {
+  /** The access token of a successful response; the backend verifies it with Google. */
+  access_token?: string;
+  expires_in?: number;
+  scope?: string;
+  token_type?: string;
+  /** An OAuth error code, such as `access_denied`. */
+  error?: string;
+  error_description?: string;
 }
 
-export interface GoogleIdConfiguration {
+export interface GoogleTokenClientError {
+  /** `popup_failed_to_open`, `popup_closed`, or `unknown`. */
+  type: string;
+}
+
+export interface GoogleTokenClientConfig {
   client_id: string;
-  callback: (response: GoogleCredentialResponse) => void;
-  ux_mode?: 'popup' | 'redirect';
+  /** Space-delimited scopes. */
+  scope: string;
+  callback: (response: GoogleTokenResponse) => void;
+  /** Non-OAuth errors: the popup failed to open or was closed before a response. */
+  error_callback?: (error: GoogleTokenClientError) => void;
 }
 
-export interface GoogleButtonConfiguration {
-  type: 'standard' | 'icon';
-  theme?: 'outline' | 'filled_blue' | 'filled_black';
-  size?: 'small' | 'medium' | 'large';
-  text?: 'signin_with' | 'signup_with' | 'continue_with' | 'signin';
-  shape?: 'rectangular' | 'pill' | 'circle' | 'square';
-  /** In pixels; Google caps it at 400. */
-  width?: number;
+export interface GoogleTokenClient {
+  requestAccessToken: () => void;
 }
 
-export interface GoogleAccountsId {
-  initialize: (config: GoogleIdConfiguration) => void;
-  renderButton: (parent: HTMLElement, options: GoogleButtonConfiguration) => void;
+export interface GoogleAccountsOAuth2 {
+  initTokenClient: (config: GoogleTokenClientConfig) => GoogleTokenClient;
 }
 
 declare global {
   interface Window {
-    google?: { accounts?: { id?: GoogleAccountsId } };
+    google?: { accounts?: { oauth2?: GoogleAccountsOAuth2 } };
   }
 }
 
@@ -50,18 +57,19 @@ function injectScript(): Promise<void> {
   });
 }
 
-const loadedApi = () => window.google?.accounts?.id;
+/** `google.accounts.oauth2` when the script already loaded, else undefined. */
+export const loadedGoogleOAuth2 = (): GoogleAccountsOAuth2 | undefined => window.google?.accounts?.oauth2;
 
 /**
- * `google.accounts.id`, loading the GIS script the first time it is needed. Resolves at once when
- * the API is already on the page; rejects when the script fails or loads without the API.
+ * `google.accounts.oauth2`, loading the GIS script the first time it is needed. Resolves at once
+ * when the API is already on the page; rejects when the script fails or loads without the API.
  */
-export async function loadGoogleIdentity(): Promise<GoogleAccountsId> {
-  const ready = loadedApi();
+export async function loadGoogleOAuth2(): Promise<GoogleAccountsOAuth2> {
+  const ready = loadedGoogleOAuth2();
   if (ready) return ready;
   scriptLoad ??= injectScript();
   await scriptLoad;
-  const api = loadedApi();
-  if (!api) throw new Error('Google Identity Services loaded without google.accounts.id');
+  const api = loadedGoogleOAuth2();
+  if (!api) throw new Error('Google Identity Services loaded without google.accounts.oauth2');
   return api;
 }

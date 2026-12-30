@@ -268,9 +268,9 @@ export interface AuthOptions {
   googleClientId: string | null;
 }
 
-/** `POST /api/auth/google`: the ID token Google Identity Services returned, and the browser time zone. */
+/** `POST /api/auth/google`: the access token the GIS token client returned, and the browser time zone. */
 export interface GoogleSignInInput {
-  credential: string;
+  accessToken: string;
   timezone?: string;
 }
 

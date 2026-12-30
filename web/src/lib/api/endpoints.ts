@@ -128,8 +128,8 @@ export const authApi = {
     request<void>('/auth/resend-verification', { method: 'POST', body: { email } }),
   options: () => request<AuthOptions>('/auth/options'),
   /**
-   * Signs in with a Google ID token (sets the cookies): 200 for an existing, linked or new account;
-   * 401 INVALID_GOOGLE_CREDENTIAL, 409 EMAIL_TAKEN when the email belongs to another Google account,
+   * Signs in with a Google access token, which the backend verifies with Google (sets the cookies):
+   * 200 for an existing, linked or new account; 401 INVALID_GOOGLE_CREDENTIAL, 409 EMAIL_TAKEN when the email belongs to another Google account,
    * 403 SIGNUP_DISABLED when no account uses the
    * email and sign-up is off, 404 GOOGLE_SIGN_IN_DISABLED, 400 VALIDATION_ERROR.
    */

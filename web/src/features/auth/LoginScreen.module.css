@@ -221,9 +221,13 @@
   flex: none;
 }
 
-/* Google renders its own button (an iframe) into this box, measured for its width; it stays empty if the script fails. */
+/* Mimir's own "Continue with Google" pill: the large secondary button, full width, label centered after the G. */
 .googleButton {
-  display: flex;
   justify-content: center;
   width: 100%;
+  min-width: 0;
+}
+
+.googleButton img {
+  flex: none;
 }

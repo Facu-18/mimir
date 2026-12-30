@@ -108,7 +108,7 @@ describe('expired access token', () => {
     const listener = vi.fn();
     const unsubscribe = onUnauthenticated(listener);
 
-    await expect(authApi.google({ credential: 'x', timezone: 'UTC' })).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    await expect(authApi.google({ accessToken: 'x', timezone: 'UTC' })).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
     unsubscribe();
 
     expect(urls()).toEqual(['/api/auth/google']);

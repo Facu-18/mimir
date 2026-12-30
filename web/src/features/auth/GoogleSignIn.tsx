@@ -26,14 +26,14 @@ interface GoogleSignInProps {
 }
 
 /**
- * The "or" divider and the Google button under the login and sign-up forms. A credential goes to
- * `POST /api/auth/google`, and success enters the app exactly like a password login.
+ * The "or" divider and the Google button under the login and sign-up forms. The Google access token
+ * goes to `POST /api/auth/google`, and success enters the app exactly like a password login.
  */
 export function GoogleSignIn({ clientId, onStart, onError }: GoogleSignInProps) {
   const enterApp = useEnterApp();
   const google = useMutation({
-    mutationFn: (credential: string) =>
-      authApi.google({ credential, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
+    mutationFn: (accessToken: string) =>
+      authApi.google({ accessToken, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }),
     onMutate: onStart,
     onSuccess: enterApp,
     onError: (error) => onError(googleSignInErrorMessage(error)),
@@ -46,8 +46,13 @@ export function GoogleSignIn({ clientId, onStart, onError }: GoogleSignInProps) 
       </div>
       <GoogleSignInButton
         clientId={clientId}
-        onCredential={(credential) => {
-          if (!google.isPending) google.mutate(credential);
+        pending={google.isPending}
+        onAccessToken={(accessToken) => {
+          if (!google.isPending) google.mutate(accessToken);
+        }}
+        onLoadError={() => {
+          onStart();
+          onError(googleSignInErrorMessage(null));
         }}
       />
     </>
