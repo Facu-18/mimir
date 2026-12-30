@@ -22,7 +22,7 @@ export interface NewUser {
   passwordHash: string | null;
   /** Null for a sign-up that still has to confirm its email. */
   emailVerifiedAt: Date | null;
-  /** The Google account id (ID token `sub`) of an account created through Google sign-in. */
+  /** The Google account id (the `sub` Google reports for the account) of an account created through Google sign-in. */
   googleId?: string | null;
 }
 

@@ -38,7 +38,7 @@ export interface AuthConfig {
   defaultTimezone: string;
   /** The web origin that serves `/verify-email` and `/reset-password`. */
   appUrl: string;
-  /** The OAuth client id Google ID tokens must be issued for; null turns Google sign-in off. */
+  /** The OAuth client id Google access tokens must be issued for; null turns Google sign-in off. */
   googleClientId: string | null;
 }
 
@@ -79,8 +79,8 @@ export interface LoginInput {
 }
 
 export interface GoogleSignInInput {
-  /** The ID token Google Identity Services gave the browser. */
-  credential: string;
+  /** The OAuth access token the Google Identity Services token client gave the browser. */
+  accessToken: string;
   /** For an account created by this sign-in; already validated. */
   timezone?: string;
 }
@@ -146,16 +146,16 @@ export class AuthService {
   }
 
   /**
-   * Signs in with a Google ID token: the account already linked to that Google id; else the account
+   * Signs in with a Google access token: the account already linked to that Google id; else the account
    * with the same email, which gets linked and verified (Google verified the email); else, when
    * sign-up is open, a new verified account without a password. Linking an account that was still
    * unverified also drops its password, refresh tokens, and pending links, because whoever set that
    * password never proved they own the inbox. Failed password logins are neither counted nor reset.
    */
-  async signInWithGoogle({ credential, timezone }: GoogleSignInInput): Promise<IssuedSession> {
+  async signInWithGoogle({ accessToken, timezone }: GoogleSignInInput): Promise<IssuedSession> {
     const google = this.assertGoogleSignInEnabled();
     const now = this.now();
-    const identity = await google.verify(credential, now);
+    const identity = await google.verify(accessToken, now);
     if (!identity) throw new InvalidGoogleCredentialError();
 
     // The Google id wins over the email: the user may have changed their Google email since.

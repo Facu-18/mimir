@@ -12,7 +12,7 @@ import type { SessionRepository } from './domain/session.js';
 import { AuthController, accessTokenOf } from './http/auth.controller.js';
 import { createAuthRouter } from './http/auth.routes.js';
 import { JoseAccessTokens } from './infrastructure/jose-access-tokens.js';
-import { JoseGoogleIdentityVerifier } from './infrastructure/jose-google-identity-verifier.js';
+import { GoogleAccessTokenVerifier } from './infrastructure/google-access-token-verifier.js';
 
 /** More than 10 failed logins per email or per IP within 15 minutes are refused. */
 export const LOGIN_MAX_FAILURES = 10;
@@ -39,7 +39,7 @@ export interface AuthModuleOptions {
   hasher: PasswordHasher;
   mailer: Mailer;
   config: AuthModuleConfig;
-  /** Defaults to Google's remote keys when `config.googleClientId` is set; tests pass their own. */
+  /** Defaults to asking Google about the access token when `config.googleClientId` is set; tests pass their own. */
   googleVerifier?: GoogleIdentityVerifier;
   limiter?: LoginRateLimiter;
   verificationEmailLimiter?: LoginRateLimiter;
@@ -62,7 +62,7 @@ export function createAuthModule(options: AuthModuleOptions): AuthModule {
     new LoginRateLimiter({ maxFailures: VERIFICATION_EMAIL_MAX_SENDS, windowMs: VERIFICATION_EMAIL_WINDOW_MS });
   const { googleClientId } = options.config;
   const google =
-    options.googleVerifier ?? (googleClientId ? new JoseGoogleIdentityVerifier({ clientId: googleClientId }) : undefined);
+    options.googleVerifier ?? (googleClientId ? new GoogleAccessTokenVerifier({ clientId: googleClientId }) : undefined);
   const service = new AuthService({
     users: options.users,
     sessions: options.sessions,

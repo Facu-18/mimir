@@ -42,8 +42,8 @@ export class AuthController {
   google = async (req: Request, res: Response): Promise<void> => {
     // Checked before parsing, so a server without Google sign-in answers the same whatever the body.
     this.auth.assertGoogleSignInEnabled();
-    const { credential, timezone } = parseDto(googleSignInDto, req.body);
-    const session = await this.auth.signInWithGoogle(timezone === undefined ? { credential } : { credential, timezone });
+    const { accessToken, timezone } = parseDto(googleSignInDto, req.body);
+    const session = await this.auth.signInWithGoogle(timezone === undefined ? { accessToken } : { accessToken, timezone });
     this.setSessionCookies(res, session);
     // 200 for every outcome (existing, linked, or created account), like login.
     res.json(toUserResponse(session.user));

@@ -44,7 +44,7 @@ export interface TestAuth {
 
 export interface TestAuthOptions {
   signupEnabled?: boolean;
-  /** Turns Google sign-in on; pair it with `googleVerifier` so tests never fetch Google's keys. */
+  /** Turns Google sign-in on; pair it with `googleVerifier` so tests never call Google. */
   googleClientId?: string | undefined;
   googleVerifier?: GoogleIdentityVerifier | undefined;
   cookieSecure?: boolean;

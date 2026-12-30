@@ -1,8 +1,8 @@
 import request from 'supertest';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { hashSessionToken } from '../../src/modules/auth/application/session-token.js';
-import { JoseGoogleIdentityVerifier } from '../../src/modules/auth/infrastructure/jose-google-identity-verifier.js';
-import { type GoogleTokenSigner, TEST_GOOGLE_CLIENT_ID, createGoogleTokenSigner } from '../support/google-tokens.js';
+import { GoogleAccessTokenVerifier } from '../../src/modules/auth/infrastructure/google-access-token-verifier.js';
+import { type FakeGoogle, TEST_GOOGLE_CLIENT_ID, createFakeGoogle } from '../support/fake-google.js';
 import { type TestAuth, type TestAuthOptions, createTestApp, createTestAuth } from '../support/test-app.js';
 
 const USER_ID = '00000000-0000-4000-8000-0000000000c1';
@@ -33,31 +33,29 @@ function cookieHeader(res: request.Response): string {
 }
 
 describe('Google sign-in API', () => {
-  let signer: GoogleTokenSigner;
+  let fakeGoogle: FakeGoogle;
   let auth: TestAuth;
   let app: ReturnType<typeof createTestApp>;
 
-  beforeAll(async () => {
-    signer = await createGoogleTokenSigner();
-  });
-
   function build(options: TestAuthOptions = {}) {
+    fakeGoogle = createFakeGoogle();
     auth = createTestAuth({
       googleClientId: TEST_GOOGLE_CLIENT_ID,
-      googleVerifier: new JoseGoogleIdentityVerifier({ clientId: TEST_GOOGLE_CLIENT_ID, keySet: signer.keySet }),
+      googleVerifier: new GoogleAccessTokenVerifier({ clientId: TEST_GOOGLE_CLIENT_ID, fetch: fakeGoogle.fetch }),
       ...options,
     });
     app = createTestApp({ auth, signedIn: false });
   }
 
-  function credential(claims: Record<string, unknown> = {}) {
-    return signer.sign(new Date(auth.now()), claims);
-  }
-
-  async function google(claims: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) {
+  /** Signs in with an access token whose Google userinfo is overridden by `userinfo`. */
+  function google(
+    userinfo: Record<string, unknown> = {},
+    extra: Record<string, unknown> = {},
+    tokeninfo: Record<string, unknown> = {},
+  ) {
     return request(app)
       .post('/api/auth/google')
-      .send({ credential: await credential(claims), ...extra });
+      .send({ accessToken: fakeGoogle.issue({ userinfo, tokeninfo }), ...extra });
   }
 
   function login(email: string, password = PASSWORD) {
@@ -102,30 +100,52 @@ describe('Google sign-in API', () => {
       expect(auth.users.count()).toBe(0);
     });
 
-    it('rejects a missing or empty credential with 400 VALIDATION_ERROR', async () => {
+    it('rejects a missing, empty, or oversized access token with 400 VALIDATION_ERROR', async () => {
       const missing = await request(app).post('/api/auth/google').send({});
-      const empty = await request(app).post('/api/auth/google').send({ credential: '' });
+      const empty = await request(app).post('/api/auth/google').send({ accessToken: '' });
+      const oversized = await request(app).post('/api/auth/google').send({ accessToken: 'a'.repeat(4097) });
 
-      for (const res of [missing, empty]) {
+      for (const res of [missing, empty, oversized]) {
         expect(res.status).toBe(400);
         expect(res.body.error.code).toBe('VALIDATION_ERROR');
         expect(res.headers['set-cookie']).toBeUndefined();
       }
+      expect(fakeGoogle.calls).toHaveLength(0);
     });
 
-    it('answers 401 INVALID_GOOGLE_CREDENTIAL with no cookies for a credential that does not verify', async () => {
+    it('no longer accepts an ID token credential: 400 VALIDATION_ERROR and no call to Google', async () => {
+      const res = await request(app).post('/api/auth/google').send({ credential: 'eyJhbGciOiJSUzI1NiJ9.e30.sig' });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error.code).toBe('VALIDATION_ERROR');
+      expect(res.headers['set-cookie']).toBeUndefined();
+      expect(fakeGoogle.calls).toHaveLength(0);
+    });
+
+    it('answers 401 INVALID_GOOGLE_CREDENTIAL with no cookies for an access token that does not verify', async () => {
       build({ signupEnabled: true });
-      const garbage = await request(app).post('/api/auth/google').send({ credential: 'not-a-jwt' });
-      const otherClient = await google({ aud: 'someone-else.apps.googleusercontent.com' });
+      const unknown = await request(app).post('/api/auth/google').send({ accessToken: 'not-a-google-token' });
+      const otherClient = await google({}, {}, { aud: 'someone-else.apps.googleusercontent.com' });
+      const expired = await google({}, {}, { expires_in: '0' });
       const unverifiedEmail = await google({ email_verified: false });
 
-      for (const res of [garbage, otherClient, unverifiedEmail]) {
+      for (const res of [unknown, otherClient, expired, unverifiedEmail]) {
         expect(res.status).toBe(401);
         expect(res.body).toEqual(INVALID_GOOGLE);
         expect(res.headers['set-cookie']).toBeUndefined();
       }
       expect(auth.users.count()).toBe(0);
       expect(auth.sessions.rows.size).toBe(0);
+    });
+
+    it('signs in with an access token Google confirms for this client', async () => {
+      auth.users.seed({ id: USER_ID, name: 'Linked', email: 'me@mimir.dev', timezone: 'UTC', googleId: GOOGLE_SUB }, null);
+
+      const res = await google();
+
+      expect(res.status).toBe(200);
+      expect(res.body.user.id).toBe(USER_ID);
+      expectSessionCookies(res);
     });
 
     it('signs in the user already linked to this Google account, even after their Google email changed', async () => {
@@ -222,7 +242,7 @@ describe('Google sign-in API', () => {
     describe('when SIGNUP_ENABLED is true', () => {
       beforeEach(() => build({ signupEnabled: true }));
 
-      it('creates a verified user without a password, named from the token, in the time zone sent', async () => {
+      it('creates a verified user without a password, named from the Google profile, in the time zone sent', async () => {
         const res = await google({ email: 'Ana@Gmail.com', name: 'Ana Pérez' }, { timezone: 'Europe/Madrid' });
 
         expect(res.status).toBe(200);
@@ -247,7 +267,7 @@ describe('Google sign-in API', () => {
         expect(auth.users.count()).toBe(1);
       });
 
-      it('names the user after the email local part when the token has no name, in the default time zone', async () => {
+      it('names the user after the email local part when the Google profile has no name, in the default time zone', async () => {
         const res = await google({ email: 'ana.p@gmail.com', name: undefined });
 
         expect(res.status).toBe(200);

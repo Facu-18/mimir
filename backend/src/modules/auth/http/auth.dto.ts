@@ -34,9 +34,9 @@ export const signupDto = z.object({
   timezone: timezone.optional(),
 });
 
-/** A Google ID token from Google Identity Services, plus the browser's zone for a new account. */
+/** A Google OAuth access token from the Google Identity Services token client, plus the browser's zone for a new account. */
 export const googleSignInDto = z.object({
-  credential: z.string().min(1, 'Credential is required').max(8192),
+  accessToken: z.string().min(1, 'Access token is required').max(4096),
   timezone: timezone.optional(),
 });
 
