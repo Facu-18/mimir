@@ -103,6 +103,18 @@ describe('expired access token', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
+  it('never refreshes or reports the session gone for a rejected Google sign-in', async () => {
+    const { urls } = stubSession({ refreshOk: true });
+    const listener = vi.fn();
+    const unsubscribe = onUnauthenticated(listener);
+
+    await expect(authApi.google({ credential: 'x', timezone: 'UTC' })).rejects.toMatchObject({ code: 'UNAUTHENTICATED' });
+    unsubscribe();
+
+    expect(urls()).toEqual(['/api/auth/google']);
+    expect(listener).not.toHaveBeenCalled();
+  });
+
   it('refreshes for GET /api/auth/me, so a reload after the access token expired keeps the session', async () => {
     const { urls } = stubSession({ refreshOk: true });
 

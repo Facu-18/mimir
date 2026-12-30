@@ -1,34 +1,13 @@
 'use client';
 
 import { motion } from 'motion/react';
-import { useSyncExternalStore } from 'react';
 import { useSpring } from '@/lib/motion';
 import { usePreferences } from '@/lib/preferences';
+import { type ColorScheme, useColorScheme } from '@/lib/use-color-scheme';
 import { cx } from '@/shared/lib/cx';
 import styles from './AppearanceControl.module.css';
 
-type Scheme = 'dark' | 'light';
-
-const LIGHT_QUERY = '(prefers-color-scheme: light)';
-
-function lightQuery(): MediaQueryList | null {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia(LIGHT_QUERY) : null;
-}
-
-function subscribeToScheme(onChange: () => void): () => void {
-  const query = lightQuery();
-  query?.addEventListener('change', onChange);
-  return () => query?.removeEventListener('change', onChange);
-}
-
-/** The system color scheme; dark when the browser cannot tell, like tokens.css. */
-function useSystemScheme(): Scheme {
-  return useSyncExternalStore(
-    subscribeToScheme,
-    () => (lightQuery()?.matches ? 'light' : 'dark'),
-    () => 'dark',
-  );
-}
+type Scheme = ColorScheme;
 
 const OPTIONS: readonly { id: Scheme; label: string }[] = [
   { id: 'dark', label: 'Dark' },
@@ -42,8 +21,7 @@ const OPTIONS: readonly { id: Scheme; label: string }[] = [
  */
 export function AppearanceControl() {
   const { preferences, update } = usePreferences();
-  const systemScheme = useSystemScheme();
-  const checked: Scheme = preferences.theme === 'system' ? systemScheme : preferences.theme;
+  const checked = useColorScheme();
   const spring = useSpring('snappy');
 
   return (

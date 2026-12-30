@@ -8,6 +8,7 @@ import type {
   CreateProjectInput,
   ConvertIdeaResponse,
   CreateTaskInput,
+  GoogleSignInInput,
   Idea,
   IdeaStatus,
   InstructInput,
@@ -126,6 +127,13 @@ export const authApi = {
   resendVerification: (email: string) =>
     request<void>('/auth/resend-verification', { method: 'POST', body: { email } }),
   options: () => request<AuthOptions>('/auth/options'),
+  /**
+   * Signs in with a Google ID token (sets the cookies): 200 for an existing, linked or new account;
+   * 401 INVALID_GOOGLE_CREDENTIAL, 409 EMAIL_TAKEN when the email belongs to another Google account,
+   * 403 SIGNUP_DISABLED when no account uses the
+   * email and sign-up is off, 404 GOOGLE_SIGN_IN_DISABLED, 400 VALIDATION_ERROR.
+   */
+  google: (input: GoogleSignInInput) => request<AuthResponse>('/auth/google', { method: 'POST', body: input }),
   /** Always 202 with no body, whether or not the account exists; 400 VALIDATION_ERROR for an invalid email. */
   forgotPassword: (email: string) => request<void>('/auth/forgot-password', { method: 'POST', body: { email } }),
   /**

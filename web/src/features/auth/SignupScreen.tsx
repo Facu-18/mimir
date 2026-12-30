@@ -5,12 +5,14 @@ import { motion } from 'motion/react';
 import Link from 'next/link';
 import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { authApi } from '@/lib/api/endpoints';
+import { useAuthOptions } from '@/lib/api/hooks';
 import { ApiError } from '@/lib/api/http';
 import type { SignupInput } from '@/lib/api/types';
 import { Button } from '@/shared/ui/button/Button';
 import { Icon } from '@/shared/ui/icon/Icon';
 import { PasswordField, TextField } from './AuthFields';
 import { NETWORK_MESSAGE, validationFieldErrors } from './field-errors';
+import { GoogleSignIn } from './GoogleSignIn';
 import { ResendEmail } from './ResendEmail';
 import { useShake } from './use-shake';
 import styles from './LoginScreen.module.css';
@@ -50,15 +52,20 @@ function signupErrorMessage(error: unknown): ReactNode {
  */
 export function SignupScreen() {
   const ids = useId();
+  const options = useAuthOptions();
   const { motion: shakeMotion, trigger: shake } = useShake();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [googleError, setGoogleError] = useState<string | null>(null);
 
   const signup = useMutation({
     mutationFn: (input: SignupInput) => authApi.signup(input),
-    onMutate: () => setFieldErrors({}),
+    onMutate: () => {
+      setFieldErrors({});
+      setGoogleError(null);
+    },
     onError: (error) => {
       setFieldErrors(signupFieldErrors(error));
       shake();
@@ -108,7 +115,8 @@ export function SignupScreen() {
   }
 
   const errorId = `${ids}-error`;
-  const message = signup.isError ? signupErrorMessage(signup.error) : null;
+  const message = googleError ?? (signup.isError ? signupErrorMessage(signup.error) : null);
+  const googleClientId = options.data?.googleClientId;
 
   return (
     <main className={styles.page}>
@@ -166,6 +174,21 @@ export function SignupScreen() {
           <Button type="submit" size="large" className={styles.submit} disabled={signup.isPending}>
             Create account
           </Button>
+
+          {googleClientId && (
+            <GoogleSignIn
+              clientId={googleClientId}
+              onStart={() => {
+                signup.reset();
+                setFieldErrors({});
+                setGoogleError(null);
+              }}
+              onError={(googleMessage) => {
+                setGoogleError(googleMessage);
+                shake();
+              }}
+            />
+          )}
 
           <p className={styles.footer}>
             Already have an account?{' '}

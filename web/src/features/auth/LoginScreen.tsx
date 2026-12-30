@@ -1,21 +1,20 @@
 'use client';
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { motion } from 'motion/react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { type FormEvent, useId, useState } from 'react';
-import { safeNextPath } from '@/lib/api/auth-redirect';
 import { authApi } from '@/lib/api/endpoints';
 import { useAuthOptions } from '@/lib/api/hooks';
 import { ApiError } from '@/lib/api/http';
-import { queryKeys } from '@/lib/api/query-keys';
 import type { LoginInput } from '@/lib/api/types';
 import { Button } from '@/shared/ui/button/Button';
 import { Icon } from '@/shared/ui/icon/Icon';
 import { PasswordField, TextField } from './AuthFields';
 import { NETWORK_MESSAGE } from './field-errors';
+import { GoogleSignIn } from './GoogleSignIn';
 import { ResendEmail } from './ResendEmail';
+import { useEnterApp } from './use-enter-app';
 import { useShake } from './use-shake';
 import styles from './LoginScreen.module.css';
 
@@ -37,22 +36,18 @@ export function loginErrorMessage(error: unknown): string {
  * while the server has sign-up enabled (`GET /api/auth/options`).
  */
 export function LoginScreen() {
-  const queryClient = useQueryClient();
-  const router = useRouter();
+  const enterApp = useEnterApp();
   const ids = useId();
   const options = useAuthOptions();
   const { motion: shakeMotion, trigger: shake } = useShake();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [googleError, setGoogleError] = useState<string | null>(null);
 
   const login = useMutation({
     mutationFn: (input: LoginInput) => authApi.login(input),
-    onSuccess: (response) => {
-      // A different user may have used this tab: nothing cached may survive the login.
-      queryClient.clear();
-      queryClient.setQueryData(queryKeys.auth.me, response);
-      router.replace(safeNextPath(new URLSearchParams(window.location.search).get('next')));
-    },
+    onMutate: () => setGoogleError(null),
+    onSuccess: enterApp,
     onError: shake,
   });
 
@@ -67,11 +62,13 @@ export function LoginScreen() {
   const unverified = failed && isUnverified(login.error);
   // An unconfirmed account had the right password: the fields are not what is wrong.
   const fieldsInvalid = failed && !unverified;
+  const message = googleError ?? (failed ? loginErrorMessage(login.error) : null);
+  const googleClientId = options.data?.googleClientId;
 
   return (
     <main className={styles.page}>
       <motion.div className={styles.card} {...shakeMotion}>
-        <form className={styles.form} onSubmit={onSubmit} noValidate aria-describedby={failed ? errorId : undefined}>
+        <form className={styles.form} onSubmit={onSubmit} noValidate aria-describedby={message ? errorId : undefined}>
           <div className={styles.header}>
             <Icon name="logoMark38" />
             <h1 className={styles.title}>Log in to Mimir</h1>
@@ -109,9 +106,9 @@ export function LoginScreen() {
             </Link>
           </p>
 
-          {failed && (
+          {message && (
             <p id={errorId} role="alert" className={styles.error}>
-              {loginErrorMessage(login.error)}
+              {message}
             </p>
           )}
 
@@ -120,6 +117,20 @@ export function LoginScreen() {
           </Button>
 
           {unverified && <ResendEmail email={email.trim()} />}
+
+          {googleClientId && (
+            <GoogleSignIn
+              clientId={googleClientId}
+              onStart={() => {
+                login.reset();
+                setGoogleError(null);
+              }}
+              onError={(googleMessage) => {
+                setGoogleError(googleMessage);
+                shake();
+              }}
+            />
+          )}
 
           {options.data?.signupEnabled && (
             <p className={styles.footer}>

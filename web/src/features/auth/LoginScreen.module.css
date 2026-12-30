@@ -197,3 +197,33 @@
 .error .link {
   color: inherit;
 }
+
+/* "or" between the form and the Google button: a hairline on each side of the label. */
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-secondary);
+  font-family: var(--font-text);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.divider::before,
+.divider::after {
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+  content: '';
+}
+
+.dividerLabel {
+  flex: none;
+}
+
+/* Google renders its own button (an iframe) into this box, measured for its width; it stays empty if the script fails. */
+.googleButton {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
