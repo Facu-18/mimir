@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { PrismaEmailVerificationRepository } from '../../src/modules/auth/infrastructure/prisma-email-verification-repository.js';
+import { PrismaPasswordResetRepository } from '../../src/modules/auth/infrastructure/prisma-password-reset-repository.js';
 import { PrismaSessionRepository } from '../../src/modules/auth/infrastructure/prisma-session-repository.js';
 import { PrismaUserRepository } from '../../src/modules/users/infrastructure/prisma-user-repository.js';
 import { createTestPrisma, resetDatabase } from '../support/test-database.js';
@@ -9,6 +10,7 @@ const prisma = createTestPrisma();
 const users = new PrismaUserRepository(prisma);
 const sessions = new PrismaSessionRepository(prisma);
 const verifications = new PrismaEmailVerificationRepository(prisma);
+const passwordResets = new PrismaPasswordResetRepository(prisma);
 const newUser = { name: 'Me', email: 'me@mimir.dev', timezone: 'America/Argentina/Buenos_Aires', passwordHash: 'scrypt$x', emailVerifiedAt: null };
 const FAMILY_A = '00000000-0000-4000-8000-00000000f00a';
 const FAMILY_B = '00000000-0000-4000-8000-00000000f00b';
@@ -291,5 +293,94 @@ describe('PrismaEmailVerificationRepository', () => {
     await prisma.user.delete({ where: { id: userId } });
 
     expect(await prisma.emailVerificationToken.count()).toBe(0);
+  });
+});
+
+describe('PrismaPasswordResetRepository', () => {
+  let userId: string;
+  const now = new Date('2026-12-01T12:00:00Z');
+  const later = new Date(now.getTime() + 60 * 60_000);
+
+  beforeEach(async () => {
+    await resetDatabase(prisma);
+    userId = (await users.create(newUser)).id;
+  });
+  afterAll(() => prisma.$disconnect());
+
+  it('keeps only the newest token of a user, apart from verification tokens', async () => {
+    const other = (await users.create({ ...newUser, email: 'other@mimir.dev' })).id;
+    await passwordResets.replaceForUser(other, 'theirs', later);
+    await verifications.replaceForUser(userId, 'verify', later);
+    await passwordResets.replaceForUser(userId, 'first', later);
+
+    await passwordResets.replaceForUser(userId, 'second', later);
+
+    const rows = await prisma.passwordResetToken.findMany({ select: { tokenHash: true }, orderBy: { tokenHash: 'asc' } });
+    expect(rows.map((row) => row.tokenHash)).toEqual(['second', 'theirs']);
+    expect(await prisma.emailVerificationToken.count()).toBe(1);
+  });
+
+  it('claims a live token once, deleting it', async () => {
+    await passwordResets.replaceForUser(userId, 'live', new Date(now.getTime() + 1000));
+
+    expect(await passwordResets.claim('live', now)).toBe(userId);
+    expect(await passwordResets.claim('live', now)).toBeNull();
+    expect(await passwordResets.claim('unknown', now)).toBeNull();
+    expect(await prisma.passwordResetToken.count()).toBe(0);
+  });
+
+  it('refuses an expired token and deletes it', async () => {
+    await passwordResets.replaceForUser(userId, 'expired', now);
+
+    expect(await passwordResets.claim('expired', now)).toBeNull();
+    expect(await prisma.passwordResetToken.count()).toBe(0);
+  });
+
+  it('lets only one of two concurrent claims win', async () => {
+    await passwordResets.replaceForUser(userId, 'live', later);
+
+    const results = await Promise.all([passwordResets.claim('live', now), passwordResets.claim('live', now)]);
+
+    expect(results.filter((result) => result === userId)).toHaveLength(1);
+    expect(results.filter((result) => result === null)).toHaveLength(1);
+  });
+
+  it('deletes every reset token of one user only', async () => {
+    const other = (await users.create({ ...newUser, email: 'other@mimir.dev' })).id;
+    await passwordResets.replaceForUser(other, 'theirs', later);
+    await passwordResets.replaceForUser(userId, 'mine', later);
+
+    await passwordResets.deleteForUser(userId);
+
+    const rows = await prisma.passwordResetToken.findMany({ select: { tokenHash: true } });
+    expect(rows.map((row) => row.tokenHash)).toEqual(['theirs']);
+  });
+
+  it('cascades a user\u0027s tokens when the user is deleted', async () => {
+    await passwordResets.replaceForUser(userId, 'live', later);
+
+    await prisma.user.delete({ where: { id: userId } });
+
+    expect(await prisma.passwordResetToken.count()).toBe(0);
+  });
+});
+
+describe('password_reset_tokens migration', () => {
+  it('only creates the table, its indexes, and its cascading foreign key', () => {
+    const dir = new URL('../../prisma/migrations/', import.meta.url);
+    const name = readdirSync(dir).find((entry) => entry.endsWith('_password_reset_tokens'));
+    expect(name).toBeDefined();
+    const sql = readFileSync(new URL(`${name}/migration.sql`, dir), 'utf8');
+    const statements = sql
+      .split(';')
+      .map((statement) => statement.replace(/--.*$/gm, '').trim())
+      .filter(Boolean);
+
+    expect(statements).toHaveLength(4);
+    expect(statements[0]).toMatch(/^CREATE TABLE "password_reset_tokens"/);
+    expect(statements[1]).toMatch(/^CREATE UNIQUE INDEX "password_reset_tokens_token_hash_key"/);
+    expect(statements[2]).toMatch(/^CREATE INDEX "password_reset_tokens_user_id_idx"/);
+    expect(statements[3]).toMatch(/^ALTER TABLE "password_reset_tokens" ADD CONSTRAINT .* ON DELETE CASCADE/);
+    expect(sql).not.toMatch(/\bDROP\b|\bDELETE FROM\b|\bTRUNCATE\b|^\s*UPDATE\b/im);
   });
 });

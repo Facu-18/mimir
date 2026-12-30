@@ -3,6 +3,7 @@ import {
   EmailNotVerifiedError,
   EmailTakenError,
   InvalidCredentialsError,
+  InvalidResetTokenError,
   InvalidVerificationTokenError,
   SignupDisabledError,
   TooManyAttemptsError,
@@ -11,15 +12,18 @@ import {
 import type { User, UserRepository } from '../../users/domain/user.js';
 import type { AccessTokens } from '../domain/access-tokens.js';
 import type { EmailVerificationRepository } from '../domain/email-verification.js';
-import type { Mailer } from '../domain/mailer.js';
+import type { MailMessage, Mailer } from '../domain/mailer.js';
+import type { PasswordResetRepository } from '../domain/password-reset.js';
 import type { PasswordHasher } from '../domain/password-hasher.js';
 import type { SessionRepository } from '../domain/session.js';
 import type { LoginRateLimiter } from './login-rate-limiter.js';
+import { buildPasswordResetEmail } from './password-reset-email.js';
 import { generateSessionToken, hashSessionToken } from './session-token.js';
 import { buildVerificationEmail } from './verification-email.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const VERIFICATION_TOKEN_TTL_MS = DAY_MS;
+export const PASSWORD_RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
 
 export interface AuthConfig {
   signupEnabled: boolean;
@@ -27,7 +31,7 @@ export interface AuthConfig {
   sessionTtlDays: number;
   /** Time zone for accounts created through sign-up without one. */
   defaultTimezone: string;
-  /** The web origin that serves `/verify-email`. */
+  /** The web origin that serves `/verify-email` and `/reset-password`. */
   appUrl: string;
 }
 
@@ -35,12 +39,13 @@ export interface AuthDependencies {
   users: UserRepository;
   sessions: SessionRepository;
   verifications: EmailVerificationRepository;
+  passwordResets: PasswordResetRepository;
   hasher: PasswordHasher;
   accessTokens: AccessTokens;
   mailer: Mailer;
   /** Failed logins per email and per IP. */
   limiter: LoginRateLimiter;
-  /** Verification emails sent per email address. */
+  /** Verification and password reset emails sent per email address, each under its own key. */
   verificationEmailLimiter: LoginRateLimiter;
   config: AuthConfig;
   logger?: Pick<Console, 'error'>;
@@ -169,6 +174,45 @@ export class AuthService {
   }
 
   /**
+   * Emails a password reset link to the account with this email, if there is one. The caller
+   * answers the same whatever happens here, so it never reveals whether the account exists.
+   */
+  async requestPasswordReset(email: string): Promise<void> {
+    const credentials = await this.deps.users.findCredentialsByEmail(email);
+    if (!credentials) return;
+    const { user } = credentials;
+    await this.sendSingleUseLink({
+      // Its own key in the shared limiter, so reset and verification emails have separate budgets.
+      limiterKey: `reset:email:${user.email}`,
+      tokens: this.deps.passwordResets,
+      userId: user.id,
+      ttlMs: PASSWORD_RESET_TOKEN_TTL_MS,
+      build: (token) => buildPasswordResetEmail({ to: user.email, name: user.name, appUrl: this.deps.config.appUrl, token }),
+      failureMessage: 'Could not send the password reset email',
+    });
+  }
+
+  /**
+   * Consumes the reset token, sets the new password, marks the email verified (the link proves
+   * the inbox), signs the user out of every device and drops their other reset links, then signs
+   * them in. The password must already satisfy the password rule.
+   */
+  async resetPassword(token: string, password: string): Promise<IssuedSession> {
+    const now = this.now();
+    const userId = await this.deps.passwordResets.claim(hashSessionToken(token), now);
+    if (!userId) throw new InvalidResetTokenError();
+    const user = await this.deps.users.findById(userId);
+    if (!user) throw new InvalidResetTokenError();
+
+    const passwordHash = await this.deps.hasher.hash(password);
+    await this.deps.users.updateByEmail(user.email, passwordHash, {});
+    const verified = (await this.deps.users.markEmailVerified(user.id, now)) ?? user;
+    await this.deps.sessions.deleteByUser(user.id);
+    await this.deps.passwordResets.deleteForUser(user.id);
+    return this.startSession(verified);
+  }
+
+  /**
    * Exchanges a refresh token for a new access token and its successor. A token presented twice
    * means it leaked: the whole family is deleted, so neither copy works again.
    */
@@ -230,24 +274,39 @@ export class AuthService {
    * window. A failed send is logged, not thrown: the account stays and the user can ask again.
    */
   private async sendVerificationEmail(user: User): Promise<void> {
-    const key = `email:${user.email}`;
+    await this.sendSingleUseLink({
+      limiterKey: `email:${user.email}`,
+      tokens: this.deps.verifications,
+      userId: user.id,
+      ttlMs: VERIFICATION_TOKEN_TTL_MS,
+      build: (token) => buildVerificationEmail({ to: user.email, name: user.name, appUrl: this.deps.config.appUrl, token }),
+      failureMessage: 'Could not send the verification email',
+    });
+  }
+
+  /**
+   * Replaces the user's link of one kind with a fresh token and emails it, unless this limiter key
+   * is over its budget. Only the token's hash is stored. A failed send is logged, not thrown.
+   */
+  private async sendSingleUseLink(link: {
+    limiterKey: string;
+    tokens: Pick<EmailVerificationRepository, 'replaceForUser'>;
+    userId: string;
+    ttlMs: number;
+    build: (token: string) => MailMessage;
+    failureMessage: string;
+  }): Promise<void> {
     const limiter = this.deps.verificationEmailLimiter;
-    if (limiter.retryAfterMs([key]) > 0) return;
+    if (limiter.retryAfterMs([link.limiterKey]) > 0) return;
     // Counted before any await, so parallel requests cannot all pass the check above.
-    limiter.recordFailure([key]);
+    limiter.recordFailure([link.limiterKey]);
 
     const token = generateSessionToken();
-    await this.deps.verifications.replaceForUser(
-      user.id,
-      hashSessionToken(token),
-      new Date(this.now().getTime() + VERIFICATION_TOKEN_TTL_MS),
-    );
+    await link.tokens.replaceForUser(link.userId, hashSessionToken(token), new Date(this.now().getTime() + link.ttlMs));
     try {
-      await this.deps.mailer.send(
-        buildVerificationEmail({ to: user.email, name: user.name, appUrl: this.deps.config.appUrl, token }),
-      );
+      await this.deps.mailer.send(link.build(token));
     } catch (error) {
-      this.logger.error('Could not send the verification email', error);
+      this.logger.error(link.failureMessage, error);
     }
   }
 

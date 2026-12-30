@@ -28,7 +28,7 @@ export function buildVerificationEmail(input: { to: string; name: string; appUrl
   return { to: input.to, subject: VERIFICATION_EMAIL_SUBJECT, html, text };
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')

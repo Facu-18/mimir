@@ -19,13 +19,16 @@ export const loginDto = z.object({
   password: z.string().min(1, 'Password is required').max(MAX_PASSWORD_LENGTH),
 });
 
+/** The password rule for every new password: sign-up and reset. */
+const newPassword = z
+  .string()
+  .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
+  .max(MAX_PASSWORD_LENGTH);
+
 export const signupDto = z.object({
   name: z.string().trim().min(1, 'Name is required').max(120),
   email: email.pipe(z.email('Email is invalid')),
-  password: z
-    .string()
-    .min(MIN_PASSWORD_LENGTH, `Password must be at least ${MIN_PASSWORD_LENGTH} characters`)
-    .max(MAX_PASSWORD_LENGTH),
+  password: newPassword,
   timezone: z.string().trim().refine(isTimeZone, 'Time zone is not a valid IANA zone').optional(),
 });
 
@@ -34,8 +37,20 @@ export const resendVerificationDto = z.object({
   email: email.pipe(z.string().min(1, 'Email is required')),
 });
 
+const linkToken = z.string().min(1, 'Token is required').max(200);
+
 export const verifyEmailDto = z.object({
-  token: z.string().min(1, 'Token is required').max(200),
+  token: linkToken,
+});
+
+/** Like resending, a reset request never checks the email format: every request answers the same 202. */
+export const forgotPasswordDto = z.object({
+  email: email.pipe(z.string().min(1, 'Email is required')),
+});
+
+export const resetPasswordDto = z.object({
+  token: linkToken,
+  password: newPassword,
 });
 
 export function toUserResponse(user: User) {

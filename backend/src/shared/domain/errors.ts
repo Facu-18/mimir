@@ -115,6 +115,15 @@ export class InvalidVerificationTokenError extends DomainError {
   }
 }
 
+/** The password reset link is unknown, already used, or expired. */
+export class InvalidResetTokenError extends DomainError {
+  readonly code = 'INVALID_RESET_TOKEN';
+
+  constructor() {
+    super('This password reset link is invalid or has expired');
+  }
+}
+
 /** Another user already has this email. */
 export class EmailTakenError extends DomainError {
   readonly code = 'EMAIL_TAKEN';

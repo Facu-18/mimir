@@ -4,6 +4,7 @@ import { type ErrorBody, ValidationError } from './http-error.js';
 
 const STATUS_BY_DOMAIN_CODE: Record<string, number> = {
   INVALID_VERIFICATION_TOKEN: 400,
+  INVALID_RESET_TOKEN: 400,
   UNAUTHENTICATED: 401,
   INVALID_CREDENTIALS: 401,
   SIGNUP_DISABLED: 403,

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { EmailVerificationRepository } from '../../src/modules/auth/domain/email-verification.js';
+import type { PasswordResetRepository } from '../../src/modules/auth/domain/password-reset.js';
 import type { NewSession, RotateResult, Session, SessionRepository } from '../../src/modules/auth/domain/session.js';
 import { EmailTakenError } from '../../src/shared/domain/errors.js';
 import type {
@@ -152,7 +153,8 @@ interface VerificationRow {
   expiresAt: Date;
 }
 
-export class InMemoryEmailVerificationRepository implements EmailVerificationRepository {
+/** Single-use link tokens (verification, password reset): only the newest per user, claimed once. */
+class InMemorySingleUseTokens {
   readonly rows: VerificationRow[] = [];
 
   async replaceForUser(userId: string, tokenHash: string, expiresAt: Date): Promise<void> {
@@ -167,10 +169,18 @@ export class InMemoryEmailVerificationRepository implements EmailVerificationRep
     return row.expiresAt.getTime() > now.getTime() ? row.userId : null;
   }
 
-  private removeWhere(predicate: (row: VerificationRow) => boolean): void {
+  protected removeWhere(predicate: (row: VerificationRow) => boolean): void {
     for (let i = this.rows.length - 1; i >= 0; i -= 1) {
       const row = this.rows[i];
       if (row && predicate(row)) this.rows.splice(i, 1);
     }
+  }
+}
+
+export class InMemoryEmailVerificationRepository extends InMemorySingleUseTokens implements EmailVerificationRepository {}
+
+export class InMemoryPasswordResetRepository extends InMemorySingleUseTokens implements PasswordResetRepository {
+  async deleteForUser(userId: string): Promise<void> {
+    this.removeWhere((row) => row.userId === userId);
   }
 }

@@ -16,6 +16,7 @@ import { ScryptPasswordHasher } from '../../src/modules/auth/infrastructure/scry
 import { FakeMailer } from './fake-mailer.js';
 import {
   InMemoryEmailVerificationRepository,
+  InMemoryPasswordResetRepository,
   InMemorySessionRepository,
   InMemoryUserRepository,
 } from './in-memory-auth-repositories.js';
@@ -28,6 +29,7 @@ export interface TestAuth {
   users: InMemoryUserRepository;
   sessions: InMemorySessionRepository;
   verifications: InMemoryEmailVerificationRepository;
+  passwordResets: InMemoryPasswordResetRepository;
   mailer: FakeMailer;
   hasher: ScryptPasswordHasher;
   module: AuthModule;
@@ -51,6 +53,7 @@ export function createTestAuth(options: TestAuthOptions = {}): TestAuth {
   const users = new InMemoryUserRepository();
   const sessions = new InMemorySessionRepository();
   const verifications = new InMemoryEmailVerificationRepository();
+  const passwordResets = new InMemoryPasswordResetRepository();
   const mailer = new FakeMailer();
   const hasher = new ScryptPasswordHasher({ N: 1024, r: 8, p: 1 });
   const logged: unknown[][] = [];
@@ -58,6 +61,7 @@ export function createTestAuth(options: TestAuthOptions = {}): TestAuth {
     users,
     sessions,
     verifications,
+    passwordResets,
     hasher,
     mailer,
     config: {
@@ -82,6 +86,7 @@ export function createTestAuth(options: TestAuthOptions = {}): TestAuth {
     users,
     sessions,
     verifications,
+    passwordResets,
     mailer,
     hasher,
     module,
