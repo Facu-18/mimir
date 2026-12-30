@@ -216,3 +216,22 @@ export interface ApiErrorDetail {
 export interface ErrorBody {
   error: { code: string; message: string; details?: unknown };
 }
+
+/* Auth */
+
+/** The signed-in user, as `GET /api/auth/me` and `POST /api/auth/login` return it. */
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  timezone: string;
+}
+
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
+export interface AuthResponse {
+  user: AuthUser;
+}

@@ -10,19 +10,15 @@ async function main(): Promise<void> {
   const prisma = createPrismaClient(env.DATABASE_URL);
   const container = buildContainer(prisma, env);
 
-  const localUser = await container.ensureLocalUser.execute({
-    name: env.LOCAL_USER_NAME,
-    email: env.LOCAL_USER_EMAIL,
-    timezone: env.LOCAL_USER_TIMEZONE,
-  });
-
   const app = createApp({
     corsOrigin: env.CORS_ORIGIN,
     checkDatabase: async () => {
       await prisma.$queryRaw`SELECT 1`;
     },
-    resolveUserId: () => localUser.id,
+    authenticate: container.auth.authenticate,
+    publicModules: [container.auth.route],
     modules: container.modules,
+    trustProxy: env.TRUST_PROXY,
   });
 
   const server = app.listen(env.PORT, () => {

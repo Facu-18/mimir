@@ -1,7 +1,7 @@
 'use client';
 
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { aiApi, ideasApi, notesApi, projectsApi, tasksApi } from './endpoints';
+import { aiApi, authApi, ideasApi, notesApi, projectsApi, tasksApi } from './endpoints';
 import { queryKeys } from './query-keys';
 import type { ListProjectsFilter, Project, Task } from './types';
 
@@ -17,6 +17,11 @@ export function useNoteTasks(noteId: string) {
 /** The ideas the analysis kept for one note (KEPT only). */
 export function useNoteIdeas(noteId: string) {
   return useQuery({ queryKey: queryKeys.ideas.byNote(noteId), queryFn: () => ideasApi.list(noteId) });
+}
+
+/** The signed-in user; a 401 means signed out (4xx is never retried). */
+export function useMe() {
+  return useQuery({ queryKey: queryKeys.auth.me, queryFn: () => authApi.me(), staleTime: Infinity });
 }
 
 /** The configured AI provider and model; it changes only with a server restart. */

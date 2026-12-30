@@ -54,17 +54,37 @@ describe('parseEnv AI settings', () => {
     expect(env.PORT).toBe(4000);
   });
 
-  it('defaults the local user time zone to the machine zone', () => {
-    const machineZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+});
 
-    expect(parseEnv({}).LOCAL_USER_TIMEZONE).toBe(machineZone);
+describe('parseEnv auth settings', () => {
+  it('defaults to sign-up off, 30-day sessions, no proxy trust, and an insecure cookie outside production', () => {
+    const env = parseEnv({});
+
+    expect(env.SIGNUP_ENABLED).toBe(false);
+    expect(env.SESSION_TTL_DAYS).toBe(30);
+    expect(env.TRUST_PROXY).toBe(false);
+    expect(env.COOKIE_SECURE).toBe(false);
   });
 
-  it('honors an explicit local user time zone', () => {
-    expect(parseEnv({ LOCAL_USER_TIMEZONE: 'America/Argentina/Buenos_Aires' }).LOCAL_USER_TIMEZONE).toBe(
-      'America/Argentina/Buenos_Aires',
-    );
-    expect(parseEnv({ LOCAL_USER_TIMEZONE: 'UTC' }).LOCAL_USER_TIMEZONE).toBe('UTC');
+  it('makes the cookie Secure by default in production, unless COOKIE_SECURE says otherwise', () => {
+    expect(parseEnv({ NODE_ENV: 'production' }).COOKIE_SECURE).toBe(true);
+    expect(parseEnv({ NODE_ENV: 'production', COOKIE_SECURE: 'false' }).COOKIE_SECURE).toBe(false);
+    expect(parseEnv({ COOKIE_SECURE: 'true' }).COOKIE_SECURE).toBe(true);
+  });
+
+  it('reads SIGNUP_ENABLED and SESSION_TTL_DAYS as values, not as truthy strings', () => {
+    expect(parseEnv({ SIGNUP_ENABLED: 'true' }).SIGNUP_ENABLED).toBe(true);
+    expect(parseEnv({ SIGNUP_ENABLED: 'false' }).SIGNUP_ENABLED).toBe(false);
+    expect(parseEnv({ SESSION_TTL_DAYS: '7' }).SESSION_TTL_DAYS).toBe(7);
+    expect(() => parseEnv({ SIGNUP_ENABLED: 'maybe' })).toThrow('Invalid environment configuration');
+    expect(() => parseEnv({ SESSION_TTL_DAYS: '0' })).toThrow('Invalid environment configuration');
+  });
+
+  it('maps TRUST_PROXY to a boolean, a hop count, or an address list', () => {
+    expect(parseEnv({ TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
+    expect(parseEnv({ TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(false);
+    expect(parseEnv({ TRUST_PROXY: '1' }).TRUST_PROXY).toBe(1);
+    expect(parseEnv({ TRUST_PROXY: 'loopback, 10.0.0.0/8' }).TRUST_PROXY).toBe('loopback, 10.0.0.0/8');
   });
 });
 

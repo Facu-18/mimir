@@ -3,12 +3,17 @@ import { DomainError } from '../domain/errors.js';
 import { type ErrorBody, ValidationError } from './http-error.js';
 
 const STATUS_BY_DOMAIN_CODE: Record<string, number> = {
+  UNAUTHENTICATED: 401,
+  INVALID_CREDENTIALS: 401,
+  SIGNUP_DISABLED: 403,
   NOT_FOUND: 404,
+  EMAIL_TAKEN: 409,
   REVISION_CONFLICT: 409,
   ANALYSIS_IN_PROGRESS: 409,
   SUGGESTION_RESOLVED: 409,
   IDEA_RESOLVED: 409,
   SELECTION_NOT_FOUND: 422,
+  TOO_MANY_ATTEMPTS: 429,
   AI_PROVIDER_ERROR: 502,
 };
 

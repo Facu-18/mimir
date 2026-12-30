@@ -2,6 +2,9 @@ import type { IdeaStatus, ListProjectsFilter, ListTasksFilter, SuggestionStatus 
 
 /** One place for React Query keys, so mutations can invalidate exactly what they change. */
 export const queryKeys = {
+  auth: {
+    me: ['auth', 'me'] as const,
+  },
   projects: {
     all: ['projects'] as const,
     list: (filter: ListProjectsFilter = {}) => ['projects', 'list', filter] as const,
