@@ -3,9 +3,11 @@ import { DomainError } from '../domain/errors.js';
 import { type ErrorBody, ValidationError } from './http-error.js';
 
 const STATUS_BY_DOMAIN_CODE: Record<string, number> = {
+  INVALID_VERIFICATION_TOKEN: 400,
   UNAUTHENTICATED: 401,
   INVALID_CREDENTIALS: 401,
   SIGNUP_DISABLED: 403,
+  EMAIL_NOT_VERIFIED: 403,
   NOT_FOUND: 404,
   EMAIL_TAKEN: 409,
   REVISION_CONFLICT: 409,

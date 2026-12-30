@@ -9,6 +9,7 @@ import type { Project, Task, UpdateTaskInput } from '@/lib/api/types';
 import { springs, useSpring } from '@/lib/motion';
 import { cx } from '@/shared/lib/cx';
 import { formatTaskDate } from '@/shared/ui/task-row/format-date';
+import { PageLoader } from '@/shared/ui/page-loader/PageLoader';
 import { TaskRow } from '@/shared/ui/task-row/TaskRow';
 import { useDeleteTask, useNotesOfProjects, useUpdateTask } from './api';
 import { NewTaskPopover } from './NewTaskPopover';
@@ -175,6 +176,7 @@ export function TasksScreen({ now: fixedNow, projectId }: TasksScreenProps = {})
 
   return (
     <div className={styles.screen}>
+      {!loaded && <PageLoader />}
       <div
         className={styles.list}
         role="listbox"

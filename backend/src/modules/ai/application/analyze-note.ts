@@ -26,6 +26,11 @@ export class AnalyzeNote {
 
     // No tokens are spent when nothing changed (README §12.2).
     if (note.revision === 0) return { status: 'skipped', reason: 'empty', revision: note.revision };
+    // A cleared note says nothing about its tasks: analyzing it would only suggest unlinking them all.
+    if (note.content.trim() === '') {
+      if (note.lastAnalyzedRevision !== note.revision) await this.analyses.markAnalyzed(note.id, note.revision);
+      return { status: 'skipped', reason: 'empty', revision: note.revision };
+    }
     if (note.lastAnalyzedRevision === note.revision) return { status: 'skipped', reason: 'unchanged', revision: note.revision };
     if (context.lastAnalyzedHash !== null && context.lastAnalyzedHash === context.currentHash) {
       // The text was edited back to an analyzed version: remember it without calling the model.

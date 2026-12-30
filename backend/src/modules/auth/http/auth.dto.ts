@@ -29,6 +29,17 @@ export const signupDto = z.object({
   timezone: z.string().trim().refine(isTimeZone, 'Time zone is not a valid IANA zone').optional(),
 });
 
+/** Resending never checks the email format either: every request answers the same 202. */
+export const resendVerificationDto = z.object({
+  email: email.pipe(z.string().min(1, 'Email is required')),
+});
+
+export const verifyEmailDto = z.object({
+  token: z.string().min(1, 'Token is required').max(200),
+});
+
 export function toUserResponse(user: User) {
-  return { user: { id: user.id, name: user.name, email: user.email, timezone: user.timezone } };
+  return {
+    user: { id: user.id, name: user.name, email: user.email, timezone: user.timezone, emailVerified: user.emailVerified },
+  };
 }

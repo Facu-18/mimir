@@ -50,6 +50,13 @@ export const aiOperationsSchema = z.object({
   operations: z.array(
     z.discriminatedUnion('type', [createOperation, updateOperation, unlinkOperation, reviewOperation, ideaOperation]),
   ),
+  // Optional, unlike the operation fields: only a contextual instruction uses it, and a full
+  // analysis (or an older fake reply) may leave it out.
+  selectionRewrite: z
+    .string()
+    .nullable()
+    .optional()
+    .describe('Instruction only: the whole selected fragment with the correction applied; null when the text stays'),
 });
 
 export type AiOperations = z.infer<typeof aiOperationsSchema>;

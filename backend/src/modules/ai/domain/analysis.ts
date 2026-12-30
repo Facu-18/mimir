@@ -104,6 +104,16 @@ export interface AnalysisPlan {
   ideas: PlannedIdea[];
   /** Operations dropped: duplicates, unknown task ids, or no real change. */
   ignored: number;
+  /**
+   * Instruction only: new source excerpts for the tasks at a selection the model rewrote, so
+   * they stay linked to the corrected text the client writes into the note.
+   */
+  relinks?: PlannedRelink[];
+}
+
+export interface PlannedRelink {
+  taskId: string;
+  sourceExcerpt: string;
 }
 
 export interface RunStart {

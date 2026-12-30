@@ -24,6 +24,11 @@ export function useMe() {
   return useQuery({ queryKey: queryKeys.auth.me, queryFn: () => authApi.me(), staleTime: Infinity });
 }
 
+/** Public auth switches (is sign-up open?); they change only with a server restart. */
+export function useAuthOptions() {
+  return useQuery({ queryKey: queryKeys.auth.options, queryFn: () => authApi.options(), staleTime: Infinity });
+}
+
 /** The configured AI provider and model; it changes only with a server restart. */
 export function useAiInfo() {
   return useQuery({ queryKey: queryKeys.ai.info, queryFn: () => aiApi.info(), staleTime: Infinity });

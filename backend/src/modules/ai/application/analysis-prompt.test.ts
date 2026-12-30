@@ -141,3 +141,23 @@ describe('calendar in prompts', () => {
     }
   });
 });
+
+describe('selection rewrite in the instruction prompt', () => {
+  it('asks for the corrected fragment only when the instruction says the text itself is wrong', () => {
+    const { system } = buildInstructionPrompt({ selection: 's', instruction: 'i', referenceDateTime: 'r', timezone: 'UTC', calendar: '', scopedTasks: [] });
+
+    expect(system).toContain('selectionRewrite');
+    expect(system).toContain('keep every other character exactly as written');
+    expect(system).toContain('Otherwise null');
+    expect(system).toContain('Change the note only through selectionRewrite');
+  });
+});
+
+describe('edited excerpts in the analysis prompt', () => {
+  it('tells the model that a linked excerpt missing from the note was edited and needs an update', () => {
+    const { system } = buildAnalysisPrompt({ noteContent: 'x', referenceDateTime: 'r', timezone: 'UTC', calendar: '', linkedTasks: [], otherTasks: [], ideas: [] });
+
+    expect(system).toContain('no longer appears word for word in the note was edited');
+    expect(system).toContain('that new text as sourceExcerpt');
+  });
+});

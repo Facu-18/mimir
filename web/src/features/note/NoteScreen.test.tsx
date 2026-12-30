@@ -261,6 +261,90 @@ describe('NoteScreen', () => {
     expect(within(inspector).getByText('Implementar la feature').closest('[data-state]')).toHaveAttribute('data-dimmed', 'true');
   });
 
+  it('writes the corrected fragment into the note when Mimir rewrites the selection', async () => {
+    const fragment = 'El jueves debo ajustar el frontend de Darío';
+    routes['POST /api/notes/n1/instruct'] = () => ({
+      status: 200,
+      body: {
+        status: 'applied',
+        runId: 'r1',
+        revision: 2,
+        scope: ['t2'],
+        created: 0,
+        updated: 1,
+        suggested: 0,
+        selectionRewrite: 'El miércoles debo ajustar el frontend de Darío',
+      },
+    });
+    renderScreen();
+    await selectText(fragment);
+    const popover = await screen.findByRole('dialog', { name: 'Ask Mimir' });
+
+    await userEvent.type(within(popover).getByRole('textbox', { name: 'Instruction for Mimir' }), 'Era el miércoles{Enter}');
+
+    expect(await within(popover).findByText('1 task updated · note text corrected')).toBeInTheDocument();
+    expect(noteText()).toBe('Mañana tengo que implementar la feature. El miércoles debo ajustar el frontend de Darío.');
+  });
+
+  it('leaves the note alone when the instruction does not rewrite the text', async () => {
+    routes['POST /api/notes/n1/instruct'] = () => ({
+      status: 200,
+      body: { status: 'applied', runId: 'r1', revision: 2, scope: ['t2'], created: 0, updated: 1, suggested: 0, selectionRewrite: null },
+    });
+    renderScreen();
+    await selectText(SELECTED);
+    const popover = await screen.findByRole('dialog', { name: 'Ask Mimir' });
+
+    await userEvent.type(within(popover).getByRole('textbox', { name: 'Instruction for Mimir' }), 'Es urgente{Enter}');
+
+    expect(await within(popover).findByText('1 task updated')).toBeInTheDocument();
+    expect(noteText()).toBe(CONTENT);
+  });
+
+  it('clears the note text from the note menu and keeps its tasks', async () => {
+    renderScreen();
+    await screen.findByRole('textbox', { name: 'Note' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'More note actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Clear note' }));
+
+    expect(noteText()).toBe('');
+    const inspector = screen.getByRole('complementary', { name: 'Tasks from this note' });
+    expect(within(inspector).getByText('Ajustar frontend de Darío')).toBeInTheDocument();
+    expect(calls.some((call) => call.key === 'POST /api/notes/n1/reset')).toBe(false);
+  });
+
+  it('starts the note over after confirming, deleting its tasks', async () => {
+    routes['POST /api/notes/n1/reset'] = () => {
+      routes['GET /api/notes/n1/tasks'] = () => ({ status: 200, body: { data: [] } });
+      return { status: 200, body: { ...note, content: '', revision: 3, lastAnalyzedRevision: 3, deletedTasks: 2 } };
+    };
+    renderScreen();
+    await screen.findByRole('textbox', { name: 'Note' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'More note actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Start over…' }));
+    expect(screen.getByText('Delete the text and the 2 tasks from this note?')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete and start over' }));
+
+    await waitFor(() => expect(noteText()).toBe(''));
+    expect(calls.find((call) => call.key === 'POST /api/notes/n1/reset')?.body).toEqual({ baseRevision: 2 });
+    const inspector = screen.getByRole('complementary', { name: 'Tasks from this note' });
+    await waitFor(() => expect(within(inspector).queryByText('Ajustar frontend de Darío')).not.toBeInTheDocument());
+  });
+
+  it('keeps the note when starting over is cancelled', async () => {
+    renderScreen();
+    await screen.findByRole('textbox', { name: 'Note' });
+
+    await userEvent.click(screen.getByRole('button', { name: 'More note actions' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Start over…' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Cancel' }));
+
+    expect(noteText()).toBe(CONTENT);
+    expect(calls.some((call) => call.key === 'POST /api/notes/n1/reset')).toBe(false);
+  });
+
   it('shows the AI failure (502) in the popover without losing the note', async () => {
     routes['POST /api/notes/n1/instruct'] = () => ({ status: 502, body: { error: { code: 'AI_PROVIDER_ERROR', message: 'down' } } });
     renderScreen();

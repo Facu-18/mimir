@@ -89,6 +89,35 @@ describe('InstructNote (Postgres)', () => {
     });
   });
 
+  it('returns the corrected fragment and relinks the task to it when the instruction fixes the text', async () => {
+    const corrected = 'El 27/11 debo ajustar el frontend para el negocio de Darío';
+    provider.replyRaw({
+      operations: [{ type: 'update', taskId: ids.dario, ...NO_CHANGE, dueDate: '2026-11-27', sourceExcerpt: DARIO_FRAGMENT }],
+      selectionRewrite: corrected,
+    });
+
+    const outcome = await instruct.execute(owner, noteId, request('Me confundí, era el 27/11.'));
+
+    expect(outcome).toMatchObject({ status: 'applied', updated: 1, selectionRewrite: corrected });
+    const link = await prisma.noteTaskLink.findFirstOrThrow({ where: { noteId, taskId: ids.dario } });
+    expect(link.sourceExcerpt).toBe(corrected);
+    // The note text itself is edited by the client and saved as a normal revision.
+    expect((await prisma.note.findUniqueOrThrow({ where: { id: noteId } })).content).toBe(NOTE);
+  });
+
+  it('keeps the original excerpt and returns no rewrite when the instruction leaves the text alone', async () => {
+    provider.replyRaw({
+      operations: [{ type: 'update', taskId: ids.dario, ...NO_CHANGE, priority: 'HIGH', sourceExcerpt: DARIO_FRAGMENT }],
+      selectionRewrite: DARIO_FRAGMENT,
+    });
+
+    const outcome = await instruct.execute(owner, noteId, request('Esto es urgente.'));
+
+    expect(outcome).toMatchObject({ status: 'applied', updated: 1, selectionRewrite: null });
+    const link = await prisma.noteTaskLink.findFirstOrThrow({ where: { noteId, taskId: ids.dario } });
+    expect(link.sourceExcerpt).toBe(DARIO_FRAGMENT);
+  });
+
   it("never widens the scope to a sibling task with the same phrasing (verifier case D)", async () => {
     const projectId = (await prisma.project.create({ data: { userId: owner, name: 'Oficina' } })).id;
     const text = 'Enviar el informe a María. Enviar el presupuesto a Pedro.';

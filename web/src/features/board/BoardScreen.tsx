@@ -24,6 +24,7 @@ import { createPortal } from 'react-dom';
 import { useProjects, useTasksOfProjects } from '@/lib/api/hooks';
 import { SHAKE_MS, useSpring } from '@/lib/motion';
 import type { Task, TaskStatus } from '@/lib/api/types';
+import { PageLoader } from '@/shared/ui/page-loader/PageLoader';
 import { ProjectScopePicker } from '@/features/shell/ProjectScopePicker';
 import { usePageToolbar } from '@/features/shell/toolbar/toolbar-context';
 import { BoardCard } from './BoardCard';
@@ -199,6 +200,7 @@ export function BoardScreen({ projectId }: BoardScreenProps = {}) {
 
   return (
     <div className={styles.board}>
+      {!loaded && <PageLoader />}
       <DndContext
         sensors={sensors}
         collisionDetection={collisionDetection}

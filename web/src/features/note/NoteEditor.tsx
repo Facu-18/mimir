@@ -3,7 +3,7 @@
 import { undo } from '@codemirror/commands';
 import type { EditorView } from '@codemirror/view';
 import { AnimatePresence, motion } from 'motion/react';
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { pressable, useSpring } from '@/lib/motion';
 import { cx } from '@/shared/lib/cx';
 import { Emoji } from '@/shared/ui/emoji/Emoji';
@@ -23,6 +23,8 @@ import {
   toggleBlock,
   toggleInline,
 } from './markdown-format';
+import { NoteMenu } from './NoteMenu';
+import { locateRewrite } from './rewrite-selection';
 import { NoteTextEditor } from './NoteTextEditor';
 import { AppearanceControl } from '@/shared/ui/appearance-control/AppearanceControl';
 import styles from './NoteEditor.module.css';
@@ -68,6 +70,18 @@ export interface NoteEditorProps {
   popover: ReactNode;
   /** The mild autocorrect (Settings › General); on unless turned off. */
   autocorrect?: boolean;
+  /** "Start over" in the note menu: deletes the text and the tasks; the menu confirms first. */
+  onStartOver?: () => void;
+  /** Filled with the editor's commands, for edits that come from outside the keyboard (Ask Mimir). */
+  editorRef?: RefObject<NoteEditorHandle | null>;
+}
+
+export interface NoteEditorHandle {
+  /**
+   * Replaces `expected` (selected at `start`) with `insert` as one ordinary edit: it autosaves and
+   * Ctrl/⌘+Z undoes it. Returns false, changing nothing, when the text is gone or ambiguous.
+   */
+  replaceText: (start: number, expected: string, insert: string) => boolean;
 }
 
 /**
@@ -112,6 +126,25 @@ export function NoteEditor(props: NoteEditorProps) {
   const [focusMode, setFocusMode] = useState(false);
   const sheetSpring = useSpring('gentle');
   const chromeSpring = useSpring('snappy');
+
+  const { editorRef } = props;
+  useEffect(() => {
+    if (!editorRef) return;
+    editorRef.current = {
+      replaceText: (start, expected, insert) => {
+        const view = viewRef.current;
+        if (!view) return false;
+        const from = locateRewrite(view.state.doc.toString(), start, expected);
+        if (from === null) return false;
+        // A normal user transaction (not an external value), so it lands in the undo history.
+        view.dispatch({ changes: { from, to: from + expected.length, insert }, userEvent: 'input.mimir' });
+        return true;
+      },
+    };
+    return () => {
+      editorRef.current = null;
+    };
+  }, [editorRef]);
 
   // Anchor the popover next to the highlighted selection, inside the sheet.
   useLayoutEffect(() => {
@@ -177,6 +210,14 @@ export function NoteEditor(props: NoteEditorProps) {
     if (!view) return;
     undo(view);
     if (!view.hasFocus) view.focus();
+  };
+
+  /** Clear note: the whole text goes as one edit, so it autosaves and Ctrl/⌘+Z brings it back. */
+  const clearText = () => {
+    const view = viewRef.current;
+    if (!view || view.state.doc.length === 0) return;
+    view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: '' }, userEvent: 'delete.clear' });
+    view.focus();
   };
 
   const askAboutSelection = () => {
@@ -248,6 +289,7 @@ export function NoteEditor(props: NoteEditorProps) {
           onFormat={format}
           onUndo={undoLast}
           onFocusMode={() => setFocusMode(true)}
+          menu={<NoteMenu taskCount={taskCount} onClear={clearText} onStartOver={() => props.onStartOver?.()} />}
         />
       )}
 
@@ -383,10 +425,12 @@ interface FormatBarProps {
   onFormat: (format: FormatId) => void;
   onUndo: () => void;
   onFocusMode: () => void;
+  /** The note's "More" menu, last in the bar. */
+  menu: ReactNode;
 }
 
 /** The formatting bar above the note sheet: text style and Markdown marks, then undo and Writing focus. */
-function FormatBar({ textStyle, onTextStyle, onFormat, onUndo, onFocusMode }: FormatBarProps) {
+function FormatBar({ textStyle, onTextStyle, onFormat, onUndo, onFocusMode, menu }: FormatBarProps) {
   return (
     <div className={styles.formatBar} role="toolbar" aria-label="Formatting">
       <PopupButton label="Text style" value={textStyle} options={textStyleOptions} onChange={onTextStyle} align="start" />
@@ -411,6 +455,7 @@ function FormatBar({ textStyle, onTextStyle, onFormat, onUndo, onFocusMode }: Fo
       <motion.button type="button" className={styles.tool} aria-label="Writing focus" title="Writing focus" onClick={onFocusMode} {...pressable}>
         <Icon name="noteEye22" tone="current" />
       </motion.button>
+      {menu}
     </div>
   );
 }

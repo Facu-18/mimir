@@ -41,18 +41,19 @@ export function localDate(instant: Date, timezone: string): string {
 }
 
 /**
- * Days from the reference day that the excerpt's relative terms point to, or null when it names
- * none, several different days, an explicit date, or a later week.
+ * What a text says about the day: 'none' when it names no day at all, the offset from the
+ * reference day when it points to exactly one, or 'other' for an explicit date, a month, a
+ * later week, or several different days.
  */
-function relativeOffset(excerpt: string, todayWeekday: number): number | null {
+function dayTerms(excerpt: string, todayWeekday: number): number | 'none' | 'other' {
   const text = fold(excerpt);
-  if (LATER_WEEK.test(text) || NUMERIC_DATE.test(text)) return null;
+  if (LATER_WEEK.test(text) || NUMERIC_DATE.test(text)) return 'other';
   const words = text.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const offsets = new Set<number>();
   for (let i = 0; i < words.length; i++) {
     const word = words[i]!;
     const previous = words[i - 1];
-    if (MONTHS.has(word)) return null;
+    if (MONTHS.has(word)) return 'other';
     if (word === 'hoy' || word === 'today') offsets.add(0);
     else if (word === 'tomorrow') offsets.add(previous === 'after' ? 2 : 1);
     else if (word === 'manana') {
@@ -64,7 +65,18 @@ function relativeOffset(excerpt: string, todayWeekday: number): number | null {
       offsets.add((WEEKDAYS[word]! - todayWeekday + 7) % 7 || 7);
     }
   }
-  return offsets.size === 1 ? [...offsets][0]! : null;
+  if (offsets.size === 0) return 'none';
+  return offsets.size === 1 ? [...offsets][0]! : 'other';
+}
+
+/** Where the operations come from, so the guard reads the right text for the day. */
+export interface DateGuardContext {
+  /** The note as the model saw it. An excerpt the note no longer holds is stale and never read. */
+  noteContent?: string;
+  /** A contextual instruction: the day it names wins over the selected text, which it may correct. */
+  instruction?: string;
+  /** The corrected selection, read instead of the selected text when the instruction names no day. */
+  rewrite?: string | null;
 }
 
 /**
@@ -73,14 +85,24 @@ function relativeOffset(excerpt: string, todayWeekday: number): number | null {
  * its due date is recomputed from the reference day (the note's edit date in the user's zone).
  * A date the model left empty stays empty, and everything else stays as the model sent it.
  */
-export function correctRelativeDates(operations: AiOperation[], today: string): AiOperation[] {
+export function correctRelativeDates(operations: AiOperation[], today: string, context: DateGuardContext = {}): AiOperation[] {
   const todayTime = Date.parse(`${today}T00:00:00.000Z`);
   const todayWeekday = new Date(todayTime).getUTCDay();
+  const note = context.noteContent === undefined ? undefined : fold(context.noteContent);
+  const asked = context.instruction === undefined ? 'none' : dayTerms(context.instruction, todayWeekday);
+  const offsetFor = (excerpt: string): number | null => {
+    // The user's own words come first: "era el miércoles" fixes the day, "era el 7/1" is final.
+    if (asked !== 'none') return typeof asked === 'number' ? asked : null;
+    const text = context.rewrite ?? excerpt;
+    if (!context.rewrite && note !== undefined && !note.includes(fold(excerpt).trim())) return null;
+    const terms = dayTerms(text, todayWeekday);
+    return typeof terms === 'number' ? terms : null;
+  };
   return operations.map((operation) => {
     if (operation.type !== 'create' && operation.type !== 'update') return operation;
     const dueDate = sanitizeDate(operation.dueDate);
     if (dueDate === null || !operation.sourceExcerpt) return operation;
-    const offset = relativeOffset(operation.sourceExcerpt, todayWeekday);
+    const offset = offsetFor(operation.sourceExcerpt);
     if (offset === null) return operation;
     const corrected = new Date(todayTime + offset * DAY_MS).toISOString().slice(0, 10);
     return corrected === dueDate ? operation : { ...operation, dueDate: corrected };

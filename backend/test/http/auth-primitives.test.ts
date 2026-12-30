@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LoginRateLimiter } from '../../src/modules/auth/application/login-rate-limiter.js';
 import { generateSessionToken, hashSessionToken } from '../../src/modules/auth/application/session-token.js';
 import { parseCookieHeader } from '../../src/modules/auth/http/cookies.js';
+import { buildVerificationEmail } from '../../src/modules/auth/application/verification-email.js';
+import { ConsoleMailer } from '../../src/modules/auth/infrastructure/console-mailer.js';
+import { RESEND_ENDPOINT, ResendMailer } from '../../src/modules/auth/infrastructure/resend-mailer.js';
 import { ScryptPasswordHasher } from '../../src/modules/auth/infrastructure/scrypt-password-hasher.js';
 
 // Lives under test/http because that folder is part of the unit project; nothing here needs a database.
@@ -130,5 +133,82 @@ describe('LoginRateLimiter', () => {
 
     expect(limiter.retryAfterMs(['email:a'])).toBe(0);
     expect(limiter.retryAfterMs(['ip:1'])).toBeGreaterThan(0);
+  });
+});
+
+describe('ResendMailer', () => {
+  const message = { to: 'new@mimir.dev', subject: 'Confirm your Mimir account', html: '<p>Hi</p>', text: 'Hi' };
+  const mailer = new ResendMailer({ apiKey: 're_test_key', from: 'Mimir <no-reply@mimir.example.com>' });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('posts the message to the Resend API with the key as a bearer token', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: 'email-1' }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await mailer.send(message);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(RESEND_ENDPOINT);
+    expect(RESEND_ENDPOINT).toBe('https://api.resend.com/emails');
+    expect(init.method).toBe('POST');
+    expect(new Headers(init.headers).get('authorization')).toBe('Bearer re_test_key');
+    expect(new Headers(init.headers).get('content-type')).toBe('application/json');
+    expect(JSON.parse(String(init.body))).toEqual({
+      from: 'Mimir <no-reply@mimir.example.com>',
+      to: ['new@mimir.dev'],
+      subject: 'Confirm your Mimir account',
+      html: '<p>Hi</p>',
+      text: 'Hi',
+    });
+  });
+
+  it('throws on a non-2xx answer, with its status', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"message":"domain not verified"}', { status: 403 })));
+
+    await expect(mailer.send(message)).rejects.toThrow('Resend answered 403');
+  });
+
+  it('throws on a network failure', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('fetch failed'))));
+
+    await expect(mailer.send(message)).rejects.toThrow('Resend request failed');
+  });
+});
+
+describe('ConsoleMailer', () => {
+  it('logs the recipient, subject, and text with its link instead of sending', async () => {
+    const lines: string[] = [];
+
+    await new ConsoleMailer({ info: (line: string) => lines.push(line) }).send({
+      to: 'new@mimir.dev',
+      subject: 'Confirm your Mimir account',
+      html: '<p>ignored</p>',
+      text: 'Open http://localhost:3000/verify-email?token=abc',
+    });
+
+    expect(lines.join('\n')).toContain('new@mimir.dev');
+    expect(lines.join('\n')).toContain('Confirm your Mimir account');
+    expect(lines.join('\n')).toContain('http://localhost:3000/verify-email?token=abc');
+  });
+});
+
+describe('buildVerificationEmail', () => {
+  it('links to APP_URL/verify-email with the token, in the text and HTML bodies', () => {
+    const email = buildVerificationEmail({ to: 'a@b.c', name: 'Ana', appUrl: 'https://mimir.example.com/', token: 'tok_EN-1' });
+
+    expect(email).toMatchObject({ to: 'a@b.c', subject: 'Confirm your Mimir account' });
+    expect(email.text).toContain('https://mimir.example.com/verify-email?token=tok_EN-1');
+    expect(email.html).toContain('href="https://mimir.example.com/verify-email?token=tok_EN-1"');
+  });
+
+  it('escapes the name in the HTML body', () => {
+    const email = buildVerificationEmail({ to: 'a@b.c', name: '<script>x</script>', appUrl: 'http://localhost:3000', token: 't' });
+
+    expect(email.html).not.toContain('<script>');
+    expect(email.html).toContain('&lt;script&gt;');
   });
 });

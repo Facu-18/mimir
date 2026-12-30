@@ -107,3 +107,49 @@ describe('localDate', () => {
     expect(localDate(new Date('2026-12-27T02:25:00.000Z'), 'UTC')).toBe('2026-12-27');
   });
 });
+
+describe('correctRelativeDates with the note and the instruction', () => {
+  const OLD = 'el dia jueves debo limpiar la pc';
+  const NEW = 'el dia miércoles debo limpiar la pc';
+  const WEDNESDAY = '2026-12-30';
+
+  it('ignores an excerpt the note no longer holds, so a stale "jueves" cannot undo a manual fix', () => {
+    const [operation] = correctRelativeDates([update(OLD, WEDNESDAY)], TODAY, { noteContent: `Notas. ${NEW}.` });
+    expect(dueOf(operation)).toBe(WEDNESDAY);
+  });
+
+  it('still corrects an excerpt the note holds, ignoring case', () => {
+    const [operation] = correctRelativeDates([update(NEW, '2026-12-31')], TODAY, { noteContent: `Notas. El dia miércoles debo limpiar la pc.` });
+    expect(dueOf(operation)).toBe(WEDNESDAY);
+  });
+
+  it('lets the day the instruction names win over the selected text', () => {
+    const [operation] = correctRelativeDates([update(OLD, WEDNESDAY)], TODAY, { noteContent: OLD, instruction: 'Me confundí, era el miércoles' });
+    expect(dueOf(operation)).toBe(WEDNESDAY);
+  });
+
+  it('fixes a misread weekday from the instruction too', () => {
+    const [operation] = correctRelativeDates([update(OLD, '2027-01-01')], TODAY, { noteContent: OLD, instruction: 'era el miércoles' });
+    expect(dueOf(operation)).toBe(WEDNESDAY);
+  });
+
+  it('leaves the date alone when the instruction gives an explicit one', () => {
+    const [operation] = correctRelativeDates([update(OLD, '2027-01-07')], TODAY, { noteContent: OLD, instruction: 'era el 7/1' });
+    expect(dueOf(operation)).toBe('2027-01-07');
+  });
+
+  it('reads the corrected fragment when the instruction names no day', () => {
+    const [operation] = correctRelativeDates([update(OLD, WEDNESDAY)], TODAY, {
+      noteContent: OLD,
+      instruction: 'corregí el día que puse mal',
+      rewrite: NEW,
+    });
+    expect(dueOf(operation)).toBe(WEDNESDAY);
+  });
+
+  it('falls back to the selected text when the instruction names no day and nothing was rewritten', () => {
+    const [operation] = correctRelativeDates([update(OLD, null), update(OLD, '2027-01-01')], TODAY, { noteContent: OLD, instruction: 'ponele fecha' });
+    expect(dueOf(operation)).toBeNull();
+    expect(dueOf(correctRelativeDates([update(OLD, '2027-01-01')], TODAY, { noteContent: OLD, instruction: 'ponele fecha' })[0])).toBe('2026-12-31');
+  });
+});

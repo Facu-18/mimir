@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { ToolbarProvider, useToolbarConfig } from '@/features/shell/toolbar/toolbar-context';
@@ -70,6 +70,24 @@ function renderBoard(projectId?: string) {
 }
 
 describe('BoardScreen', () => {
+  it('shows the page loader while the tasks load, then removes it', async () => {
+    let releaseTasks: () => void = () => undefined;
+    const fetchMock = vi.fn<typeof fetch>((input) => {
+      const url = String(input);
+      if (url === '/api/projects') return Promise.resolve(new Response(JSON.stringify({ data: projects })));
+      return new Promise((resolve) => {
+        releaseTasks = () => resolve(new Response(JSON.stringify({ data: [] })));
+      });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderBoard('p1');
+
+    expect(await screen.findByRole('status', { name: 'Loading' })).toBeInTheDocument();
+
+    releaseTasks();
+    await waitFor(() => expect(screen.queryByRole('status', { name: 'Loading' })).toBeNull());
+  });
+
   it('shows only the picked project and never fetches the other projects', async () => {
     const fetchMock = stubApi();
     renderBoard('p2');

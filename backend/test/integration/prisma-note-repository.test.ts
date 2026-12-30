@@ -114,3 +114,55 @@ describe('PrismaNoteRepository', () => {
     expect(await prisma.noteRevision.count()).toBe(0);
   });
 });
+
+describe('PrismaNoteRepository.reset', () => {
+  let owner: string;
+  let projectId: string;
+
+  beforeEach(async () => {
+    await resetDatabase(prisma);
+    owner = (await prisma.user.create({ data: { name: 'Owner', email: 'owner@mimir.dev' } })).id;
+    projectId = (await prisma.project.create({ data: { userId: owner, name: 'P' } })).id;
+  });
+
+  async function seed() {
+    const text = 'El jueves limpiar la pc. Comprar cables.';
+    const note = await notes.create(projectId, { content: text, contentHash: hashContent(text) });
+    const other = await notes.create(projectId, { content: 'Otra nota', contentHash: hashContent('Otra nota') });
+    const linked = await prisma.task.create({
+      data: { projectId, title: 'Limpiar la pc', source: 'AI', noteLinks: { create: { noteId: note.id, sourceExcerpt: 'El jueves limpiar la pc' } } },
+    });
+    const shared = await prisma.task.create({
+      data: { projectId, title: 'Comprar cables', noteLinks: { create: [{ noteId: note.id, sourceExcerpt: 'Comprar cables' }, { noteId: other.id, sourceExcerpt: 'Otra nota' }] } },
+    });
+    const manual = await prisma.task.create({ data: { projectId, title: 'Tarea del board' } });
+    await prisma.idea.create({ data: { noteId: note.id, text: 'Una idea', sourceExcerpt: 'Comprar cables' } });
+    return { note, other, linked, shared, manual };
+  }
+
+  it('empties the note as a new, already analyzed revision and deletes the tasks that came only from it', async () => {
+    const { note, other, linked, shared, manual } = await seed();
+
+    const result = await notes.reset(owner, note.id, save(1, ''));
+
+    expect(result).toMatchObject({ status: 'reset', deletedTasks: 1, note: { content: '', revision: 2, lastAnalyzedRevision: 2 } });
+    expect(await prisma.task.findUnique({ where: { id: linked.id } })).toBeNull();
+    // A task another note still links keeps living there; a task no note links is not the note's.
+    expect(await prisma.task.findUnique({ where: { id: shared.id } })).not.toBeNull();
+    expect(await prisma.task.findUnique({ where: { id: manual.id } })).not.toBeNull();
+    expect(await prisma.noteTaskLink.count({ where: { noteId: note.id } })).toBe(0);
+    expect(await prisma.noteTaskLink.count({ where: { noteId: other.id } })).toBe(1);
+    expect(await prisma.idea.count({ where: { noteId: note.id } })).toBe(0);
+    expect(await prisma.noteRevision.findMany({ where: { noteId: note.id }, select: { revision: true } })).toHaveLength(2);
+  });
+
+  it('changes nothing on a stale revision or for another user', async () => {
+    const { note } = await seed();
+    const stranger = (await prisma.user.create({ data: { name: 'S', email: 's@mimir.dev' } })).id;
+
+    expect(await notes.reset(owner, note.id, save(5, ''))).toEqual({ status: 'conflict', currentRevision: 1 });
+    expect(await notes.reset(stranger, note.id, save(1, ''))).toEqual({ status: 'not_found' });
+    expect(await prisma.task.count()).toBe(3);
+    expect((await prisma.note.findUniqueOrThrow({ where: { id: note.id } })).revision).toBe(1);
+  });
+});

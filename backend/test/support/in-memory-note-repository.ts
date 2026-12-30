@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { ContentSave, Note, NoteRepository, SaveContentResult } from '../../src/modules/notes/domain/note.js';
+import type { ContentSave, Note, NoteRepository, ResetResult, SaveContentResult } from '../../src/modules/notes/domain/note.js';
 
 interface StoredRevision {
   noteId: string;
@@ -71,6 +71,15 @@ export class InMemoryNoteRepository implements NoteRepository {
     const note: Note = { ...current, title, updatedAt: this.tick() };
     this.notes.set(id, note);
     return { ...note };
+  }
+
+  /** Notes only: this repository knows no tasks, so none are deleted. */
+  async reset(userId: string, id: string, save: ContentSave): Promise<ResetResult> {
+    const result = await this.saveContent(userId, id, save);
+    if (result.status !== 'saved') return result;
+    const note: Note = { ...result.note, lastAnalyzedRevision: result.note.revision };
+    this.notes.set(id, note);
+    return { status: 'reset', note: { ...note }, deletedTasks: 0 };
   }
 
   async delete(userId: string, id: string): Promise<boolean> {

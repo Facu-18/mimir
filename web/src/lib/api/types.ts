@@ -64,6 +64,9 @@ export interface SaveNoteContentInput {
 /** `changed` is false when the content was identical and no revision was created. */
 export type SavedNote = Note & { changed: boolean };
 
+/** `POST /api/notes/:id/reset`: the blank note and how many of its tasks were deleted. */
+export type ResetNote = Note & { deletedTasks: number };
+
 /* Tasks */
 
 export const TASK_STATUSES = ['PENDING', 'IN_PROGRESS', 'COMPLETED'] as const;
@@ -142,6 +145,8 @@ export type InstructionOutcome =
       created: number;
       updated: number;
       suggested: number;
+      /** The selected text with the correction applied, for the editor to write; null when the text stays. */
+      selectionRewrite?: string | null;
     };
 
 /** The provider and model that analyze notes (`GET /api/ai/info`). */
@@ -225,6 +230,7 @@ export interface AuthUser {
   name: string;
   email: string;
   timezone: string;
+  emailVerified: boolean;
 }
 
 export interface LoginInput {
@@ -234,4 +240,28 @@ export interface LoginInput {
 
 export interface AuthResponse {
   user: AuthUser;
+}
+
+export interface SignupInput {
+  name: string;
+  email: string;
+  password: string;
+  timezone?: string;
+}
+
+/** `POST /api/auth/signup` (201): the account exists, unverified, and no session was issued. */
+export interface SignupResponse {
+  user: AuthUser;
+  verificationRequired: true;
+}
+
+/** `GET /api/auth/options`: public switches the login and sign-up pages read. */
+export interface AuthOptions {
+  signupEnabled: boolean;
+}
+
+/** One entry of a 400 VALIDATION_ERROR's `details`: the Zod issue path joined by dots. */
+export interface ValidationIssue {
+  path: string;
+  message: string;
 }

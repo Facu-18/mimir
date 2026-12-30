@@ -35,6 +35,8 @@ export interface NoteAutosave {
   revision: number;
   /** True while the text differs from the last saved text. */
   dirty: boolean;
+  /** Takes a note the server replaced (Start over) as the saved state, without saving it again. */
+  adopt: (note: { content: string; revision: number }) => void;
 }
 
 /**
@@ -146,5 +148,16 @@ export function useNoteAutosave({
     [],
   );
 
-  return { content, setContent, save, saveState, revision, dirty };
+  const adopt = useCallback((note: { content: string; revision: number }) => {
+    clearTimer();
+    contentRef.current = note.content;
+    savedContentRef.current = note.content;
+    revisionRef.current = note.revision;
+    setContentState(note.content);
+    setSavedContent(note.content);
+    setRevision(note.revision);
+    setSaveState('saved');
+  }, []);
+
+  return { content, setContent, save, saveState, revision, dirty, adopt };
 }

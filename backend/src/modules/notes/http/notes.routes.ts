@@ -10,6 +10,7 @@ export function createNotesRouter(controller: NotesController): Router {
   router.get('/notes/:id', controller.get);
   router.patch('/notes/:id', controller.rename);
   router.put('/notes/:id/content', controller.saveContent);
+  router.post('/notes/:id/reset', controller.reset);
   router.delete('/notes/:id', controller.delete);
 
   return router;

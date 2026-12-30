@@ -29,12 +29,48 @@ export class ApiError extends Error {
 type UnauthenticatedListener = () => void;
 const unauthenticatedListeners = new Set<UnauthenticatedListener>();
 
-/** Calls whose own 401 is an answer, not an expired session. */
-const SESSION_CALLS = new Set(['/auth/login', '/auth/logout']);
+/**
+ * Auth calls whose own 401 is an answer, not an expired access token: they never refresh and
+ * never report the session as gone. `GET /auth/me` is not one of them, so a reload after the
+ * short-lived access token expired still refreshes instead of signing the user out.
+ */
+function isSessionCall(path: string): boolean {
+  return path.startsWith('/auth/') && path !== '/auth/me';
+}
+
+/** The refresh in flight, shared by every request that got a 401 meanwhile. */
+let refreshing: Promise<boolean> | null = null;
+
+/** Web Lock name shared by every tab of the app. */
+const REFRESH_LOCK = 'mimir-auth-refresh';
+
+function postRefresh(): Promise<boolean> {
+  return fetch(buildUrl('/auth/refresh'), { method: 'POST', headers: { Accept: 'application/json' } })
+    .then((response) => response.ok)
+    .catch(() => false);
+}
 
 /**
- * Subscribes to "the session is gone": any API call except login and logout answering
- * 401 UNAUTHENTICATED. Returns the unsubscribe function.
+ * `POST /api/auth/refresh` once for all concurrent callers; true when the server issued new cookies.
+ * Tabs share the refresh cookie, and the server treats a refresh token used twice as stolen (it
+ * revokes the whole session). So the refresh runs inside a Web Lock: a second tab waits, and its
+ * refresh then sends the cookie the first tab just rotated. Without Web Locks it runs unlocked.
+ */
+function refreshSession(): Promise<boolean> {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  refreshing ??= (locks ? locks.request(REFRESH_LOCK, postRefresh) : postRefresh()).finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+function notifyUnauthenticated(): void {
+  for (const listener of unauthenticatedListeners) listener();
+}
+
+/**
+ * Subscribes to "the session is gone": an API call (other than the auth calls themselves)
+ * answering 401 UNAUTHENTICATED and the refresh failing too. Returns the unsubscribe function.
  */
 export function onUnauthenticated(listener: UnauthenticatedListener): () => void {
   unauthenticatedListeners.add(listener);
@@ -72,12 +108,16 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   }
   if (signal) init.signal = signal;
 
-  let response: Response;
-  try {
-    response = await fetch(buildUrl(path, query), init);
-  } catch (error) {
-    if (error instanceof DOMException && error.name === 'AbortError') throw error;
-    throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach the Mimir API');
+  const url = buildUrl(path, query);
+  let response = await send(url, init);
+
+  // An expired access token: refresh once (shared), then retry this request once.
+  if (response.status === 401 && !isSessionCall(path) && (await isUnauthenticated(response))) {
+    if (!(await refreshSession())) {
+      notifyUnauthenticated();
+      throw new ApiError(401, 'UNAUTHENTICATED', 'Log in to continue');
+    }
+    response = await send(url, init);
   }
 
   if (response.status === 204) return undefined as T;
@@ -87,12 +127,26 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
   if (isErrorBody(payload)) {
     const { code, message, details } = payload.error;
-    if (response.status === 401 && code === 'UNAUTHENTICATED' && !SESSION_CALLS.has(path)) {
-      for (const listener of unauthenticatedListeners) listener();
-    }
+    // Still 401 after a successful refresh and retry: the session is unusable after all.
+    if (response.status === 401 && code === 'UNAUTHENTICATED' && !isSessionCall(path)) notifyUnauthenticated();
     throw new ApiError(response.status, code, message, details);
   }
   throw new ApiError(response.status, 'HTTP_ERROR', `Request failed with status ${response.status}`);
+}
+
+async function send(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    throw new ApiError(0, 'NETWORK_ERROR', 'Could not reach the Mimir API');
+  }
+}
+
+/** Reads a 401's code from a clone, leaving the body for the caller to parse. */
+async function isUnauthenticated(response: Response): Promise<boolean> {
+  const payload: unknown = await response.clone().json().catch(() => undefined);
+  return isErrorBody(payload) && payload.error.code === 'UNAUTHENTICATED';
 }
 
 function isErrorBody(value: unknown): value is ErrorBody {

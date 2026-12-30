@@ -32,9 +32,11 @@ describe('routes', () => {
     expect(existsSync(at('(app)/projects/[projectId]/board/page.tsx'))).toBe(true);
     expect(existsSync(at('(app)/projects/[projectId]/tasks/page.tsx'))).toBe(true);
     expect(existsSync(at('(app)/settings/page.tsx'))).toBe(true);
-    // No free-floating windows: only the login page sits next to the group, outside the shell.
+    // No free-floating windows: only the auth pages sit next to the group, outside the shell.
     expect(existsSync(at('login/page.tsx'))).toBe(true);
-    expect(readdirSync(appDir).filter((entry) => !entry.endsWith('.test.tsx')).sort()).toEqual(['(app)', 'layout.tsx', 'login']);
+    expect(existsSync(at('signup/page.tsx'))).toBe(true);
+    expect(existsSync(at('verify-email/page.tsx'))).toBe(true);
+    expect(readdirSync(appDir).filter((entry) => !entry.endsWith('.test.tsx')).sort()).toEqual(['(app)', 'layout.tsx', 'login', 'signup', 'verify-email']);
   });
 
   it('renders /settings inside the app frame, with the sidebar and no traffic lights', () => {

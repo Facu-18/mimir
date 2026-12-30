@@ -2,7 +2,9 @@ services:
   postgres:
     image: postgres:17-alpine
     container_name: mimir-postgres
-    restart: unless-stopped
+    # No auto-restart: when Docker Desktop on Windows starts containers itself at boot, it can skip
+    # the host port binding (5432 unreachable). Start it with `pnpm db:up` instead.
+    restart: "no"
     environment:
       POSTGRES_USER: mimir
       POSTGRES_PASSWORD: mimir

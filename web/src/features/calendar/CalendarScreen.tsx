@@ -13,6 +13,7 @@ import { useSpring } from '@/lib/motion';
 import { cx } from '@/shared/lib/cx';
 import { DEFAULT_PROJECT_EMOJI, Emoji } from '@/shared/ui/emoji/Emoji';
 import { Icon } from '@/shared/ui/icon/Icon';
+import { PageLoader } from '@/shared/ui/page-loader/PageLoader';
 import {
   addMonths,
   buildMonthGrid,
@@ -58,7 +59,8 @@ export function CalendarScreen({ projectId, now: fixedNow }: CalendarScreenProps
     [projectsData, projectId],
   );
   const scopePicker = useMemo(() => <ProjectScopePicker projectId={projectId} view="calendar" />, [projectId]);
-  const { tasks } = useTasksOfProjects(activeProjects);
+  const { tasks, isPending: tasksPending } = useTasksOfProjects(activeProjects);
+  const loaded = hydrated && projectsQuery.isSuccess && !tasksPending;
   const projectsById = useMemo(() => new Map(activeProjects.map((project) => [project.id, project])), [activeProjects]);
 
   const [today] = useState(() => localToday(fixedNow ?? new Date()));
@@ -100,6 +102,7 @@ export function CalendarScreen({ projectId, now: fixedNow }: CalendarScreenProps
 
   return (
     <div className={styles.screen}>
+      {!loaded && <PageLoader />}
       <header className={styles.header}>
         <h2 className={cx('text-heading', styles.month)}>{monthLabel(month)}</h2>
         {undatedCount > 0 && (

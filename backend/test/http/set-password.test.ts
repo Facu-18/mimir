@@ -40,6 +40,7 @@ describe('user:set-password', () => {
     const credentials = await users.findCredentialsByEmail('new@mimir.dev');
     expect(credentials?.user).toMatchObject({ name: 'Facu', timezone: 'America/Argentina/Buenos_Aires' });
     expect(await hasher.verify(PASSWORD, credentials?.passwordHash ?? '')).toBe(true);
+    expect(credentials?.user.emailVerified).toBe(true);
     expect(out).toEqual(['Created user new@mimir.dev (America/Argentina/Buenos_Aires) with the new password.']);
   });
 
@@ -52,9 +53,11 @@ describe('user:set-password', () => {
     });
   });
 
-  it('sets the password of an existing user, keeping their id, name, and zone, and signs them out', async () => {
-    users.seed({ id: LOCAL_ID, name: 'Local user', email: 'local@mimir.dev', timezone: 'UTC' });
-    await sessions.create({ userId: LOCAL_ID, tokenHash: 'old', expiresAt: new Date(Date.now() + 60_000) });
+  it('sets the password of an existing user, keeping their id, name, and zone, verifying them, and signing them out', async () => {
+    users.seed({ id: LOCAL_ID, name: 'Local user', email: 'local@mimir.dev', timezone: 'UTC', emailVerified: false });
+    const expiresAt = new Date(Date.now() + 60_000);
+    await sessions.create({ userId: LOCAL_ID, familyId: 'family-a', tokenHash: 'old', expiresAt });
+    await sessions.create({ userId: LOCAL_ID, familyId: 'family-b', tokenHash: 'other', expiresAt });
 
     const code = await run(['local@mimir.dev']);
 
@@ -65,6 +68,7 @@ describe('user:set-password', () => {
       name: 'Local user',
       email: 'local@mimir.dev',
       timezone: 'UTC',
+      emailVerified: true,
     });
     expect(await hasher.verify(PASSWORD, users.passwordHashOf(LOCAL_ID) ?? '')).toBe(true);
     expect(sessions.rows.size).toBe(0);

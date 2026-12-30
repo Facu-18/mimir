@@ -4,6 +4,7 @@ import type { IdeaStatus, ListProjectsFilter, ListTasksFilter, SuggestionStatus 
 export const queryKeys = {
   auth: {
     me: ['auth', 'me'] as const,
+    options: ['auth', 'options'] as const,
   },
   projects: {
     all: ['projects'] as const,
