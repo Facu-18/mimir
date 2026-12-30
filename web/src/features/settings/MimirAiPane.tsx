@@ -1,41 +1,12 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { useAiInfo } from '@/lib/api';
-import { type IconName, icons } from '@/shared/ui/icon/icons';
 import { PopupButton } from '@/shared/ui/popup-button/PopupButton';
-import { ProviderCard } from './controls/ProviderCard';
 import { Toggle } from './controls/Toggle';
 import styles from './MimirAiPane.module.css';
 import { analyzeDelayOptions, type Option, type Settings } from './settings-model';
 
 const NOT_AVAILABLE = 'Not available yet';
-
-interface Provider {
-  id: string;
-  /** The `provider` that `GET /api/ai/info` reports when this one analyzes notes; none if it does not exist yet. */
-  apiProvider: string | null;
-  name: string;
-  description: string;
-  icon: IconName;
-}
-
-const providers: readonly Provider[] = [
-  {
-    id: 'claude-haiku',
-    apiProvider: 'anthropic',
-    name: 'Claude Haiku',
-    description: 'Cloud · fast and accurate. Your note changes are sent to Anthropic.',
-    icon: 'cloud26',
-  },
-  {
-    id: 'qwen-local',
-    apiProvider: 'lmstudio',
-    name: 'Qwen · local',
-    description: 'Runs in LM Studio on your own network. Your notes never reach the cloud.',
-    icon: 'cpu26',
-  },
-];
 
 /*
  * Locked rows: they show what the backend always does, so they offer exactly one choice.
@@ -52,43 +23,12 @@ export interface MimirAiPaneProps {
 }
 
 /**
- * The "Mimir AI" preference pane (`61:1333`). Only the analysis delay is a choice; the model
- * comes from the API, and the other rows are locked to what the backend really does (S6).
+ * The "Mimir AI" preference pane (`61:1333`). Only the analysis delay is a choice; the other rows
+ * are locked to what the backend really does (S6). It never names the model that analyzes notes.
  */
 export function MimirAiPane({ settings, onChange }: MimirAiPaneProps) {
-  const aiInfo = useAiInfo();
-  const inUse = aiInfo.data?.provider;
-
-  const statusOf = (provider: Provider) => {
-    if (provider.apiProvider === null) return NOT_AVAILABLE;
-    if (inUse === provider.apiProvider) return 'In use';
-    if (aiInfo.isPending) return 'Checking…';
-    return aiInfo.isError ? 'Not checked' : 'Not in use';
-  };
-
   return (
     <div className={styles.pane}>
-      <Group title="Model" titleId="settings-model">
-        <div role="radiogroup" aria-labelledby="settings-model" className={styles.providers}>
-          {providers.map((provider) => {
-            const selected = provider.apiProvider !== null && inUse === provider.apiProvider;
-            return (
-              <div key={provider.id} data-provider={provider.id} className={styles.provider}>
-                <ProviderCard
-                  name={provider.name}
-                  description={provider.description}
-                  iconSrc={icons[provider.icon].src}
-                  status={statusOf(provider)}
-                  selected={selected}
-                  disabled={provider.apiProvider === null}
-                  focusable={provider.apiProvider !== null}
-                />
-              </div>
-            );
-          })}
-        </div>
-      </Group>
-
       <Group
         title="Analysis"
         titleId="settings-analysis"

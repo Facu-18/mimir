@@ -5,6 +5,7 @@ import { createAuthModule } from './modules/auth/index.js';
 import type { Mailer } from './modules/auth/domain/mailer.js';
 import { ConsoleMailer, UnconfiguredMailer } from './modules/auth/infrastructure/console-mailer.js';
 import { PrismaEmailVerificationRepository } from './modules/auth/infrastructure/prisma-email-verification-repository.js';
+import { PrismaPasswordResetRepository } from './modules/auth/infrastructure/prisma-password-reset-repository.js';
 import { PrismaSessionRepository } from './modules/auth/infrastructure/prisma-session-repository.js';
 import { ResendMailer } from './modules/auth/infrastructure/resend-mailer.js';
 import { ScryptPasswordHasher } from './modules/auth/infrastructure/scrypt-password-hasher.js';
@@ -31,6 +32,7 @@ export function buildContainer(prisma: PrismaClient, env: Env) {
     users: new PrismaUserRepository(prisma),
     sessions: new PrismaSessionRepository(prisma),
     verifications: new PrismaEmailVerificationRepository(prisma),
+    passwordResets: new PrismaPasswordResetRepository(prisma),
     hasher: new ScryptPasswordHasher(),
     mailer: createMailer(env),
     config: {
@@ -40,6 +42,7 @@ export function buildContainer(prisma: PrismaClient, env: Env) {
       accessTokenTtlMinutes: env.ACCESS_TOKEN_TTL_MINUTES,
       jwtSecret: env.JWT_SECRET,
       appUrl: env.APP_URL,
+      googleClientId: env.GOOGLE_CLIENT_ID ?? null,
       defaultTimezone: machineTimeZone(),
     },
   });

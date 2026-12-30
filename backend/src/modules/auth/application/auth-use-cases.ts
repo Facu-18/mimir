@@ -2,24 +2,33 @@ import { randomUUID } from 'node:crypto';
 import {
   EmailNotVerifiedError,
   EmailTakenError,
+  GoogleSignInDisabledError,
   InvalidCredentialsError,
+  InvalidGoogleCredentialError,
+  InvalidResetTokenError,
   InvalidVerificationTokenError,
   SignupDisabledError,
   TooManyAttemptsError,
   UnauthenticatedError,
 } from '../../../shared/domain/errors.js';
-import type { User, UserRepository } from '../../users/domain/user.js';
+import { type User, type UserRepository, normalizeEmail } from '../../users/domain/user.js';
 import type { AccessTokens } from '../domain/access-tokens.js';
 import type { EmailVerificationRepository } from '../domain/email-verification.js';
-import type { Mailer } from '../domain/mailer.js';
+import type { GoogleIdentityVerifier } from '../domain/google-identity.js';
+import type { MailMessage, Mailer } from '../domain/mailer.js';
+import type { PasswordResetRepository } from '../domain/password-reset.js';
 import type { PasswordHasher } from '../domain/password-hasher.js';
 import type { SessionRepository } from '../domain/session.js';
 import type { LoginRateLimiter } from './login-rate-limiter.js';
+import { buildPasswordResetEmail } from './password-reset-email.js';
 import { generateSessionToken, hashSessionToken } from './session-token.js';
 import { buildVerificationEmail } from './verification-email.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const VERIFICATION_TOKEN_TTL_MS = DAY_MS;
+export const PASSWORD_RESET_TOKEN_TTL_MS = 60 * 60 * 1000;
+/** Same limit as the sign-up form. */
+const MAX_NAME_LENGTH = 120;
 
 export interface AuthConfig {
   signupEnabled: boolean;
@@ -27,21 +36,26 @@ export interface AuthConfig {
   sessionTtlDays: number;
   /** Time zone for accounts created through sign-up without one. */
   defaultTimezone: string;
-  /** The web origin that serves `/verify-email`. */
+  /** The web origin that serves `/verify-email` and `/reset-password`. */
   appUrl: string;
+  /** The OAuth client id Google ID tokens must be issued for; null turns Google sign-in off. */
+  googleClientId: string | null;
 }
 
 export interface AuthDependencies {
   users: UserRepository;
   sessions: SessionRepository;
   verifications: EmailVerificationRepository;
+  passwordResets: PasswordResetRepository;
   hasher: PasswordHasher;
   accessTokens: AccessTokens;
   mailer: Mailer;
   /** Failed logins per email and per IP. */
   limiter: LoginRateLimiter;
-  /** Verification emails sent per email address. */
+  /** Verification and password reset emails sent per email address, each under its own key. */
   verificationEmailLimiter: LoginRateLimiter;
+  /** Checks Google credentials; Google sign-in is off without it or without `config.googleClientId`. */
+  google?: GoogleIdentityVerifier;
   config: AuthConfig;
   logger?: Pick<Console, 'error'>;
   now?: () => Date;
@@ -62,6 +76,13 @@ export interface LoginInput {
   password: string;
   /** Client address for per-IP limiting; undefined when Express cannot tell. */
   ip: string | undefined;
+}
+
+export interface GoogleSignInInput {
+  /** The ID token Google Identity Services gave the browser. */
+  credential: string;
+  /** For an account created by this sign-in; already validated. */
+  timezone?: string;
 }
 
 export interface SignupInput {
@@ -90,6 +111,11 @@ export class AuthService {
     return this.deps.config.signupEnabled;
   }
 
+  /** The Google client id the web needs to show the Google button, or null when Google sign-in is off. */
+  get googleClientId(): string | null {
+    return this.deps.google ? this.deps.config.googleClientId : null;
+  }
+
   async login({ email, password, ip }: LoginInput): Promise<IssuedSession> {
     const emailKey = `email:${email}`;
     const keys = ip === undefined ? [emailKey] : [emailKey, `ip:${ip}`];
@@ -112,6 +138,61 @@ export class AuthService {
     if (!credentials.user.emailVerified) throw new EmailNotVerifiedError();
     await this.deps.sessions.deleteExpiredForUser(credentials.user.id, this.now());
     return this.startSession(credentials.user);
+  }
+
+  assertGoogleSignInEnabled(): GoogleIdentityVerifier {
+    if (!this.deps.google || !this.deps.config.googleClientId) throw new GoogleSignInDisabledError();
+    return this.deps.google;
+  }
+
+  /**
+   * Signs in with a Google ID token: the account already linked to that Google id; else the account
+   * with the same email, which gets linked and verified (Google verified the email); else, when
+   * sign-up is open, a new verified account without a password. Linking an account that was still
+   * unverified also drops its password, refresh tokens, and pending links, because whoever set that
+   * password never proved they own the inbox. Failed password logins are neither counted nor reset.
+   */
+  async signInWithGoogle({ credential, timezone }: GoogleSignInInput): Promise<IssuedSession> {
+    const google = this.assertGoogleSignInEnabled();
+    const now = this.now();
+    const identity = await google.verify(credential, now);
+    if (!identity) throw new InvalidGoogleCredentialError();
+
+    // The Google id wins over the email: the user may have changed their Google email since.
+    const linked = await this.deps.users.findByGoogleId(identity.sub);
+    if (linked) {
+      await this.deps.sessions.deleteExpiredForUser(linked.id, now);
+      return this.startSession(linked);
+    }
+
+    const email = normalizeEmail(identity.email);
+    const existing = await this.deps.users.findCredentialsByEmail(email);
+    if (existing) {
+      const user = await this.deps.users.linkGoogle(existing.user.id, identity.sub, now, {
+        clearPasswordIfUnverified: true,
+      });
+      // Null when the account is already linked to another Google account (or was deleted meanwhile).
+      if (!user) throw new EmailTakenError();
+      if (!existing.user.emailVerified) {
+        await this.deps.sessions.deleteByUser(user.id);
+        await this.deps.verifications.deleteForUser(user.id);
+        await this.deps.passwordResets.deleteForUser(user.id);
+      } else {
+        await this.deps.sessions.deleteExpiredForUser(user.id, now);
+      }
+      return this.startSession(user);
+    }
+
+    this.assertSignupEnabled();
+    const user = await this.deps.users.create({
+      name: (identity.name ?? email.split('@')[0] ?? email).slice(0, MAX_NAME_LENGTH) || email,
+      email,
+      timezone: timezone ?? this.deps.config.defaultTimezone,
+      passwordHash: null,
+      emailVerifiedAt: now,
+      googleId: identity.sub,
+    });
+    return this.startSession(user);
   }
 
   assertSignupEnabled(): void {
@@ -166,6 +247,45 @@ export class AuthService {
     const credentials = await this.deps.users.findCredentialsByEmail(email);
     if (!credentials?.passwordHash || credentials.user.emailVerified) return;
     await this.sendVerificationEmail(credentials.user);
+  }
+
+  /**
+   * Emails a password reset link to the account with this email, if there is one. The caller
+   * answers the same whatever happens here, so it never reveals whether the account exists.
+   */
+  async requestPasswordReset(email: string): Promise<void> {
+    const credentials = await this.deps.users.findCredentialsByEmail(email);
+    if (!credentials) return;
+    const { user } = credentials;
+    await this.sendSingleUseLink({
+      // Its own key in the shared limiter, so reset and verification emails have separate budgets.
+      limiterKey: `reset:email:${user.email}`,
+      tokens: this.deps.passwordResets,
+      userId: user.id,
+      ttlMs: PASSWORD_RESET_TOKEN_TTL_MS,
+      build: (token) => buildPasswordResetEmail({ to: user.email, name: user.name, appUrl: this.deps.config.appUrl, token }),
+      failureMessage: 'Could not send the password reset email',
+    });
+  }
+
+  /**
+   * Consumes the reset token, sets the new password, marks the email verified (the link proves
+   * the inbox), signs the user out of every device and drops their other reset links, then signs
+   * them in. The password must already satisfy the password rule.
+   */
+  async resetPassword(token: string, password: string): Promise<IssuedSession> {
+    const now = this.now();
+    const userId = await this.deps.passwordResets.claim(hashSessionToken(token), now);
+    if (!userId) throw new InvalidResetTokenError();
+    const user = await this.deps.users.findById(userId);
+    if (!user) throw new InvalidResetTokenError();
+
+    const passwordHash = await this.deps.hasher.hash(password);
+    await this.deps.users.updateByEmail(user.email, passwordHash, {});
+    const verified = (await this.deps.users.markEmailVerified(user.id, now)) ?? user;
+    await this.deps.sessions.deleteByUser(user.id);
+    await this.deps.passwordResets.deleteForUser(user.id);
+    return this.startSession(verified);
   }
 
   /**
@@ -230,24 +350,39 @@ export class AuthService {
    * window. A failed send is logged, not thrown: the account stays and the user can ask again.
    */
   private async sendVerificationEmail(user: User): Promise<void> {
-    const key = `email:${user.email}`;
+    await this.sendSingleUseLink({
+      limiterKey: `email:${user.email}`,
+      tokens: this.deps.verifications,
+      userId: user.id,
+      ttlMs: VERIFICATION_TOKEN_TTL_MS,
+      build: (token) => buildVerificationEmail({ to: user.email, name: user.name, appUrl: this.deps.config.appUrl, token }),
+      failureMessage: 'Could not send the verification email',
+    });
+  }
+
+  /**
+   * Replaces the user's link of one kind with a fresh token and emails it, unless this limiter key
+   * is over its budget. Only the token's hash is stored. A failed send is logged, not thrown.
+   */
+  private async sendSingleUseLink(link: {
+    limiterKey: string;
+    tokens: Pick<EmailVerificationRepository, 'replaceForUser'>;
+    userId: string;
+    ttlMs: number;
+    build: (token: string) => MailMessage;
+    failureMessage: string;
+  }): Promise<void> {
     const limiter = this.deps.verificationEmailLimiter;
-    if (limiter.retryAfterMs([key]) > 0) return;
+    if (limiter.retryAfterMs([link.limiterKey]) > 0) return;
     // Counted before any await, so parallel requests cannot all pass the check above.
-    limiter.recordFailure([key]);
+    limiter.recordFailure([link.limiterKey]);
 
     const token = generateSessionToken();
-    await this.deps.verifications.replaceForUser(
-      user.id,
-      hashSessionToken(token),
-      new Date(this.now().getTime() + VERIFICATION_TOKEN_TTL_MS),
-    );
+    await link.tokens.replaceForUser(link.userId, hashSessionToken(token), new Date(this.now().getTime() + link.ttlMs));
     try {
-      await this.deps.mailer.send(
-        buildVerificationEmail({ to: user.email, name: user.name, appUrl: this.deps.config.appUrl, token }),
-      );
+      await this.deps.mailer.send(link.build(token));
     } catch (error) {
-      this.logger.error('Could not send the verification email', error);
+      this.logger.error(link.failureMessage, error);
     }
   }
 

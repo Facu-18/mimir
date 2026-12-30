@@ -2,7 +2,16 @@ import type { Request, Response } from 'express';
 import { UnauthenticatedError } from '../../../shared/domain/errors.js';
 import { parseDto } from '../../../shared/http/parse.js';
 import type { AuthService, IssuedSession } from '../application/auth-use-cases.js';
-import { loginDto, resendVerificationDto, signupDto, toUserResponse, verifyEmailDto } from './auth.dto.js';
+import {
+  forgotPasswordDto,
+  googleSignInDto,
+  loginDto,
+  resendVerificationDto,
+  resetPasswordDto,
+  signupDto,
+  toUserResponse,
+  verifyEmailDto,
+} from './auth.dto.js';
 import {
   ACCESS_COOKIE,
   REFRESH_COOKIE,
@@ -27,7 +36,17 @@ export class AuthController {
   ) {}
 
   options = (_req: Request, res: Response): void => {
-    res.json({ signupEnabled: this.auth.signupEnabled });
+    res.json({ signupEnabled: this.auth.signupEnabled, googleClientId: this.auth.googleClientId });
+  };
+
+  google = async (req: Request, res: Response): Promise<void> => {
+    // Checked before parsing, so a server without Google sign-in answers the same whatever the body.
+    this.auth.assertGoogleSignInEnabled();
+    const { credential, timezone } = parseDto(googleSignInDto, req.body);
+    const session = await this.auth.signInWithGoogle(timezone === undefined ? { credential } : { credential, timezone });
+    this.setSessionCookies(res, session);
+    // 200 for every outcome (existing, linked, or created account), like login.
+    res.json(toUserResponse(session.user));
   };
 
   login = async (req: Request, res: Response): Promise<void> => {
@@ -57,6 +76,20 @@ export class AuthController {
     const { email } = parseDto(resendVerificationDto, req.body);
     await this.auth.resendVerification(email);
     res.status(202).end();
+  };
+
+  forgotPassword = async (req: Request, res: Response): Promise<void> => {
+    const { email } = parseDto(forgotPasswordDto, req.body);
+    await this.auth.requestPasswordReset(email);
+    res.status(202).end();
+  };
+
+  resetPassword = async (req: Request, res: Response): Promise<void> => {
+    // Parsed before the token is claimed, so an invalid password leaves the link usable.
+    const { token, password } = parseDto(resetPasswordDto, req.body);
+    const session = await this.auth.resetPassword(token, password);
+    this.setSessionCookies(res, session);
+    res.json(toUserResponse(session.user));
   };
 
   refresh = async (req: Request, res: Response): Promise<void> => {

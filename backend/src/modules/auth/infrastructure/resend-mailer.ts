@@ -1,35 +1,47 @@
+import { Resend } from 'resend';
 import type { MailMessage, Mailer } from '../domain/mailer.js';
 
-export const RESEND_ENDPOINT = 'https://api.resend.com/emails';
+/** The part of the Resend SDK client this adapter uses, so tests can pass a stand-in. */
+export interface ResendClient {
+  emails: {
+    send(payload: { from: string; to: string[]; subject: string; html: string; text: string }): Promise<unknown>;
+  };
+}
 
 export interface ResendMailerOptions {
   apiKey: string;
   /** The sender, for example `Mimir <no-reply@example.com>`; its domain must be verified in Resend. */
   from: string;
-  /** Defaults to 10 seconds. */
-  timeoutMs?: number;
+  /** Defaults to the official SDK client built from `apiKey`. */
+  client?: ResendClient;
 }
 
-/** Sends through Resend's HTTP API with plain fetch. */
+interface SdkError {
+  name?: string;
+  statusCode?: number | null;
+  message?: string;
+}
+
+/** Sends through the official Resend SDK. */
 export class ResendMailer implements Mailer {
-  constructor(private readonly options: ResendMailerOptions) {}
+  private readonly client: ResendClient;
+
+  constructor(private readonly options: ResendMailerOptions) {
+    this.client = options.client ?? new Resend(options.apiKey);
+  }
 
   async send({ to, subject, html, text }: MailMessage): Promise<void> {
-    let response: Response;
+    let answer: unknown;
     try {
-      response = await fetch(RESEND_ENDPOINT, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${this.options.apiKey}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ from: this.options.from, to: [to], subject, html, text }),
-        signal: AbortSignal.timeout(this.options.timeoutMs ?? 10_000),
-      });
+      answer = await this.client.emails.send({ from: this.options.from, to: [to], subject, html, text });
     } catch (error) {
       throw new Error('Resend request failed', { cause: error });
     }
-    if (!response.ok) {
-      // The body names the problem (for example an unverified domain) and never echoes the key.
-      const detail = await response.text().catch(() => '');
-      throw new Error(`Resend answered ${response.status}${detail ? `: ${detail.slice(0, 500)}` : ''}`);
+    // The SDK returns API errors (an unverified domain, a bad key, a quota) instead of throwing them.
+    const error = (answer as { error?: SdkError | null } | null)?.error;
+    if (error) {
+      const status = error.statusCode ?? 'error';
+      throw new Error(`Resend answered ${status} ${error.name ?? 'unknown_error'}: ${error.message ?? ''}`.trim());
     }
   }
 }

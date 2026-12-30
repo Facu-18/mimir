@@ -5,38 +5,25 @@ import { motion } from 'motion/react';
 import Link from 'next/link';
 import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { authApi } from '@/lib/api/endpoints';
+import { useAuthOptions } from '@/lib/api/hooks';
 import { ApiError } from '@/lib/api/http';
-import type { SignupInput, ValidationIssue } from '@/lib/api/types';
+import type { SignupInput } from '@/lib/api/types';
 import { Button } from '@/shared/ui/button/Button';
 import { Icon } from '@/shared/ui/icon/Icon';
 import { PasswordField, TextField } from './AuthFields';
+import { NETWORK_MESSAGE, validationFieldErrors } from './field-errors';
+import { GoogleSignIn } from './GoogleSignIn';
 import { ResendEmail } from './ResendEmail';
 import { useShake } from './use-shake';
 import styles from './LoginScreen.module.css';
 
 type Field = 'name' | 'email' | 'password';
 type FieldErrors = Partial<Record<Field, string>>;
-const FIELDS: readonly string[] = ['name', 'email', 'password'] satisfies Field[];
-
-function isIssue(value: unknown): value is ValidationIssue {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'path' in value &&
-    typeof value.path === 'string' &&
-    'message' in value &&
-    typeof value.message === 'string'
-  );
-}
+const FIELDS: readonly Field[] = ['name', 'email', 'password'];
 
 /** The first message per form field of a 400 VALIDATION_ERROR (its `details` are Zod issues). */
 export function signupFieldErrors(error: unknown): FieldErrors {
-  if (!(error instanceof ApiError) || error.code !== 'VALIDATION_ERROR' || !Array.isArray(error.details)) return {};
-  const errors: FieldErrors = {};
-  for (const issue of error.details) {
-    if (isIssue(issue) && FIELDS.includes(issue.path)) errors[issue.path as Field] ??= issue.message;
-  }
-  return errors;
+  return validationFieldErrors(error, FIELDS);
 }
 
 /** The form-level message for a failed sign-up, or null when the field errors say it all. */
@@ -53,7 +40,7 @@ function signupErrorMessage(error: unknown): ReactNode {
         </>
       );
     }
-    if (error.code === 'NETWORK_ERROR') return 'Could not reach Mimir. Check your connection and try again.';
+    if (error.code === 'NETWORK_ERROR') return NETWORK_MESSAGE;
     if (Object.keys(signupFieldErrors(error)).length > 0) return null;
   }
   return 'Could not create the account. Try again.';
@@ -65,15 +52,20 @@ function signupErrorMessage(error: unknown): ReactNode {
  */
 export function SignupScreen() {
   const ids = useId();
+  const options = useAuthOptions();
   const { motion: shakeMotion, trigger: shake } = useShake();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [googleError, setGoogleError] = useState<string | null>(null);
 
   const signup = useMutation({
     mutationFn: (input: SignupInput) => authApi.signup(input),
-    onMutate: () => setFieldErrors({}),
+    onMutate: () => {
+      setFieldErrors({});
+      setGoogleError(null);
+    },
     onError: (error) => {
       setFieldErrors(signupFieldErrors(error));
       shake();
@@ -123,7 +115,8 @@ export function SignupScreen() {
   }
 
   const errorId = `${ids}-error`;
-  const message = signup.isError ? signupErrorMessage(signup.error) : null;
+  const message = googleError ?? (signup.isError ? signupErrorMessage(signup.error) : null);
+  const googleClientId = options.data?.googleClientId;
 
   return (
     <main className={styles.page}>
@@ -181,6 +174,21 @@ export function SignupScreen() {
           <Button type="submit" size="large" className={styles.submit} disabled={signup.isPending}>
             Create account
           </Button>
+
+          {googleClientId && (
+            <GoogleSignIn
+              clientId={googleClientId}
+              onStart={() => {
+                signup.reset();
+                setFieldErrors({});
+                setGoogleError(null);
+              }}
+              onError={(googleMessage) => {
+                setGoogleError(googleMessage);
+                shake();
+              }}
+            />
+          )}
 
           <p className={styles.footer}>
             Already have an account?{' '}

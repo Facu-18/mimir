@@ -116,6 +116,8 @@ export const icons = {
   noteUndo21: { src: '/figma/note-icon-undo-21.svg', size: 21 },
   noteAi21: { src: '/figma/note-icon-ai-21.svg', size: 21 },
   noteEye22: { src: '/figma/note-icon-eye-22.svg', size: 22 },
+  /** The password field's "Hide password" state: the same eye with a slash (not from Figma). */
+  eyeOff22: { src: '/figma/icon-eye-off-22.svg', size: 22 },
   noteCheckCircle17: { src: '/figma/note-icon-check-circle-17.svg', size: 17 },
   noteFilter22: { src: '/figma/note-icon-filter-22.svg', size: 22 },
   noteAi22: { src: '/figma/note-icon-ai-22.svg', size: 22 },

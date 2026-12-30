@@ -1,6 +1,7 @@
 import express, { type Express } from 'express';
 import type { ModuleRoute } from '../../src/app.js';
 import { createApp } from '../../src/app.js';
+import type { GoogleIdentityVerifier } from '../../src/modules/auth/domain/google-identity.js';
 import { LoginRateLimiter } from '../../src/modules/auth/application/login-rate-limiter.js';
 import { ACCESS_COOKIE } from '../../src/modules/auth/http/cookies.js';
 import {
@@ -16,6 +17,7 @@ import { ScryptPasswordHasher } from '../../src/modules/auth/infrastructure/scry
 import { FakeMailer } from './fake-mailer.js';
 import {
   InMemoryEmailVerificationRepository,
+  InMemoryPasswordResetRepository,
   InMemorySessionRepository,
   InMemoryUserRepository,
 } from './in-memory-auth-repositories.js';
@@ -28,6 +30,7 @@ export interface TestAuth {
   users: InMemoryUserRepository;
   sessions: InMemorySessionRepository;
   verifications: InMemoryEmailVerificationRepository;
+  passwordResets: InMemoryPasswordResetRepository;
   mailer: FakeMailer;
   hasher: ScryptPasswordHasher;
   module: AuthModule;
@@ -41,6 +44,9 @@ export interface TestAuth {
 
 export interface TestAuthOptions {
   signupEnabled?: boolean;
+  /** Turns Google sign-in on; pair it with `googleVerifier` so tests never fetch Google's keys. */
+  googleClientId?: string | undefined;
+  googleVerifier?: GoogleIdentityVerifier | undefined;
   cookieSecure?: boolean;
   sessionTtlDays?: number;
 }
@@ -51,6 +57,7 @@ export function createTestAuth(options: TestAuthOptions = {}): TestAuth {
   const users = new InMemoryUserRepository();
   const sessions = new InMemorySessionRepository();
   const verifications = new InMemoryEmailVerificationRepository();
+  const passwordResets = new InMemoryPasswordResetRepository();
   const mailer = new FakeMailer();
   const hasher = new ScryptPasswordHasher({ N: 1024, r: 8, p: 1 });
   const logged: unknown[][] = [];
@@ -58,10 +65,12 @@ export function createTestAuth(options: TestAuthOptions = {}): TestAuth {
     users,
     sessions,
     verifications,
+    passwordResets,
     hasher,
     mailer,
     config: {
       signupEnabled: options.signupEnabled ?? false,
+      googleClientId: options.googleClientId ?? null,
       cookieSecure: options.cookieSecure ?? false,
       sessionTtlDays: options.sessionTtlDays ?? 30,
       accessTokenTtlMinutes: 15,
@@ -75,6 +84,7 @@ export function createTestAuth(options: TestAuthOptions = {}): TestAuth {
       windowMs: VERIFICATION_EMAIL_WINDOW_MS,
       now: () => now,
     }),
+    ...(options.googleVerifier ? { googleVerifier: options.googleVerifier } : {}),
     logger: { error: (...args: unknown[]) => logged.push(args) },
     now: () => new Date(now),
   });
@@ -82,6 +92,7 @@ export function createTestAuth(options: TestAuthOptions = {}): TestAuth {
     users,
     sessions,
     verifications,
+    passwordResets,
     mailer,
     hasher,
     module,

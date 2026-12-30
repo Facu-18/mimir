@@ -10,11 +10,22 @@ export class FakeMailer implements Mailer {
     this.sent.push(message);
   }
 
-  /** The verification token in the link of the last message sent to this address. */
+  /** The verification token in the link of the last verification message sent to this address. */
   lastTokenFor(email: string): string {
-    const message = [...this.sent].reverse().find((candidate) => candidate.to === email);
-    const token = message?.text.match(/verify-email\?token=([A-Za-z0-9_-]+)/)?.[1];
-    if (!token) throw new Error(`no verification email was sent to ${email}`);
+    return this.lastLinkToken(email, /verify-email\?token=([A-Za-z0-9_-]+)/, 'verification');
+  }
+
+  /** The reset token in the link of the last password reset message sent to this address. */
+  lastResetTokenFor(email: string): string {
+    return this.lastLinkToken(email, /reset-password\?token=([A-Za-z0-9_-]+)/, 'password reset');
+  }
+
+  private lastLinkToken(email: string, pattern: RegExp, kind: string): string {
+    const message = [...this.sent]
+      .reverse()
+      .find((candidate) => candidate.to === email && pattern.test(candidate.text));
+    const token = message?.text.match(pattern)?.[1];
+    if (!token) throw new Error(`no ${kind} email was sent to ${email}`);
     return token;
   }
 }

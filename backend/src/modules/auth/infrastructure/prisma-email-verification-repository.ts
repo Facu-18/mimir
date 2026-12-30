@@ -19,4 +19,8 @@ export class PrismaEmailVerificationRepository implements EmailVerificationRepos
     if (!row || row.expires_at.getTime() <= now.getTime()) return null;
     return row.user_id;
   }
+
+  async deleteForUser(userId: string): Promise<void> {
+    await this.prisma.emailVerificationToken.deleteMany({ where: { userId } });
+  }
 }

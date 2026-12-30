@@ -56,44 +56,12 @@ describe('SettingsWindow', () => {
     expect(screen.queryByText('Connected')).not.toBeInTheDocument();
   });
 
-  it('shows Claude as in use when the API reports anthropic, and the local model as not in use', async () => {
+  it('does not show which AI model analyzes notes, nor the other one', async () => {
     renderWindow();
-    const claude = screen.getByRole('radio', { name: /Claude Haiku/ });
-    expect(await within(claude).findByText('In use')).toBeInTheDocument();
-    expect(claude).toHaveAttribute('aria-checked', 'true');
-
-    const qwen = screen.getByRole('radio', { name: /Qwen · local/ });
-    expect(qwen).not.toBeDisabled();
-    expect(qwen).toHaveAttribute('aria-checked', 'false');
-    expect(within(qwen).getByText('Not in use')).toBeInTheDocument();
-  });
-
-  it('shows the local model as in use when the API reports LM Studio', async () => {
-    aiInfo = () => json(200, { provider: 'lmstudio', model: 'qwen/qwen3-8b' });
-    renderWindow();
-    const qwen = screen.getByRole('radio', { name: /Qwen · local/ });
-    expect(await within(qwen).findByText('In use')).toBeInTheDocument();
-    expect(qwen).toHaveAttribute('aria-checked', 'true');
-    expect(screen.getByRole('radio', { name: /Claude Haiku/ })).toHaveAttribute('aria-checked', 'false');
-  });
-
-  it('does not claim a model is in use when the API cannot say', async () => {
-    aiInfo = () => json(500, { error: { code: 'INTERNAL', message: 'down' } });
-    renderWindow();
-    const claude = screen.getByRole('radio', { name: /Claude Haiku/ });
-    expect(await within(claude).findByText('Not checked')).toBeInTheDocument();
-    expect(claude).toHaveAttribute('aria-checked', 'false');
-    expect(screen.queryByText('In use')).not.toBeInTheDocument();
-  });
-
-  it('does not switch models from the browser, and stores no model choice', async () => {
-    const user = userEvent.setup();
-    renderWindow();
-    await within(screen.getByRole('radio', { name: /Claude Haiku/ })).findByText('In use');
-    await user.click(screen.getByRole('radio', { name: /Qwen · local/ }));
-    expect(screen.getByRole('radio', { name: /Qwen · local/ })).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByRole('radio', { name: /Claude Haiku/ })).toHaveAttribute('aria-checked', 'true');
-    expect(window.localStorage.getItem(SETTINGS_STORAGE_KEY)).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Analyze after I stop typing' })).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Claude|Haiku|Qwen|In use/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Model' })).not.toBeInTheDocument();
   });
 
   it('locks the options the backend does not support, showing what it really does', () => {
@@ -167,7 +135,7 @@ describe('SettingsWindow', () => {
     expect(await screen.findByText('Notification preferences are not available yet.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: 'Mimir AI' }));
-    expect(await screen.findByRole('radio', { name: /Claude Haiku/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Analyze after I stop typing' })).toBeInTheDocument();
   });
 
   it('has an Autocorrect switch in General, on by default, that persists when turned off', async () => {

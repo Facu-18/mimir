@@ -84,6 +84,14 @@ describe('parseEnv auth settings', () => {
     expect(() => parseEnv({ SESSION_TTL_DAYS: '0' })).toThrow('Invalid environment configuration');
   });
 
+  it('reads GOOGLE_CLIENT_ID trimmed, and treats a missing or blank one as unset', () => {
+    expect(parseEnv({ GOOGLE_CLIENT_ID: ' 123-abc.apps.googleusercontent.com ' }).GOOGLE_CLIENT_ID).toBe(
+      '123-abc.apps.googleusercontent.com',
+    );
+    expect(parseEnv({}).GOOGLE_CLIENT_ID).toBeUndefined();
+    expect(parseEnv({ GOOGLE_CLIENT_ID: '  ' }).GOOGLE_CLIENT_ID).toBeUndefined();
+  });
+
   it('maps TRUST_PROXY to a boolean, a hop count, or an address list', () => {
     expect(parseEnv({ TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
     expect(parseEnv({ TRUST_PROXY: 'false' }).TRUST_PROXY).toBe(false);

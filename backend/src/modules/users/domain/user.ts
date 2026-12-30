@@ -18,9 +18,12 @@ export interface NewUser {
   /** Already trimmed and lowercased. */
   email: string;
   timezone: string;
-  passwordHash: string;
+  /** Null for an account that signs in only with Google. */
+  passwordHash: string | null;
   /** Null for a sign-up that still has to confirm its email. */
   emailVerifiedAt: Date | null;
+  /** The Google account id (ID token `sub`) of an account created through Google sign-in. */
+  googleId?: string | null;
 }
 
 export interface UserProfileChanges {
@@ -32,10 +35,20 @@ export interface UserUpdate extends UserProfileChanges {
   emailVerifiedAt?: Date;
 }
 
+export interface LinkGoogleOptions {
+  /**
+   * Drops the password hash when the account is still unverified, checked in the same write: whoever
+   * set that password never proved they own the inbox.
+   */
+  clearPasswordIfUnverified: boolean;
+}
+
 export interface UserRepository {
   findById(id: string): Promise<User | null>;
+  /** The user linked to this Google account id, or null. */
+  findByGoogleId(googleId: string): Promise<User | null>;
   findCredentialsByEmail(email: string): Promise<UserCredentials | null>;
-  /** Throws EmailTakenError when another user already has this email. */
+  /** Throws EmailTakenError when another user already has this email (or this Google id). */
   create(user: NewUser): Promise<User>;
   /** Sets the password hash, and the given fields, of the user with this email; null when missing. */
   updateByEmail(email: string, passwordHash: string, changes: UserUpdate): Promise<User | null>;
@@ -44,6 +57,13 @@ export interface UserRepository {
    * write; null when the user is missing or already verified.
    */
   updateUnverifiedByEmail(email: string, passwordHash: string, changes: UserProfileChanges): Promise<User | null>;
+  /**
+   * Links the user to a Google account id and marks the email verified at `at` (keeping an earlier
+   * time), in one transaction; null when the user is missing or already linked to a different Google
+   * account (then nothing changes). Throws EmailTakenError when another
+   * user is already linked to that Google id.
+   */
+  linkGoogle(id: string, googleId: string, at: Date, options: LinkGoogleOptions): Promise<User | null>;
   /** Marks the email verified at `at`, keeping an earlier verification time; null when missing. */
   markEmailVerified(id: string, at: Date): Promise<User | null>;
 }

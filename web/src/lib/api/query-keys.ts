@@ -23,9 +23,6 @@ export const queryKeys = {
     byNote: (noteId: string) => ['tasks', 'note', noteId] as const,
     detail: (taskId: string) => ['tasks', 'detail', taskId] as const,
   },
-  ai: {
-    info: ['ai', 'info'] as const,
-  },
   suggestions: {
     all: ['suggestions'] as const,
     byNote: (noteId: string, status: SuggestionStatus = 'PENDING') => ['suggestions', 'note', noteId, status] as const,

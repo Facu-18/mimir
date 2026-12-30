@@ -155,11 +155,12 @@ describe('NoteScreen', () => {
     });
   });
 
-  it('credits the configured model under the heading', async () => {
+  it('credits Mimir under the heading, never the model', async () => {
     renderScreen();
     const inspector = await screen.findByRole('complementary', { name: 'Tasks from this note' });
 
-    expect(await within(inspector).findByText('Extracted by Claude Haiku · review anytime')).toBeInTheDocument();
+    expect(await within(inspector).findByText('Extracted by Mimir · review anytime')).toBeInTheDocument();
+    expect(within(inspector).queryByText(/Claude|Haiku|Qwen/)).not.toBeInTheDocument();
   });
 
   it('keeps a task created by hand visible under "Added manually"', async () => {

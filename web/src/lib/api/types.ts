@@ -255,9 +255,23 @@ export interface SignupResponse {
   verificationRequired: true;
 }
 
+/** `POST /api/auth/reset-password`: the token from the emailed link and the new password. */
+export interface ResetPasswordInput {
+  token: string;
+  password: string;
+}
+
 /** `GET /api/auth/options`: public switches the login and sign-up pages read. */
 export interface AuthOptions {
   signupEnabled: boolean;
+  /** The Google OAuth client id the sign-in button uses; null while Google sign-in is off. */
+  googleClientId: string | null;
+}
+
+/** `POST /api/auth/google`: the ID token Google Identity Services returned, and the browser time zone. */
+export interface GoogleSignInInput {
+  credential: string;
+  timezone?: string;
 }
 
 /** One entry of a 400 VALIDATION_ERROR's `details`: the Zod issue path joined by dots. */

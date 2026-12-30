@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 import { PrismaEmailVerificationRepository } from '../../src/modules/auth/infrastructure/prisma-email-verification-repository.js';
+import { PrismaPasswordResetRepository } from '../../src/modules/auth/infrastructure/prisma-password-reset-repository.js';
 import { PrismaSessionRepository } from '../../src/modules/auth/infrastructure/prisma-session-repository.js';
 import { PrismaUserRepository } from '../../src/modules/users/infrastructure/prisma-user-repository.js';
 import { createTestPrisma, resetDatabase } from '../support/test-database.js';
@@ -9,6 +10,7 @@ const prisma = createTestPrisma();
 const users = new PrismaUserRepository(prisma);
 const sessions = new PrismaSessionRepository(prisma);
 const verifications = new PrismaEmailVerificationRepository(prisma);
+const passwordResets = new PrismaPasswordResetRepository(prisma);
 const newUser = { name: 'Me', email: 'me@mimir.dev', timezone: 'America/Argentina/Buenos_Aires', passwordHash: 'scrypt$x', emailVerifiedAt: null };
 const FAMILY_A = '00000000-0000-4000-8000-00000000f00a';
 const FAMILY_B = '00000000-0000-4000-8000-00000000f00b';
@@ -106,6 +108,102 @@ describe('PrismaUserRepository', () => {
     });
     await users.updateByEmail('local@mimir.dev', 'scrypt$new', {});
     expect(await prisma.project.count({ where: { userId: '00000000-0000-4000-8000-000000000001' } })).toBe(1);
+  });
+});
+
+describe('PrismaUserRepository (Google accounts)', () => {
+  const at = new Date('2026-12-01T10:00:00Z');
+
+  beforeEach(() => resetDatabase(prisma));
+  afterAll(() => prisma.$disconnect());
+
+  it('creates a verified user without a password, linked to a Google id, and finds it by that id', async () => {
+    const created = await users.create({ ...newUser, passwordHash: null, emailVerifiedAt: at, googleId: 'google-1' });
+
+    expect(created.emailVerified).toBe(true);
+    expect(await users.findByGoogleId('google-1')).toEqual(created);
+    expect(await users.findByGoogleId('google-2')).toBeNull();
+    expect((await users.findCredentialsByEmail('me@mimir.dev'))?.passwordHash).toBeNull();
+  });
+
+  it('refuses a second user with the same Google id as EMAIL_TAKEN', async () => {
+    await users.create({ ...newUser, googleId: 'google-1' });
+
+    await expect(users.create({ ...newUser, email: 'twin@mimir.dev', googleId: 'google-1' })).rejects.toMatchObject({
+      code: 'EMAIL_TAKEN',
+    });
+    expect(await prisma.user.count()).toBe(1);
+  });
+
+  it('links a verified account, keeping its password and its earlier verification time', async () => {
+    const earlier = new Date('2026-11-01T10:00:00Z');
+    const verified = await users.create({ ...newUser, emailVerifiedAt: earlier });
+
+    const linked = await users.linkGoogle(verified.id, 'google-1', at, { clearPasswordIfUnverified: true });
+
+    expect(linked).toEqual(verified);
+    expect(await users.findByGoogleId('google-1')).toEqual(verified);
+    expect((await users.findCredentialsByEmail('me@mimir.dev'))?.passwordHash).toBe('scrypt$x');
+    expect((await prisma.user.findUnique({ where: { id: verified.id } }))?.emailVerifiedAt).toEqual(earlier);
+  });
+
+  it('links an unverified account, verifying it and clearing its password only when asked', async () => {
+    const pending = await users.create(newUser);
+    const kept = await users.create({ ...newUser, email: 'kept@mimir.dev' });
+
+    expect(await users.linkGoogle(pending.id, 'google-1', at, { clearPasswordIfUnverified: true })).toEqual({
+      ...pending,
+      emailVerified: true,
+    });
+    await users.linkGoogle(kept.id, 'google-2', at, { clearPasswordIfUnverified: false });
+
+    const rows = await prisma.user.findMany({ orderBy: { email: 'asc' }, select: { email: true, passwordHash: true, googleId: true, emailVerifiedAt: true } });
+    expect(rows).toEqual([
+      { email: 'kept@mimir.dev', passwordHash: 'scrypt$x', googleId: 'google-2', emailVerifiedAt: at },
+      { email: 'me@mimir.dev', passwordHash: null, googleId: 'google-1', emailVerifiedAt: at },
+    ]);
+  });
+
+  it('does not relink an account that already has a different Google id, and keeps its password', async () => {
+    const at = new Date('2026-12-30T12:00:00Z');
+    const owned = await users.create({ name: 'Owned', email: 'owned@mimir.dev', timezone: 'UTC', passwordHash: 'scrypt$x', emailVerifiedAt: null, googleId: 'google-old' });
+
+    expect(await users.linkGoogle(owned.id, 'google-new', at, { clearPasswordIfUnverified: true })).toBeNull();
+    expect(await users.findByGoogleId('google-old')).toMatchObject({ id: owned.id, emailVerified: false });
+    expect((await users.findCredentialsByEmail('owned@mimir.dev'))?.passwordHash).toBe('scrypt$x');
+  });
+
+  it('refuses to link a Google id another user has, changing nothing, and answers null for a missing user', async () => {
+    await users.create({ ...newUser, googleId: 'google-1' });
+    const other = await users.create({ ...newUser, email: 'other@mimir.dev' });
+
+    await expect(users.linkGoogle(other.id, 'google-1', at, { clearPasswordIfUnverified: true })).rejects.toMatchObject({
+      code: 'EMAIL_TAKEN',
+    });
+    expect(await prisma.user.findUnique({ where: { id: other.id }, select: { passwordHash: true, googleId: true, emailVerifiedAt: true } })).toEqual({
+      passwordHash: 'scrypt$x',
+      googleId: null,
+      emailVerifiedAt: null,
+    });
+    expect(await users.linkGoogle('00000000-0000-4000-8000-0000000000ff', 'google-3', at, { clearPasswordIfUnverified: true })).toBeNull();
+  });
+});
+
+describe('users_google_id migration', () => {
+  it('only adds the nullable google_id column and its unique index', () => {
+    const dir = new URL('../../prisma/migrations/', import.meta.url);
+    const name = readdirSync(dir).find((entry) => entry.endsWith('_users_google_id'));
+    expect(name).toBeDefined();
+    const sql = readFileSync(new URL(`${name}/migration.sql`, dir), 'utf8');
+    const statements = sql
+      .split(';')
+      .map((statement) => statement.replace(/--.*$/gm, '').trim())
+      .filter(Boolean);
+
+    expect(statements).toEqual([
+      expect.stringMatching(/^ALTER TABLE "users" ADD COLUMN\s+"google_id" TEXT$/),
+      'CREATE UNIQUE INDEX "users_google_id_key" ON "users"("google_id")',
+    ]);
   });
 });
 
@@ -291,5 +389,112 @@ describe('PrismaEmailVerificationRepository', () => {
     await prisma.user.delete({ where: { id: userId } });
 
     expect(await prisma.emailVerificationToken.count()).toBe(0);
+  });
+});
+
+describe('PrismaEmailVerificationRepository.deleteForUser', () => {
+  beforeEach(() => resetDatabase(prisma));
+  afterAll(() => prisma.$disconnect());
+
+  it('deletes every verification token of one user only', async () => {
+    const userId = (await users.create(newUser)).id;
+    const other = (await users.create({ ...newUser, email: 'other@mimir.dev' })).id;
+    const later = new Date('2026-12-02T12:00:00Z');
+    await verifications.replaceForUser(other, 'theirs', later);
+    await verifications.replaceForUser(userId, 'mine', later);
+
+    await verifications.deleteForUser(userId);
+
+    const rows = await prisma.emailVerificationToken.findMany({ select: { tokenHash: true } });
+    expect(rows.map((row) => row.tokenHash)).toEqual(['theirs']);
+  });
+});
+
+describe('PrismaPasswordResetRepository', () => {
+  let userId: string;
+  const now = new Date('2026-12-01T12:00:00Z');
+  const later = new Date(now.getTime() + 60 * 60_000);
+
+  beforeEach(async () => {
+    await resetDatabase(prisma);
+    userId = (await users.create(newUser)).id;
+  });
+  afterAll(() => prisma.$disconnect());
+
+  it('keeps only the newest token of a user, apart from verification tokens', async () => {
+    const other = (await users.create({ ...newUser, email: 'other@mimir.dev' })).id;
+    await passwordResets.replaceForUser(other, 'theirs', later);
+    await verifications.replaceForUser(userId, 'verify', later);
+    await passwordResets.replaceForUser(userId, 'first', later);
+
+    await passwordResets.replaceForUser(userId, 'second', later);
+
+    const rows = await prisma.passwordResetToken.findMany({ select: { tokenHash: true }, orderBy: { tokenHash: 'asc' } });
+    expect(rows.map((row) => row.tokenHash)).toEqual(['second', 'theirs']);
+    expect(await prisma.emailVerificationToken.count()).toBe(1);
+  });
+
+  it('claims a live token once, deleting it', async () => {
+    await passwordResets.replaceForUser(userId, 'live', new Date(now.getTime() + 1000));
+
+    expect(await passwordResets.claim('live', now)).toBe(userId);
+    expect(await passwordResets.claim('live', now)).toBeNull();
+    expect(await passwordResets.claim('unknown', now)).toBeNull();
+    expect(await prisma.passwordResetToken.count()).toBe(0);
+  });
+
+  it('refuses an expired token and deletes it', async () => {
+    await passwordResets.replaceForUser(userId, 'expired', now);
+
+    expect(await passwordResets.claim('expired', now)).toBeNull();
+    expect(await prisma.passwordResetToken.count()).toBe(0);
+  });
+
+  it('lets only one of two concurrent claims win', async () => {
+    await passwordResets.replaceForUser(userId, 'live', later);
+
+    const results = await Promise.all([passwordResets.claim('live', now), passwordResets.claim('live', now)]);
+
+    expect(results.filter((result) => result === userId)).toHaveLength(1);
+    expect(results.filter((result) => result === null)).toHaveLength(1);
+  });
+
+  it('deletes every reset token of one user only', async () => {
+    const other = (await users.create({ ...newUser, email: 'other@mimir.dev' })).id;
+    await passwordResets.replaceForUser(other, 'theirs', later);
+    await passwordResets.replaceForUser(userId, 'mine', later);
+
+    await passwordResets.deleteForUser(userId);
+
+    const rows = await prisma.passwordResetToken.findMany({ select: { tokenHash: true } });
+    expect(rows.map((row) => row.tokenHash)).toEqual(['theirs']);
+  });
+
+  it('cascades a user\u0027s tokens when the user is deleted', async () => {
+    await passwordResets.replaceForUser(userId, 'live', later);
+
+    await prisma.user.delete({ where: { id: userId } });
+
+    expect(await prisma.passwordResetToken.count()).toBe(0);
+  });
+});
+
+describe('password_reset_tokens migration', () => {
+  it('only creates the table, its indexes, and its cascading foreign key', () => {
+    const dir = new URL('../../prisma/migrations/', import.meta.url);
+    const name = readdirSync(dir).find((entry) => entry.endsWith('_password_reset_tokens'));
+    expect(name).toBeDefined();
+    const sql = readFileSync(new URL(`${name}/migration.sql`, dir), 'utf8');
+    const statements = sql
+      .split(';')
+      .map((statement) => statement.replace(/--.*$/gm, '').trim())
+      .filter(Boolean);
+
+    expect(statements).toHaveLength(4);
+    expect(statements[0]).toMatch(/^CREATE TABLE "password_reset_tokens"/);
+    expect(statements[1]).toMatch(/^CREATE UNIQUE INDEX "password_reset_tokens_token_hash_key"/);
+    expect(statements[2]).toMatch(/^CREATE INDEX "password_reset_tokens_user_id_idx"/);
+    expect(statements[3]).toMatch(/^ALTER TABLE "password_reset_tokens" ADD CONSTRAINT .* ON DELETE CASCADE/);
+    expect(sql).not.toMatch(/\bDROP\b|\bDELETE FROM\b|\bTRUNCATE\b|^\s*UPDATE\b/im);
   });
 });

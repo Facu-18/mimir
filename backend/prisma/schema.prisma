@@ -70,6 +70,8 @@ model User {
   passwordHash            String?                  @map("password_hash")
   // Set when the user confirms their email; an unverified user cannot log in.
   emailVerifiedAt         DateTime?                @map("email_verified_at") @db.Timestamptz(3)
+  // Google account id (the ID token `sub`) once the user signs in with Google; null otherwise.
+  googleId                String?                  @unique @map("google_id")
   timezone                String                   @default("UTC")
   preferences             Json                     @default("{}")
   createdAt               DateTime                 @default(now()) @map("created_at")
@@ -77,6 +79,7 @@ model User {
   projects                Project[]
   sessions                Session[]
   emailVerificationTokens EmailVerificationToken[]
+  passwordResetTokens     PasswordResetToken[]
 
   @@map("users")
 }
@@ -110,6 +113,20 @@ model EmailVerificationToken {
 
   @@index([userId])
   @@map("email_verification_tokens")
+}
+
+// Single-use password reset links, valid one hour. Only the SHA-256 of the token is stored; a new
+// link deletes the user's older ones, and a successful reset deletes them all.
+model PasswordResetToken {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  tokenHash String   @unique @map("token_hash")
+  expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
 }
 
 model Project {

@@ -74,6 +74,7 @@ describe('SignupScreen', () => {
     const ui = userEvent.setup();
     await ui.click(screen.getByRole('button', { name: 'Show password' }));
     expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text');
+    expect(screen.getByRole('button', { name: 'Hide password' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('creates the account, then shows "Check your inbox" naming the email, and resends the link', async () => {

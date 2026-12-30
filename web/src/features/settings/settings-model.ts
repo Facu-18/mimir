@@ -6,7 +6,7 @@
  * `use-settings.ts`) because the API has no settings endpoint yet (S8).
  *
  * The rest of the pane shows what the backend really does and is locked (S6: never invent data
- * the API does not have): the model comes from `GET /api/ai/info`, and the edit-safety rules are
+ * the API does not have): the edit-safety rules are
  * fixed in `backend/src/modules/ai/application/reconcile.ts`.
  */
 

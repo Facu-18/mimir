@@ -176,7 +176,6 @@
   min-width: 0;
 }
 
-.select,
 .pickerValue,
 .readonly {
   color: var(--ink);
@@ -187,28 +186,8 @@
   white-space: nowrap;
 }
 
-.select {
-  appearance: none;
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
-.select option {
-  background: var(--tile);
-  color: var(--ink);
-}
-
-.select[data-empty='true'],
 .pickerValue[data-empty='true'] {
   color: var(--dim);
-}
-
-.select:focus-visible {
-  outline: none;
 }
 
 .field:focus-within {
