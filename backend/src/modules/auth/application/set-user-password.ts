@@ -1,4 +1,4 @@
-import { type User, type UserRepository, normalizeEmail } from '../../users/domain/user.js';
+import { type User, type UserRepository, type UserUpdate, normalizeEmail } from '../../users/domain/user.js';
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH, type PasswordHasher } from '../domain/password-hasher.js';
 import type { SessionRepository } from '../domain/session.js';
 
@@ -25,7 +25,8 @@ export class InvalidPasswordError extends Error {
 
 /**
  * Creates a user with a password, or sets the password of the user with that email (keeping all
- * their data). Used by the `user:set-password` CLI. Existing sessions of that user are revoked.
+ * their data). Used by the `user:set-password` CLI. The user ends up with a verified email, and every
+ * refresh token they had is revoked, so they are signed out everywhere.
  */
 export class SetUserPassword {
   constructor(
@@ -33,6 +34,7 @@ export class SetUserPassword {
     private readonly sessions: SessionRepository,
     private readonly hasher: PasswordHasher,
     private readonly defaultTimezone: string,
+    private readonly now: () => Date = () => new Date(),
   ) {}
 
   async execute(input: SetUserPasswordInput): Promise<SetUserPasswordResult> {
@@ -45,7 +47,7 @@ export class SetUserPassword {
     const email = normalizeEmail(input.email);
     const passwordHash = await this.hasher.hash(input.password);
 
-    const changes: { name?: string; timezone?: string } = {};
+    const changes: UserUpdate = { emailVerifiedAt: this.now() };
     if (input.name !== undefined) changes.name = input.name;
     if (input.timezone !== undefined) changes.timezone = input.timezone;
     const updated = await this.users.updateByEmail(email, passwordHash, changes);
@@ -59,6 +61,7 @@ export class SetUserPassword {
       passwordHash,
       name: input.name ?? email,
       timezone: input.timezone ?? this.defaultTimezone,
+      emailVerifiedAt: this.now(),
     });
     return { user, created: true };
   }

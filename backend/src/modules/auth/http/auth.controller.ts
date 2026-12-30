@@ -2,24 +2,38 @@ import type { Request, Response } from 'express';
 import { UnauthenticatedError } from '../../../shared/domain/errors.js';
 import { parseDto } from '../../../shared/http/parse.js';
 import type { AuthService, IssuedSession } from '../application/auth-use-cases.js';
-import { loginDto, signupDto, toUserResponse } from './auth.dto.js';
-import { SESSION_COOKIE, parseCookieHeader, sessionCookieOptions } from './cookies.js';
+import { loginDto, resendVerificationDto, signupDto, toUserResponse, verifyEmailDto } from './auth.dto.js';
+import {
+  ACCESS_COOKIE,
+  REFRESH_COOKIE,
+  accessCookieOptions,
+  parseCookieHeader,
+  refreshCookieOptions,
+} from './cookies.js';
 
-export function sessionTokenOf(req: Request): string | undefined {
-  return parseCookieHeader(req.headers.cookie)[SESSION_COOKIE];
+export function accessTokenOf(req: Request): string | undefined {
+  return parseCookieHeader(req.headers.cookie)[ACCESS_COOKIE];
 }
 
-/** Translates HTTP into AuthService calls; the session token only ever travels in the cookie. */
+export function refreshTokenOf(req: Request): string | undefined {
+  return parseCookieHeader(req.headers.cookie)[REFRESH_COOKIE];
+}
+
+/** Translates HTTP into AuthService calls; tokens only ever travel in httpOnly cookies. */
 export class AuthController {
   constructor(
     private readonly auth: AuthService,
     private readonly cookieSecure: boolean,
   ) {}
 
+  options = (_req: Request, res: Response): void => {
+    res.json({ signupEnabled: this.auth.signupEnabled });
+  };
+
   login = async (req: Request, res: Response): Promise<void> => {
     const dto = parseDto(loginDto, req.body);
     const session = await this.auth.login({ ...dto, ip: req.ip });
-    this.setSessionCookie(res, session);
+    this.setSessionCookies(res, session);
     res.json(toUserResponse(session.user));
   };
 
@@ -28,28 +42,61 @@ export class AuthController {
     this.auth.assertSignupEnabled();
     const dto = parseDto(signupDto, req.body);
     const { timezone, ...profile } = dto;
-    const session = await this.auth.signup(timezone === undefined ? profile : { ...profile, timezone });
-    this.setSessionCookie(res, session);
-    res.status(201).json(toUserResponse(session.user));
+    const user = await this.auth.signup(timezone === undefined ? profile : { ...profile, timezone });
+    res.status(201).json({ ...toUserResponse(user), verificationRequired: true });
+  };
+
+  verifyEmail = async (req: Request, res: Response): Promise<void> => {
+    const { token } = parseDto(verifyEmailDto, req.body);
+    const session = await this.auth.verifyEmail(token);
+    this.setSessionCookies(res, session);
+    res.json(toUserResponse(session.user));
+  };
+
+  resendVerification = async (req: Request, res: Response): Promise<void> => {
+    const { email } = parseDto(resendVerificationDto, req.body);
+    await this.auth.resendVerification(email);
+    res.status(202).end();
+  };
+
+  refresh = async (req: Request, res: Response): Promise<void> => {
+    let session: IssuedSession;
+    try {
+      session = await this.auth.refresh(refreshTokenOf(req));
+    } catch (error) {
+      if (error instanceof UnauthenticatedError) this.clearSessionCookies(res);
+      throw error;
+    }
+    this.setSessionCookies(res, session);
+    res.json(toUserResponse(session.user));
   };
 
   logout = async (req: Request, res: Response): Promise<void> => {
-    await this.auth.logout(sessionTokenOf(req));
-    res.clearCookie(SESSION_COOKIE, sessionCookieOptions(this.cookieSecure));
+    await this.auth.logout(refreshTokenOf(req));
+    this.clearSessionCookies(res);
     res.status(204).end();
   };
 
   me = async (req: Request, res: Response): Promise<void> => {
-    const userId = await this.auth.resolveUserId(sessionTokenOf(req));
+    const userId = await this.auth.authenticate(accessTokenOf(req));
     const user = userId ? await this.auth.currentUser(userId) : null;
     if (!user) throw new UnauthenticatedError();
     res.json(toUserResponse(user));
   };
 
-  private setSessionCookie(res: Response, session: IssuedSession): void {
-    res.cookie(SESSION_COOKIE, session.token, {
-      ...sessionCookieOptions(this.cookieSecure),
-      expires: session.expiresAt,
+  private setSessionCookies(res: Response, session: IssuedSession): void {
+    res.cookie(ACCESS_COOKIE, session.accessToken, {
+      ...accessCookieOptions(this.cookieSecure),
+      expires: session.accessExpiresAt,
     });
+    res.cookie(REFRESH_COOKIE, session.refreshToken, {
+      ...refreshCookieOptions(this.cookieSecure),
+      expires: session.refreshExpiresAt,
+    });
+  }
+
+  private clearSessionCookies(res: Response): void {
+    res.clearCookie(ACCESS_COOKIE, accessCookieOptions(this.cookieSecure));
+    res.clearCookie(REFRESH_COOKIE, refreshCookieOptions(this.cookieSecure));
   }
 }

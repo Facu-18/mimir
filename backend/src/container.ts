@@ -2,7 +2,11 @@ import type { ModuleRoute } from './app.js';
 import { type Env, machineTimeZone } from './config/env.js';
 import { createAiModule } from './modules/ai/index.js';
 import { createAuthModule } from './modules/auth/index.js';
+import type { Mailer } from './modules/auth/domain/mailer.js';
+import { ConsoleMailer, UnconfiguredMailer } from './modules/auth/infrastructure/console-mailer.js';
+import { PrismaEmailVerificationRepository } from './modules/auth/infrastructure/prisma-email-verification-repository.js';
 import { PrismaSessionRepository } from './modules/auth/infrastructure/prisma-session-repository.js';
+import { ResendMailer } from './modules/auth/infrastructure/resend-mailer.js';
 import { ScryptPasswordHasher } from './modules/auth/infrastructure/scrypt-password-hasher.js';
 import type { AiProvider } from './modules/ai/domain/ai-provider.js';
 import { AnthropicProvider } from './modules/ai/infrastructure/anthropic-provider.js';
@@ -26,11 +30,16 @@ export function buildContainer(prisma: PrismaClient, env: Env) {
   const auth = createAuthModule({
     users: new PrismaUserRepository(prisma),
     sessions: new PrismaSessionRepository(prisma),
+    verifications: new PrismaEmailVerificationRepository(prisma),
     hasher: new ScryptPasswordHasher(),
+    mailer: createMailer(env),
     config: {
       signupEnabled: env.SIGNUP_ENABLED,
       cookieSecure: env.COOKIE_SECURE,
       sessionTtlDays: env.SESSION_TTL_DAYS,
+      accessTokenTtlMinutes: env.ACCESS_TOKEN_TTL_MINUTES,
+      jwtSecret: env.JWT_SECRET,
+      appUrl: env.APP_URL,
       defaultTimezone: machineTimeZone(),
     },
   });
@@ -47,6 +56,17 @@ export function buildContainer(prisma: PrismaClient, env: Env) {
   ];
 
   return { auth, modules };
+}
+
+/**
+ * Resend when RESEND_API_KEY is set (parseEnv then guarantees MAIL_FROM). Without a key, emails are
+ * printed in development; production never prints a link, so its sends fail and are logged.
+ */
+export function createMailer(env: Env): Mailer {
+  if (env.RESEND_API_KEY !== undefined && env.MAIL_FROM !== undefined) {
+    return new ResendMailer({ apiKey: env.RESEND_API_KEY, from: env.MAIL_FROM });
+  }
+  return env.NODE_ENV === 'production' ? new UnconfiguredMailer() : new ConsoleMailer();
 }
 
 /** Picks the model adapter from AI_PROVIDER. Both implement the same AiProvider port. */

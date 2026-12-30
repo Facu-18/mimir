@@ -11,21 +11,35 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), replace, prefetch: vi.fn() }),
 }));
 
-const user = { id: 'u1', name: 'Facu', email: 'me@example.com', timezone: 'UTC' };
+const user = { id: 'u1', name: 'Facu', email: 'me@example.com', timezone: 'UTC', emailVerified: true };
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 }
 
 let loginResponse: () => Response | Promise<Response>;
+let signupEnabled: boolean;
 let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
 
 beforeEach(() => {
   replace.mockClear();
   loginResponse = () => json(200, { user });
-  fetchMock = vi.fn<typeof fetch>(async () => loginResponse());
+  signupEnabled = false;
+  fetchMock = vi.fn<typeof fetch>(async (input) => {
+    const url = String(input);
+    if (url === '/api/auth/options') return json(200, { signupEnabled });
+    if (url === '/api/auth/resend-verification') return new Response(null, { status: 202 });
+    return loginResponse();
+  });
   vi.stubGlobal('fetch', fetchMock);
 });
+
+/** The calls to one endpoint, with their parsed JSON bodies. */
+function callsTo(url: string) {
+  return fetchMock.mock.calls
+    .filter(([input]) => String(input) === url)
+    .map(([, init]) => ({ init, body: init?.body ? (JSON.parse(String(init.body)) as unknown) : undefined }));
+}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -68,9 +82,9 @@ describe('LoginScreen', () => {
     await fillAndSubmit();
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/projects/p1/board'));
-    const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe('/api/auth/login');
-    expect(JSON.parse(String(init?.body))).toEqual({ email: 'me@example.com', password: 'correct horse battery' });
+    expect(callsTo('/api/auth/login').map((call) => call.body)).toEqual([
+      { email: 'me@example.com', password: 'correct horse battery' },
+    ]);
     expect(client.getQueryData(queryKeys.projects.list())).toBeUndefined();
     expect(client.getQueryData(queryKeys.auth.me)).toEqual({ user });
   });
@@ -111,6 +125,43 @@ describe('LoginScreen', () => {
     await fillAndSubmit();
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach Mimir. Check your connection and try again.');
+  });
+
+  it('shows and hides the password with the toggle', async () => {
+    renderLogin();
+    const ui = userEvent.setup();
+    const password = screen.getByLabelText('Password');
+
+    await ui.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(password).toHaveAttribute('type', 'text');
+    await ui.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(password).toHaveAttribute('type', 'password');
+  });
+
+  it('links to /signup with "Create account" only when sign-up is enabled', async () => {
+    signupEnabled = true;
+    renderLogin();
+    expect(await screen.findByRole('link', { name: 'Create account' })).toHaveAttribute('href', '/signup');
+  });
+
+  it('shows no "Create account" link when sign-up is disabled', async () => {
+    renderLogin();
+    await waitFor(() => expect(callsTo('/api/auth/options')).toHaveLength(1));
+    await new Promise((done) => setTimeout(done, 0));
+    expect(screen.queryByRole('link', { name: 'Create account' })).not.toBeInTheDocument();
+  });
+
+  it('asks to confirm the email on 403 EMAIL_NOT_VERIFIED and resends the link', async () => {
+    loginResponse = () => json(403, { error: { code: 'EMAIL_NOT_VERIFIED', message: 'Email not verified' } });
+    renderLogin();
+    const ui = await fillAndSubmit();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Confirm your email first. We sent you a link.');
+    expect(replace).not.toHaveBeenCalled();
+    await ui.click(screen.getByRole('button', { name: 'Resend email' }));
+
+    expect(await screen.findByText('Email sent. Check your inbox.')).toBeInTheDocument();
+    expect(callsTo('/api/auth/resend-verification').map((call) => call.body)).toEqual([{ email: 'me@example.com' }]);
   });
 
   it('disables the button while the login is pending', async () => {

@@ -4,8 +4,12 @@ import type { AuthController } from './auth.controller.js';
 export function createAuthRouter(controller: AuthController): Router {
   const router = Router();
 
+  router.get('/options', controller.options);
   router.post('/login', controller.login);
   router.post('/signup', controller.signup);
+  router.post('/verify-email', controller.verifyEmail);
+  router.post('/resend-verification', controller.resendVerification);
+  router.post('/refresh', controller.refresh);
   router.post('/logout', controller.logout);
   router.get('/me', controller.me);
 

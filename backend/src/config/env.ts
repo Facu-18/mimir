@@ -30,6 +30,9 @@ function parseTrustProxy(value: string): boolean | number | string {
   return value;
 }
 
+/** Only for development and tests; production refuses to start without its own JWT_SECRET. */
+const DEV_JWT_SECRET = 'mimir-dev-only-jwt-secret-never-use-in-production';
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -39,10 +42,23 @@ const envSchema = z
     // POST /api/auth/signup answers 403 SIGNUP_DISABLED unless this is "true". Accounts are
     // otherwise created on the server with `pnpm user:set-password`.
     SIGNUP_ENABLED: z.stringbool().default(false),
-    // Adds Secure to the session cookie. Unset, it is on only when NODE_ENV=production.
+    // Adds Secure to the access and refresh cookies. Unset, it is on only when NODE_ENV=production.
     COOKIE_SECURE: z.stringbool().optional(),
-    // How long a login session (and its cookie) lasts.
+    // Absolute lifetime of one login: its rotating refresh token (and cookie) expires this long after
+    // sign-in, however often it is refreshed.
     SESSION_TTL_DAYS: z.coerce.number().int().positive().max(365).default(30),
+    // HS256 key for access tokens. Required in production (at least 32 characters, for example
+    // `openssl rand -base64 48`); a fixed dev-only key is used otherwise.
+    JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters').optional(),
+    // Lifetime of the JWT access token; the web refreshes it through /api/auth/refresh.
+    ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().max(1440).default(15),
+    // The web origin, used for the link in verification emails (`${APP_URL}/verify-email?token=`).
+    APP_URL: z.url().default('http://localhost:3000'),
+    // Resend credentials for verification emails. Without a key outside production, emails are
+    // printed to the console instead. In production with sign-up on, both are required.
+    RESEND_API_KEY: z.string().min(1).optional(),
+    // The sender, for example `Mimir <no-reply@yourdomain>`; the domain must be verified in Resend.
+    MAIL_FROM: z.string().min(1).optional(),
     // Express "trust proxy" setting, so req.ip (used by the login rate limit) is the client behind a
     // reverse proxy: "true", "false" (the default), a hop count such as "1", or addresses/subnets
     // such as "loopback" or "10.0.0.0/8". Only enable it when a proxy you control sets X-Forwarded-For.
@@ -60,10 +76,36 @@ const envSchema = z
     AI_INPUT_PRICE_PER_MTOK: z.coerce.number().nonnegative().optional(),
     AI_OUTPUT_PRICE_PER_MTOK: z.coerce.number().nonnegative().optional(),
   })
+  .superRefine((env, ctx) => {
+    const production = env.NODE_ENV === 'production';
+    if (production && env.JWT_SECRET === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['JWT_SECRET'], message: 'JWT_SECRET is required in production' });
+    }
+    if (env.RESEND_API_KEY !== undefined && env.MAIL_FROM === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['MAIL_FROM'], message: 'MAIL_FROM is required when RESEND_API_KEY is set' });
+    }
+    if (production && env.SIGNUP_ENABLED) {
+      if (env.RESEND_API_KEY === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['RESEND_API_KEY'],
+          message: 'RESEND_API_KEY is required in production when SIGNUP_ENABLED is true',
+        });
+      }
+      if (env.MAIL_FROM === undefined) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['MAIL_FROM'],
+          message: 'MAIL_FROM is required in production when SIGNUP_ENABLED is true',
+        });
+      }
+    }
+  })
   .transform((env) => {
     const defaults = AI_DEFAULTS[env.AI_PROVIDER];
     return {
       ...env,
+      JWT_SECRET: env.JWT_SECRET ?? DEV_JWT_SECRET,
       COOKIE_SECURE: env.COOKIE_SECURE ?? env.NODE_ENV === 'production',
       AI_MODEL: env.AI_MODEL ?? defaults.model,
       AI_INPUT_PRICE_PER_MTOK: env.AI_INPUT_PRICE_PER_MTOK ?? defaults.inputPerMTok,

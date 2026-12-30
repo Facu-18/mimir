@@ -63,32 +63,53 @@ enum IdeaStatus {
 }
 
 model User {
-  id           String    @id @default(uuid()) @db.Uuid
-  name         String
-  email        String    @unique
+  id                      String                   @id @default(uuid()) @db.Uuid
+  name                    String
+  email                   String                   @unique
   // scrypt hash with its parameters and salt; null means the user cannot log in.
-  passwordHash String?   @map("password_hash")
-  timezone     String    @default("UTC")
-  preferences  Json      @default("{}")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
-  projects     Project[]
-  sessions     Session[]
+  passwordHash            String?                  @map("password_hash")
+  // Set when the user confirms their email; an unverified user cannot log in.
+  emailVerifiedAt         DateTime?                @map("email_verified_at") @db.Timestamptz(3)
+  timezone                String                   @default("UTC")
+  preferences             Json                     @default("{}")
+  createdAt               DateTime                 @default(now()) @map("created_at")
+  updatedAt               DateTime                 @updatedAt @map("updated_at")
+  projects                Project[]
+  sessions                Session[]
+  emailVerificationTokens EmailVerificationToken[]
 
   @@map("users")
 }
 
-// Login sessions. Only the SHA-256 of the cookie token is stored, never the token itself.
+// Refresh tokens. Only the SHA-256 of the cookie token is stored, never the token itself. A
+// rotation marks the token used and adds its successor to the same family, which keeps the
+// family's original expiry; presenting a used token again deletes the whole family.
 model Session {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  familyId  String    @map("family_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  createdAt DateTime  @default(now()) @map("created_at")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("sessions")
+}
+
+// Single-use email confirmation links. Only the SHA-256 of the token is stored.
+model EmailVerificationToken {
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @map("user_id") @db.Uuid
   tokenHash String   @unique @map("token_hash")
-  createdAt DateTime @default(now()) @map("created_at")
   expiresAt DateTime @map("expires_at")
+  createdAt DateTime @default(now()) @map("created_at")
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
-  @@map("sessions")
+  @@map("email_verification_tokens")
 }
 
 model Project {

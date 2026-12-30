@@ -1,6 +1,10 @@
 import type { CookieOptions } from 'express';
 
-export const SESSION_COOKIE = 'mimir_session';
+/** The JWT access token, sent with every API request. */
+export const ACCESS_COOKIE = 'mimir_access';
+/** The rotating refresh token, sent only to `/api/auth` routes. */
+export const REFRESH_COOKIE = 'mimir_refresh';
+export const REFRESH_COOKIE_PATH = '/api/auth';
 
 /**
  * Parses a `Cookie` request header into name/value pairs. The first occurrence of a name wins,
@@ -26,6 +30,10 @@ export function parseCookieHeader(header: string | undefined): Record<string, st
   return cookies;
 }
 
-export function sessionCookieOptions(secure: boolean): CookieOptions {
+export function accessCookieOptions(secure: boolean): CookieOptions {
   return { httpOnly: true, sameSite: 'lax', path: '/', secure };
+}
+
+export function refreshCookieOptions(secure: boolean): CookieOptions {
+  return { httpOnly: true, sameSite: 'lax', path: REFRESH_COOKIE_PATH, secure };
 }

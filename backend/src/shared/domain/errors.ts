@@ -97,6 +97,24 @@ export class SignupDisabledError extends DomainError {
   }
 }
 
+/** The password matched, but the user has not confirmed their email yet. */
+export class EmailNotVerifiedError extends DomainError {
+  readonly code = 'EMAIL_NOT_VERIFIED';
+
+  constructor() {
+    super('Confirm your email before logging in');
+  }
+}
+
+/** The verification link is unknown, already used, or expired. */
+export class InvalidVerificationTokenError extends DomainError {
+  readonly code = 'INVALID_VERIFICATION_TOKEN';
+
+  constructor() {
+    super('This verification link is invalid or has expired');
+  }
+}
+
 /** Another user already has this email. */
 export class EmailTakenError extends DomainError {
   readonly code = 'EMAIL_TAKEN';
