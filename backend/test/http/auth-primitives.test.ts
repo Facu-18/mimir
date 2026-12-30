@@ -4,7 +4,7 @@ import { generateSessionToken, hashSessionToken } from '../../src/modules/auth/a
 import { parseCookieHeader } from '../../src/modules/auth/http/cookies.js';
 import { buildVerificationEmail } from '../../src/modules/auth/application/verification-email.js';
 import { ConsoleMailer } from '../../src/modules/auth/infrastructure/console-mailer.js';
-import { RESEND_ENDPOINT, ResendMailer } from '../../src/modules/auth/infrastructure/resend-mailer.js';
+import { ResendMailer } from '../../src/modules/auth/infrastructure/resend-mailer.js';
 import { ScryptPasswordHasher } from '../../src/modules/auth/infrastructure/scrypt-password-hasher.js';
 
 // Lives under test/http because that folder is part of the unit project; nothing here needs a database.
@@ -138,44 +138,35 @@ describe('LoginRateLimiter', () => {
 
 describe('ResendMailer', () => {
   const message = { to: 'new@mimir.dev', subject: 'Confirm your Mimir account', html: '<p>Hi</p>', text: 'Hi' };
-  const mailer = new ResendMailer({ apiKey: 're_test_key', from: 'Mimir <no-reply@mimir.example.com>' });
+  const FROM = 'Mimir <no-reply@mimir.example.com>';
 
-  afterEach(() => {
-    vi.unstubAllGlobals();
+  /** A stand-in for the Resend SDK client: `emails.send` answers like the SDK, it never throws on an API error. */
+  function fakeClient(answer: unknown) {
+    const send = vi.fn(async () => answer);
+    return { client: { emails: { send } }, send };
+  }
+
+  it('sends the message through the Resend SDK from the configured sender', async () => {
+    const { client, send } = fakeClient({ data: { id: 'email-1' }, error: null, headers: null });
+
+    await new ResendMailer({ apiKey: 're_test_key', from: FROM, client }).send(message);
+
+    expect(send).toHaveBeenCalledWith({ from: FROM, to: ['new@mimir.dev'], subject: 'Confirm your Mimir account', html: '<p>Hi</p>', text: 'Hi' });
   });
 
-  it('posts the message to the Resend API with the key as a bearer token', async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ id: 'email-1' }), { status: 200 }));
-    vi.stubGlobal('fetch', fetchMock);
+  it('throws with the error name, status and message the SDK returns, so the failure is logged', async () => {
+    const error = { name: 'validation_error', statusCode: 403, message: 'The mimir.example.com domain is not verified.' };
+    const { client } = fakeClient({ data: null, error, headers: null });
 
-    await mailer.send(message);
-
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe(RESEND_ENDPOINT);
-    expect(RESEND_ENDPOINT).toBe('https://api.resend.com/emails');
-    expect(init.method).toBe('POST');
-    expect(new Headers(init.headers).get('authorization')).toBe('Bearer re_test_key');
-    expect(new Headers(init.headers).get('content-type')).toBe('application/json');
-    expect(JSON.parse(String(init.body))).toEqual({
-      from: 'Mimir <no-reply@mimir.example.com>',
-      to: ['new@mimir.dev'],
-      subject: 'Confirm your Mimir account',
-      html: '<p>Hi</p>',
-      text: 'Hi',
-    });
+    await expect(new ResendMailer({ apiKey: 're_test_key', from: FROM, client }).send(message)).rejects.toThrow(
+      'Resend answered 403 validation_error: The mimir.example.com domain is not verified.',
+    );
   });
 
-  it('throws on a non-2xx answer, with its status', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"message":"domain not verified"}', { status: 403 })));
+  it('throws when the SDK call itself fails', async () => {
+    const client = { emails: { send: vi.fn(async () => Promise.reject(new TypeError('fetch failed'))) } };
 
-    await expect(mailer.send(message)).rejects.toThrow('Resend answered 403');
-  });
-
-  it('throws on a network failure', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('fetch failed'))));
-
-    await expect(mailer.send(message)).rejects.toThrow('Resend request failed');
+    await expect(new ResendMailer({ apiKey: 're_test_key', from: FROM, client }).send(message)).rejects.toThrow('Resend request failed');
   });
 });
 
