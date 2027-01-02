@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToolbarProvider, useToolbarConfig } from '@/features/shell/toolbar/toolbar-context';
@@ -191,5 +191,120 @@ describe('CalendarScreen', () => {
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  describe('dragging a chip to another day', () => {
+    /** The API stub, plus PATCH /api/tasks/:id answered by `patch`. */
+    function stubApiWithPatch(patch: (taskId: string, body: Record<string, unknown>) => Response | Promise<Response>) {
+      const list = stubApi();
+      const fetchMock = vi.fn<typeof fetch>((input, init) => {
+        const match = /^\/api\/tasks\/([^/]+)$/.exec(String(input));
+        if (match?.[1] && init?.method === 'PATCH') return Promise.resolve(patch(match[1], JSON.parse(String(init.body))));
+        return list(input, init);
+      });
+      vi.stubGlobal('fetch', fetchMock);
+      return fetchMock;
+    }
+
+    const patchCalls = (fetchMock: ReturnType<typeof vi.fn<typeof fetch>>) =>
+      fetchMock.mock.calls.filter(([, init]) => init?.method === 'PATCH');
+
+    function dataTransfer() {
+      const data = new Map<string, string>();
+      return {
+        dropEffect: 'none',
+        effectAllowed: 'all',
+        types: [] as string[],
+        setData: (type: string, value: string) => data.set(type, value),
+        getData: (type: string) => data.get(type) ?? '',
+        clearData: () => data.clear(),
+        setDragImage: () => undefined,
+      };
+    }
+
+    function drag(chip: HTMLElement, target: HTMLElement) {
+      const transfer = dataTransfer();
+      fireEvent.dragStart(chip, { dataTransfer: transfer });
+      fireEvent.dragEnter(target, { dataTransfer: transfer });
+      fireEvent.dragOver(target, { dataTransfer: transfer });
+      return {
+        drop: () => {
+          fireEvent.drop(target, { dataTransfer: transfer });
+          fireEvent.dragEnd(chip, { dataTransfer: transfer });
+        },
+      };
+    }
+
+    it('moves the task to the day it is dropped on and saves only its date', async () => {
+      const fetchMock = stubApiWithPatch((id, body) =>
+        new Response(JSON.stringify(task(id, 'p2', 'Generar QR', { status: 'IN_PROGRESS', dueTime: '14:00', ...body })), { status: 200 }),
+      );
+      renderCalendar();
+
+      const chip = await screen.findByRole('button', { name: /Generar QR/ });
+      expect(chip).toHaveAttribute('draggable', 'true');
+      const target = day('Wednesday, December 16, 2026');
+      const dragging = drag(chip, target);
+      // The cell under the pointer is highlighted while the chip is over it.
+      expect(target).toHaveAttribute('data-drop-target', 'true');
+      dragging.drop();
+
+      expect(within(target).getByRole('button', { name: /Generar QR/ })).toHaveTextContent('14:00');
+      expect(within(day('Thursday, December 10, 2026')).queryByRole('button', { name: /Generar QR/ })).not.toBeInTheDocument();
+      expect(target).not.toHaveAttribute('data-drop-target');
+      await waitFor(() => expect(patchCalls(fetchMock)).toHaveLength(1));
+      const [url, init] = patchCalls(fetchMock)[0] ?? [];
+      expect(String(url)).toBe('/api/tasks/t4');
+      expect(JSON.parse(String(init?.body))).toEqual({ dueDate: '2026-12-16' });
+    });
+
+    it('accepts a day of the neighbouring month shown in the grid', async () => {
+      const fetchMock = stubApiWithPatch((id, body) =>
+        new Response(JSON.stringify(task(id, 'p2', 'Generar QR', { status: 'IN_PROGRESS', dueTime: '14:00', ...body })), { status: 200 }),
+      );
+      renderCalendar();
+
+      drag(await screen.findByRole('button', { name: /Generar QR/ }), day('Saturday, January 2, 2027')).drop();
+
+      expect(within(day('Saturday, January 2, 2027')).getByRole('button', { name: /Generar QR/ })).toBeInTheDocument();
+      await waitFor(() => expect(patchCalls(fetchMock)).toHaveLength(1));
+      expect(JSON.parse(String(patchCalls(fetchMock)[0]?.[1]?.body))).toEqual({ dueDate: '2027-01-02' });
+    });
+
+    it('does nothing when the chip is dropped on its own day', async () => {
+      const fetchMock = stubApiWithPatch(() => new Response('{}', { status: 200 }));
+      renderCalendar();
+
+      const chip = await screen.findByRole('button', { name: /Generar QR/ });
+      drag(chip, day('Thursday, December 10, 2026')).drop();
+
+      expect(within(day('Thursday, December 10, 2026')).getByRole('button', { name: /Generar QR/ })).toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(patchCalls(fetchMock)).toHaveLength(0);
+    });
+
+    it('puts the task back on its day and says so when saving fails', async () => {
+      stubApiWithPatch(
+        () => new Response(JSON.stringify({ error: { code: 'INTERNAL', message: 'boom' } }), { status: 500 }),
+      );
+      renderCalendar();
+
+      drag(await screen.findByRole('button', { name: /Generar QR/ }), day('Wednesday, December 16, 2026')).drop();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent('Could not move “Generar QR”. It is back on Thursday, December 10, 2026.');
+      expect(within(day('Thursday, December 10, 2026')).getByRole('button', { name: /Generar QR/ })).toBeInTheDocument();
+      expect(within(day('Wednesday, December 16, 2026')).queryByRole('button', { name: /Generar QR/ })).not.toBeInTheDocument();
+    });
+
+    it('still opens the details when a chip is clicked without dragging', async () => {
+      const fetchMock = stubApiWithPatch(() => new Response('{}', { status: 200 }));
+      const user = userEvent.setup();
+      renderCalendar();
+
+      await user.click(await screen.findByRole('button', { name: /Generar QR/ }));
+
+      expect(screen.getByRole('dialog', { name: 'Generar QR' })).toBeInTheDocument();
+      expect(patchCalls(fetchMock)).toHaveLength(0);
+    });
   });
 });

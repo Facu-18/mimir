@@ -91,6 +91,11 @@ export function yearMonthOf(date: string): YearMonth {
   return { year, month };
 }
 
+/** A copy of the list with one task moved to another "YYYY-MM-DD" day; its time is kept. */
+export function setTaskDueDate<T extends Pick<Task, 'id' | 'dueDate'>>(tasks: readonly T[], taskId: string, dueDate: string | null): T[] {
+  return tasks.map((task) => (task.id === taskId ? { ...task, dueDate } : task));
+}
+
 /** Dated tasks by day; each day lists timed tasks by time, then untimed ones, then by title. */
 export function tasksByDate<T extends Pick<Task, 'dueDate' | 'dueTime' | 'title'>>(tasks: readonly T[]): Map<string, T[]> {
   const byDate = new Map<string, T[]>();

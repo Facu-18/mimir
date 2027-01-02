@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Task } from '@/lib/api/types';
-import { addMonths, buildMonthGrid, formatMonthParam, fullDateLabel, localToday, monthLabel, parseMonthParam, tasksByDate } from './calendar-model';
+import { addMonths, buildMonthGrid, formatMonthParam, fullDateLabel, localToday, monthLabel, parseMonthParam, setTaskDueDate, tasksByDate } from './calendar-model';
 
 const task = (id: string, dueDate: string | null, dueTime: string | null, title = id) =>
   ({ id, title, dueDate, dueTime }) as Pick<Task, 'id' | 'title' | 'dueDate' | 'dueTime'> as Task;
@@ -54,5 +54,15 @@ describe('calendar model', () => {
     ]);
     expect(map.get('2026-12-24')?.map((t) => t.id)).toEqual(['early', 'late', 'none']);
     expect([...map.keys()]).toEqual(['2026-12-24']);
+  });
+
+  it('moves one task to another day and keeps its time and the other tasks', () => {
+    const list = [task('a', '2026-12-24', '09:30'), task('b', '2026-12-24', null)];
+    const moved = setTaskDueDate(list, 'a', '2027-01-02');
+    expect(moved.map((t) => [t.id, t.dueDate, t.dueTime])).toEqual([
+      ['a', '2027-01-02', '09:30'],
+      ['b', '2026-12-24', null],
+    ]);
+    expect(list[0]?.dueDate).toBe('2026-12-24');
   });
 });

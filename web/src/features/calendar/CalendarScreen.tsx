@@ -2,7 +2,7 @@
 
 import { AnimatePresence, motion } from 'motion/react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { useCallback, useMemo, useState } from 'react';
+import { type DragEvent, useCallback, useMemo, useRef, useState } from 'react';
 import { useHydrated } from '@/shared/lib/use-hydrated';
 import { BOARD_COLUMNS } from '@/features/board/board-model';
 import { ProjectScopePicker } from '@/features/shell/ProjectScopePicker';
@@ -30,6 +30,7 @@ import {
 } from './calendar-model';
 import styles from './CalendarScreen.module.css';
 import { TaskDetailsPopover } from './TaskDetailsPopover';
+import { useRescheduleTask } from './use-reschedule-task';
 
 /** Chips a day shows before it folds the rest into "+N more". */
 const MAX_VISIBLE = 3;
@@ -74,6 +75,47 @@ export function CalendarScreen({ projectId, now: fixedNow }: CalendarScreenProps
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const [opened, setOpened] = useState<{ task: Task; anchor: HTMLElement } | null>(null);
   const closeDetails = useCallback(() => setOpened(null), []);
+
+  // The chip being dragged, and the day cell it is over. A ref, because `dragover` fires
+  // before React would re-render with new state.
+  const dragged = useRef<Task | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const onRollback = useCallback((task: Task) => {
+    const day = task.dueDate ? ` It is back on ${fullDateLabel(task.dueDate)}.` : '';
+    setMoveError(`Could not move “${task.title}”.${day}`);
+  }, []);
+  const { reschedule } = useRescheduleTask({ onRollback });
+
+  const startDrag = (task: Task, event: DragEvent<HTMLElement>) => {
+    dragged.current = task;
+    setMoveError(null);
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', task.id);
+  };
+  const endDrag = () => {
+    dragged.current = null;
+    setDropTarget(null);
+  };
+  const dragOver = (date: string, event: DragEvent<HTMLElement>) => {
+    if (!dragged.current) return;
+    // Accepting the drop: without preventDefault the browser refuses it.
+    event.preventDefault();
+    event.dataTransfer.dropEffect = 'move';
+    setDropTarget(date);
+  };
+  const dragLeave = (date: string, event: DragEvent<HTMLElement>) => {
+    const next = event.relatedTarget;
+    if (next instanceof Node && event.currentTarget.contains(next)) return;
+    setDropTarget((current) => (current === date ? null : current));
+  };
+  const drop = (date: string, event: DragEvent<HTMLElement>) => {
+    const task = dragged.current;
+    endDrag();
+    if (!task) return;
+    event.preventDefault();
+    reschedule(task, date);
+  };
 
   usePageToolbar({ title: 'Calendar', subtitle: monthLabel(month), accessory: scopePicker });
 
@@ -122,6 +164,11 @@ export function CalendarScreen({ projectId, now: fixedNow }: CalendarScreenProps
           </button>
         </div>
       </header>
+      {moveError && (
+        <p role="alert" className={cx('text-caption', styles.moveError)}>
+          {moveError}
+        </p>
+      )}
 
       <AnimatePresence mode="wait">
         <motion.div
@@ -153,6 +200,12 @@ export function CalendarScreen({ projectId, now: fixedNow }: CalendarScreenProps
                   expanded={expanded.has(day.date)}
                   projectsById={projectsById}
                   showEmoji={showEmoji}
+                  isDropTarget={dropTarget === day.date}
+                  onChipDragStart={startDrag}
+                  onChipDragEnd={endDrag}
+                  onDragOver={(event) => dragOver(day.date, event)}
+                  onDragLeave={(event) => dragLeave(day.date, event)}
+                  onDrop={(event) => drop(day.date, event)}
                   onToggleExpanded={() => toggleDay(day.date)}
                   onOpen={(task, anchor) => setOpened((current) => (current?.task.id === task.id ? null : { task, anchor }))}
                 />
@@ -186,11 +239,33 @@ interface DayCellProps {
   expanded: boolean;
   projectsById: ReadonlyMap<string, Project>;
   showEmoji: boolean;
+  /** A dragged chip is over this cell. */
+  isDropTarget: boolean;
+  onChipDragStart: (task: Task, event: DragEvent<HTMLElement>) => void;
+  onChipDragEnd: () => void;
+  onDragOver: (event: DragEvent<HTMLElement>) => void;
+  onDragLeave: (event: DragEvent<HTMLElement>) => void;
+  onDrop: (event: DragEvent<HTMLElement>) => void;
   onToggleExpanded: () => void;
   onOpen: (task: Task, anchor: HTMLElement) => void;
 }
 
-function DayCell({ day, isToday, tasks, expanded, projectsById, showEmoji, onToggleExpanded, onOpen }: DayCellProps) {
+function DayCell({
+  day,
+  isToday,
+  tasks,
+  expanded,
+  projectsById,
+  showEmoji,
+  isDropTarget,
+  onChipDragStart,
+  onChipDragEnd,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onToggleExpanded,
+  onOpen,
+}: DayCellProps) {
   const label = fullDateLabel(day.date);
   const visible = expanded ? tasks : tasks.slice(0, MAX_VISIBLE);
   const hidden = tasks.length - visible.length;
@@ -201,7 +276,12 @@ function DayCell({ day, isToday, tasks, expanded, projectsById, showEmoji, onTog
       aria-label={label}
       aria-current={isToday ? 'date' : undefined}
       data-outside={day.inMonth ? undefined : 'true'}
-      className={cx(styles.cell, !day.inMonth && styles.outside)}
+      data-drop-target={isDropTarget ? 'true' : undefined}
+      className={cx(styles.cell, !day.inMonth && styles.outside, isDropTarget && styles.dropTarget)}
+      onDragEnter={onDragOver}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
     >
       <span aria-hidden className={cx('text-body', styles.dayNumber, isToday && styles.today)}>
         {day.day}
@@ -217,7 +297,10 @@ function DayCell({ day, isToday, tasks, expanded, projectsById, showEmoji, onTog
                 aria-label={name}
                 aria-haspopup="dialog"
                 data-status={task.status}
+                draggable
                 className={cx('text-caption', styles.chip)}
+                onDragStart={(event) => onChipDragStart(task, event)}
+                onDragEnd={onChipDragEnd}
                 onClick={(event) => onOpen(task, event.currentTarget)}
               >
                 {showEmoji && <Emoji emoji={project?.emoji ?? DEFAULT_PROJECT_EMOJI} size={14} className={styles.chipEmoji} />}
