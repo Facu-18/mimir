@@ -190,82 +190,144 @@ describe('BoardScreen', () => {
 
   describe('task details', () => {
     const cardOf = async (title: string) => (await screen.findByText(title)).closest('li') as HTMLElement;
+    const TITLE = 'Generar QR firmado por viaje';
 
-    it('opens the task details from a card click, with its title and status', async () => {
+    it('opens a modal task dialog from a card click, named by the task title, with its property grid', async () => {
       const user = userEvent.setup();
       stubApi();
       renderBoard();
 
-      await user.click(await cardOf('Generar QR firmado por viaje'));
+      await user.click(await cardOf(TITLE));
 
-      const dialog = await screen.findByRole('dialog', { name: 'Task details' });
-      expect(within(dialog).getByRole('textbox', { name: 'Title' })).toHaveValue('Generar QR firmado por viaje');
+      const dialog = await screen.findByRole('dialog', { name: TITLE });
+      expect(dialog).toHaveAttribute('aria-modal', 'true');
+      expect(dialog).toHaveFocus();
+      expect(within(dialog).getByRole('textbox', { name: 'Title' })).toHaveValue(TITLE);
       expect(within(dialog).getByRole('button', { name: 'Status' })).toHaveTextContent('In progress');
-      expect(within(dialog).getByText('Express QR trip')).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Priority' })).toHaveTextContent('None');
+      for (const label of ['Status', 'Priority', 'Date', 'Time', 'Project']) {
+        expect(within(dialog).getByText(label, { selector: '[data-property-label]' })).toBeInTheDocument();
+      }
+      expect(within(dialog).getAllByText('Express QR trip').length).toBeGreaterThan(0);
+      expect(within(dialog).getByText('Manual task')).toBeInTheDocument();
+      expect(within(dialog).getByRole('textbox', { name: 'Description' })).toBeInTheDocument();
     });
 
-    it('opens the task details with Enter on a focused card', async () => {
+    it('marks an AI task with the Created by Mimir badge', async () => {
       const user = userEvent.setup();
       stubApi();
       renderBoard();
-      const card = await cardOf('Generar QR firmado por viaje');
+
+      await user.click(await cardOf('Implementar viaje express con QR'));
+
+      const dialog = await screen.findByRole('dialog', { name: 'Implementar viaje express con QR' });
+      expect(within(dialog).getByText('Created by Mimir')).toBeInTheDocument();
+    });
+
+    it('opens the task dialog with Enter on a focused card', async () => {
+      const user = userEvent.setup();
+      stubApi();
+      renderBoard();
+      const card = await cardOf(TITLE);
 
       card.focus();
       await user.keyboard('{Enter}');
 
-      expect(await screen.findByRole('dialog', { name: 'Task details' })).toBeInTheDocument();
+      expect(await screen.findByRole('dialog', { name: TITLE })).toBeInTheDocument();
     });
 
-    it('updates the board card when the title is edited in the details', async () => {
+    it('updates the board card when the title is edited in the dialog', async () => {
       const user = userEvent.setup();
       const fetchMock = stubApi();
       renderBoard();
-      await user.click(await cardOf('Generar QR firmado por viaje'));
-      const title = within(await screen.findByRole('dialog', { name: 'Task details' })).getByRole('textbox', { name: 'Title' });
+      await user.click(await cardOf(TITLE));
+      const title = within(await screen.findByRole('dialog', { name: TITLE })).getByRole('textbox', { name: 'Title' });
 
       await user.clear(title);
       await user.type(title, 'QR firmado listo{Enter}');
 
       const progress = screen.getByRole('region', { name: 'In progress' });
       await within(progress).findByText('QR firmado listo');
-      expect(within(progress).queryByText('Generar QR firmado por viaje')).not.toBeInTheDocument();
+      expect(within(progress).queryByText(TITLE)).not.toBeInTheDocument();
+      expect(await screen.findByRole('dialog', { name: 'QR firmado listo' })).toBeInTheDocument();
       const patches = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PATCH');
       expect(patches.map(([url, init]) => [String(url), JSON.parse(String(init?.body))])).toEqual([
         ['/api/tasks/t4', { title: 'QR firmado listo' }],
       ]);
     });
 
-    it('closes with the close button and with Escape, returning focus to the card', async () => {
-      const user = userEvent.setup();
-      stubApi();
-      renderBoard();
-      const card = await cardOf('Generar QR firmado por viaje');
-
-      await user.click(card);
-      await user.click(within(await screen.findByRole('dialog', { name: 'Task details' })).getByRole('button', { name: 'Close task details' }));
-      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Task details' })).not.toBeInTheDocument());
-      expect(card).toHaveFocus();
-
-      await user.click(card);
-      await screen.findByRole('dialog', { name: 'Task details' });
-      await user.keyboard('{Escape}');
-      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Task details' })).not.toBeInTheDocument());
-      expect(card).toHaveFocus();
-    });
-
-    it('closes after the task is deleted from the details, and removes its card', async () => {
+    it('moves the card to another column when the status is changed in the dialog', async () => {
       const user = userEvent.setup();
       const fetchMock = stubApi();
       renderBoard();
-      await user.click(await cardOf('Generar QR firmado por viaje'));
-      const dialog = await screen.findByRole('dialog', { name: 'Task details' });
+      await user.click(await cardOf(TITLE));
+      const dialog = await screen.findByRole('dialog', { name: TITLE });
+
+      await user.click(within(dialog).getByRole('button', { name: 'Status' }));
+      await user.click(within(dialog).getByRole('menuitemradio', { name: 'Done' }));
+
+      await within(screen.getByRole('region', { name: 'Done' })).findByText(TITLE);
+      expect(within(screen.getByRole('region', { name: 'In progress' })).queryByText(TITLE)).not.toBeInTheDocument();
+      const patches = fetchMock.mock.calls.filter(([, init]) => init?.method === 'PATCH');
+      expect(patches.map(([url, init]) => [String(url), JSON.parse(String(init?.body))])).toEqual([
+        ['/api/tasks/t4', { status: 'COMPLETED' }],
+      ]);
+    });
+
+    it('closes with the close button, a backdrop click, and Escape, returning focus to the card', async () => {
+      const user = userEvent.setup();
+      stubApi();
+      renderBoard();
+      const card = await cardOf(TITLE);
+
+      await user.click(card);
+      await user.click(within(await screen.findByRole('dialog', { name: TITLE })).getByRole('button', { name: 'Close task details' }));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: TITLE })).not.toBeInTheDocument());
+      expect(card).toHaveFocus();
+
+      await user.click(card);
+      await screen.findByRole('dialog', { name: TITLE });
+      await user.click(screen.getByTestId('board-task-backdrop'));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: TITLE })).not.toBeInTheDocument());
+      expect(card).toHaveFocus();
+
+      await user.click(card);
+      await screen.findByRole('dialog', { name: TITLE });
+      await user.keyboard('{Escape}');
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: TITLE })).not.toBeInTheDocument());
+      expect(card).toHaveFocus();
+    });
+
+    it('keeps the dialog open when Escape reverts a title edit', async () => {
+      const user = userEvent.setup();
+      const fetchMock = stubApi();
+      renderBoard();
+      await user.click(await cardOf(TITLE));
+      const dialog = await screen.findByRole('dialog', { name: TITLE });
+      const title = within(dialog).getByRole('textbox', { name: 'Title' });
+
+      await user.click(title);
+      await user.type(title, ' draft');
+      await user.keyboard('{Escape}');
+
+      expect(title).toHaveValue(TITLE);
+      expect(screen.getByRole('dialog', { name: TITLE })).toBeInTheDocument();
+      expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'PATCH')).toEqual([]);
+    });
+
+    it('closes after the task is deleted from the dialog, and removes its card', async () => {
+      const user = userEvent.setup();
+      const fetchMock = stubApi();
+      renderBoard();
+      await user.click(await cardOf(TITLE));
+      const dialog = await screen.findByRole('dialog', { name: TITLE });
 
       const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
       await user.click(within(dialog).getByRole('button', { name: 'Delete task' }));
 
       expect(confirm).toHaveBeenCalledWith('Delete “Generar QR firmado por viaje”? This can’t be undone.');
-      await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Task details' })).not.toBeInTheDocument());
-      await waitFor(() => expect(screen.queryByText('Generar QR firmado por viaje')).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByText(TITLE)).not.toBeInTheDocument());
       expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'DELETE').map(([url]) => String(url))).toEqual([
         '/api/tasks/t4',
       ]);
@@ -285,7 +347,7 @@ describe('BoardScreen', () => {
       fireEvent.click(card);
 
       await act(async () => undefined);
-      expect(screen.queryByRole('dialog', { name: 'Task details' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('picks a card up with Space without opening the details', async () => {
@@ -298,7 +360,7 @@ describe('BoardScreen', () => {
       await user.keyboard(' ');
       await user.keyboard('{Escape}');
 
-      expect(screen.queryByRole('dialog', { name: 'Task details' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
   });
 });

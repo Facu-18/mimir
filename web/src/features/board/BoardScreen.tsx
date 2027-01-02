@@ -28,9 +28,9 @@ import { PageLoader } from '@/shared/ui/page-loader/PageLoader';
 import { ProjectScopePicker } from '@/features/shell/ProjectScopePicker';
 import { usePageToolbar } from '@/features/shell/toolbar/toolbar-context';
 import { useDeleteTask, useNotesOfProjects, useUpdateTask } from '@/features/tasks/api';
-import { TaskInspector } from '@/features/tasks/TaskInspector';
 import { BoardCard } from './BoardCard';
 import { BoardColumn } from './BoardColumn';
+import { BoardTaskDialog } from './BoardTaskDialog';
 import { BOARD_COLUMNS, boardSubtitle, groupByStatus, isTaskStatus, projectsById, resolveDrop } from './board-model';
 import { columnsStagger, lift } from './board-motion';
 import styles from './BoardScreen.module.css';
@@ -177,9 +177,8 @@ export function BoardScreen({ projectId }: BoardScreenProps = {}) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const liftSpring = useSpring('bouncy');
-  const detailsSpring = useSpring('gentle');
 
-  // The details panel (S4): the same TaskInspector as the task list, opened by a click or Enter.
+  // The task dialog (S7), opened by a click or Enter on a card; a drag never opens it.
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const selected = tasks.find((task) => task.id === selectedId) ?? null;
   const selectedProjects = useMemo(
@@ -198,7 +197,6 @@ export function BoardScreen({ projectId }: BoardScreenProps = {}) {
   const update = useUpdateTask();
   const remove = useDeleteTask();
   const boardRef = useRef<HTMLDivElement>(null);
-  const detailsRef = useRef<HTMLDivElement>(null);
   const dragging = useRef(false);
   const dragEndedAt = useRef(0);
 
@@ -206,7 +204,7 @@ export function BoardScreen({ projectId }: BoardScreenProps = {}) {
     if (dragging.current || Date.now() - dragEndedAt.current < CLICK_AFTER_DRAG_MS) return;
     setSelectedId(task.id);
   }, []);
-  // Closing hands focus back to the card that opened the panel.
+  // Closing hands focus back to the card that opened the dialog.
   const closeDetails = useCallback(() => {
     if (selectedId) boardRef.current?.querySelector<HTMLElement>(`[data-board-card="${CSS.escape(selectedId)}"]`)?.focus();
     setSelectedId(null);
@@ -215,22 +213,6 @@ export function BoardScreen({ projectId }: BoardScreenProps = {}) {
     if (!window.confirm(`Delete “${task.title}”? This can’t be undone.`)) return;
     remove.mutate(task, { onSuccess: () => setSelectedId((id) => (id === task.id ? null : id)) });
   };
-
-  const selectedKey = selected?.id;
-  useEffect(() => {
-    if (selectedKey) detailsRef.current?.focus();
-  }, [selectedKey]);
-  useEffect(() => {
-    if (!selectedKey) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented || dragging.current) return;
-      // A field reverting its edit owns the first Escape; the next one closes the panel.
-      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
-      closeDetails();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [selectedKey, closeDetails]);
 
   const onDragStart = ({ active }: DragStartEvent) => {
     const task = taskOf(active.data.current);
@@ -312,28 +294,15 @@ export function BoardScreen({ projectId }: BoardScreenProps = {}) {
 
       <AnimatePresence>
         {selected && (
-          <motion.div
-            key="details"
-            ref={detailsRef}
-            role="dialog"
-            aria-label="Task details"
-            tabIndex={-1}
-            className={styles.details}
-            initial={{ opacity: 0, x: 24 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 24 }}
-            transition={detailsSpring}
-          >
-            <TaskInspector
-              key={selected.id}
-              task={selected}
-              projectName={projectName(selected.projectId)}
-              noteTitle={noteTitle}
-              onUpdate={(input: UpdateTaskInput) => update.mutate({ task: selected, input })}
-              onDelete={() => deleteTask(selected)}
-              onClose={closeDetails}
-            />
-          </motion.div>
+          <BoardTaskDialog
+            key={selected.id}
+            task={selected}
+            projectName={projectName(selected.projectId)}
+            noteTitle={noteTitle}
+            onUpdate={(input: UpdateTaskInput) => update.mutate({ task: selected, input })}
+            onDelete={() => deleteTask(selected)}
+            onClose={closeDetails}
+          />
         )}
       </AnimatePresence>
 

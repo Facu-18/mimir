@@ -1,0 +1,393 @@
+/* The board task dialog (S7): a `panel` card centered over the shared `--scrim`, the same modal
+   pattern as the shortcuts dialog. Portaled to <body>, so it sits above the columns and the shell. */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 24px;
+  background: var(--scrim);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 640px;
+  max-width: 100%;
+  max-height: calc(100dvh - 64px);
+  padding: 22px 26px 20px;
+  overflow-y: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-card);
+  background: var(--panel);
+  box-shadow: var(--elevation-paper), var(--elevation-window);
+  color: var(--ink);
+  outline: none;
+}
+
+.dialog:focus-visible {
+  box-shadow: var(--elevation-paper), var(--elevation-window), 0 0 0 2px var(--line);
+}
+
+/* Header: project chip and source badge (the board card's chip), then the close button. */
+.header {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.chip {
+  display: inline-flex;
+  flex-shrink: 1;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 14px;
+  background: var(--tile);
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 13px;
+  font-weight: 510;
+  line-height: 17px;
+}
+
+.chipText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.close {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: none;
+  color: var(--soft);
+  cursor: pointer;
+}
+
+.close:hover {
+  background: var(--tile);
+  color: var(--ink);
+}
+
+.close:focus-visible,
+.checkButton:focus-visible,
+.delete:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+}
+
+/* Title row: the status check and the editable title. */
+.titleRow {
+  display: flex;
+  flex-shrink: 0;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.checkButton {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border: 1px solid var(--dim);
+  border-radius: 6px;
+}
+
+.checkButton[aria-pressed='true'] .check {
+  border-color: var(--contrast);
+  background: var(--contrast);
+  color: var(--base);
+}
+
+.title {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 34px;
+  resize: none;
+  field-sizing: content;
+  overflow-wrap: anywhere;
+}
+
+.title:focus-visible,
+.description:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+}
+
+/* The property grid: two compact columns of `tile` cells, label above value. */
+.grid {
+  display: grid;
+  flex-shrink: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.property {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 14px 8px;
+  border-radius: 16px;
+  background: var(--tile);
+}
+
+.property:focus-within {
+  background: var(--active);
+}
+
+.propertyLabel {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 13px;
+  font-weight: 510;
+  line-height: 17px;
+}
+
+.propertyValue {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 30px;
+}
+
+.control {
+  display: flex;
+  flex: 1;
+  gap: 8px;
+  align-items: center;
+  min-width: 0;
+}
+
+.picker {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+.pickerValue,
+.readonly {
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 15px;
+  font-weight: 510;
+  line-height: 20px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pickerValue[data-empty='true'] {
+  color: var(--dim);
+}
+
+/* The native input covers the value: a click opens the system picker. */
+.pickerInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.pickerInput::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  cursor: pointer;
+}
+
+.clear {
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--dim);
+  font-family: var(--font-text);
+  font-size: 13px;
+  font-weight: 510;
+  line-height: 17px;
+  cursor: pointer;
+}
+
+.clear:hover {
+  color: var(--soft);
+}
+
+.readonly {
+  flex: 1;
+  cursor: default;
+}
+
+/* Description and linked notes. */
+.section {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 10px;
+}
+
+.sectionTitle {
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 16px;
+  font-weight: 590;
+  line-height: 21px;
+}
+
+.description {
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 15px;
+  line-height: 23px;
+  resize: none;
+  field-sizing: content;
+}
+
+.description::placeholder {
+  color: var(--dim);
+}
+
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--tile);
+}
+
+.excerpt {
+  color: var(--soft);
+  font-family: var(--font-text);
+  font-size: 15px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.linkMeta,
+.protected {
+  color: var(--dim);
+  font-family: var(--font-text);
+  font-size: 13px;
+  line-height: 17px;
+}
+
+.openNote {
+  display: inline-flex;
+  align-self: flex-start;
+  gap: 10px;
+  align-items: center;
+  color: var(--ink);
+  font-family: var(--font-text);
+  font-size: 15px;
+  font-weight: 510;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.openNote:hover {
+  text-decoration: underline;
+}
+
+/* Footer: the destructive action in the status danger color, as in the task list's inspector. */
+.footer {
+  display: flex;
+  flex-shrink: 0;
+  gap: 12px;
+  align-items: center;
+  padding-top: 4px;
+}
+
+.delete {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+  height: 40px;
+  margin-left: -8px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: var(--primitive-status-danger);
+  font-family: var(--font-text);
+  font-size: 15px;
+  font-weight: 510;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.delete:hover {
+  background: var(--tile);
+}
+
+.protected {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 560px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
