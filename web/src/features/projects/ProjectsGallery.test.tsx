@@ -130,7 +130,7 @@ describe('ProjectsGallery', () => {
 
     const archivedCard = within(archived).getByRole('article', { name: 'Landing v1' });
     expect(await within(archivedCard).findByText('2 of 2 done')).toBeInTheDocument();
-    expect(within(archivedCard).getByText(/^Archived Oct 2$/)).toBeInTheDocument();
+    expect(within(archivedCard).getByText(/^Archived Oct 2(, 2026)?$/)).toBeInTheDocument();
     expect(archivedCard.querySelector('img')).toHaveAttribute('src', '/figma/emoji-package.png');
 
     // The toolbar counts active projects and archived ones.
