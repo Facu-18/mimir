@@ -1,0 +1,62 @@
+.root {
+  position: relative;
+  display: flex;
+}
+
+/* A macOS menu on the v3 tokens, like the note's "More" menu: a `tile` surface with a `line` border. */
+.menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  min-width: 184px;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  background: var(--tile);
+  box-shadow: var(--elevation-lift);
+  transform-origin: top right;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+}
+
+.groupLabel {
+  margin: 0;
+  padding: 6px 12px 4px;
+  color: var(--dim);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 6px 8px;
+  border-radius: 10px;
+  color: var(--ink);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.item:hover,
+.item:focus-visible {
+  background: var(--active);
+  outline: none;
+}
+
+.check {
+  width: 12px;
+  color: var(--soft);
+  font-size: 12px;
+  text-align: center;
+}
+
+.separator {
+  height: 1px;
+  margin: 4px 6px;
+  background: var(--line);
+}

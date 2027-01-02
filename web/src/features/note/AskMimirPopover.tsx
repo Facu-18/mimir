@@ -43,9 +43,8 @@ export function AskMimirPopover({ selection, onSubmit, onClose, onPhaseChange }:
 
   useEffect(() => onPhaseRef.current?.(phase.name), [phase.name]);
 
-  useEffect(() => {
-    inputRef.current?.focus();
-  }, []);
+  // No focus on open: the note keeps it, so Backspace, Delete and typing still act on the selected
+  // text. The instruction field takes focus when the person clicks or tabs into it.
 
   // Esc closes; so does a click anywhere outside the popover.
   useEffect(() => {

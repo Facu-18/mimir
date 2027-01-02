@@ -418,6 +418,7 @@ function NoteWorkspace({ note, project, projectId }: { note: Note; project: Proj
             setFocusIds(null);
             setAsk(selection);
           }}
+          onAskSelectionLost={closeAsk}
           autocorrect={preferences.autocorrect}
           editorRef={editorRef}
           onStartOver={() => void startOver()}

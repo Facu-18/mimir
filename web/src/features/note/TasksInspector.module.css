@@ -46,7 +46,8 @@
   cursor: default;
 }
 
-.square[aria-pressed='true'] {
+.square[aria-pressed='true'],
+.square[data-active='true'] {
   background: var(--active);
 }
 
@@ -358,6 +359,14 @@ button.newTask:hover {
 .dismiss {
   color: var(--soft);
   font-weight: 510;
+}
+
+/* "Clear filter", under "No tasks match the filter". */
+.clearFilter {
+  display: flex;
+  margin-top: 6px;
+  font-size: 15px;
+  line-height: 20px;
 }
 
 @media (prefers-reduced-motion: reduce) {

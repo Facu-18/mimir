@@ -8,7 +8,7 @@ import { SETTINGS_STORAGE_KEY } from '@/features/settings/use-settings';
 import { ToolbarProvider, useToolbarConfig } from '@/features/shell/toolbar/toolbar-context';
 import { queryKeys } from '@/lib/api/query-keys';
 import { PREFERENCES_STORAGE_KEY } from '@/lib/preferences';
-import { noteText, replaceNoteText, selectInNote, typeInNote } from './note-editor-testing';
+import { noteText, noteView, pressInNote, replaceNoteText, selectInNote, typeInNote } from './note-editor-testing';
 import { NoteScreen } from './NoteScreen';
 
 const CONTENT = 'Mañana tengo que implementar la feature. El jueves debo ajustar el frontend de Darío.';
@@ -190,20 +190,105 @@ describe('NoteScreen', () => {
     expect(within(inspector).getByRole('textbox', { name: 'New task title' })).toHaveFocus();
   });
 
-  it('hides completed tasks with the filter button', async () => {
-    routes['GET /api/notes/n1/tasks'] = () => ({
-      status: 200,
-      body: { data: [noteTasks[0], { ...noteTasks[1], status: 'COMPLETED' }] },
+  describe('task filter', () => {
+    const manualLinked = {
+      ...taskBase,
+      id: 't4',
+      title: 'Llamar a Darío',
+      status: 'IN_PROGRESS',
+      source: 'MANUAL',
+      links: [{ noteId: 'n1', sourceExcerpt: 'Darío' }],
+    };
+
+    beforeEach(() => {
+      routes['GET /api/notes/n1/tasks'] = () => ({
+        status: 200,
+        body: { data: [noteTasks[0], { ...noteTasks[1], status: 'COMPLETED' }, manualLinked] },
+      });
     });
-    renderScreen();
-    const inspector = await screen.findByRole('complementary', { name: 'Tasks from this note' });
-    expect(await within(inspector).findByText('Ajustar frontend de Darío')).toBeInTheDocument();
 
-    await userEvent.click(within(inspector).getByRole('button', { name: 'Hide completed tasks' }));
+    async function openFilter() {
+      const inspector = await screen.findByRole('complementary', { name: 'Tasks from this note' });
+      await within(inspector).findByText('Ajustar frontend de Darío');
+      const button = within(inspector).getByRole('button', { name: 'Filter tasks' });
+      await userEvent.click(button);
+      return { inspector, button, menu: screen.getByRole('menu', { name: 'Filter tasks' }) };
+    }
 
-    await waitFor(() => expect(within(inspector).queryByText('Ajustar frontend de Darío')).not.toBeInTheDocument());
-    expect(within(inspector).getByText('Implementar la feature')).toBeInTheDocument();
-    expect(within(inspector).getByRole('button', { name: 'Hide completed tasks' })).toHaveAttribute('aria-pressed', 'true');
+    it('opens a menu with the status and source filters', async () => {
+      renderScreen();
+      const { button, menu } = await openFilter();
+
+      expect(button).toHaveAttribute('aria-haspopup', 'menu');
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      const options = within(menu)
+        .getAllByRole('menuitemradio')
+        .map((item) => item.textContent?.replace('✓', ''));
+      expect(options).toEqual(['All', 'To do', 'In progress', 'Done', 'Any', 'Mimir', 'Manual']);
+      expect(within(menu).getByRole('menuitemradio', { name: 'All' })).toHaveAttribute('aria-checked', 'true');
+      expect(within(menu).getByRole('menuitemradio', { name: 'Any' })).toHaveAttribute('aria-checked', 'true');
+      expect(button).not.toHaveAttribute('data-active');
+    });
+
+    it('shows only completed tasks with "Done" and marks the button active', async () => {
+      renderScreen();
+      const { inspector, button, menu } = await openFilter();
+
+      await userEvent.click(within(menu).getByRole('menuitemradio', { name: 'Done' }));
+
+      await waitFor(() => expect(within(inspector).queryByText('Implementar la feature')).not.toBeInTheDocument());
+      expect(within(inspector).queryByText('Llamar a Darío')).not.toBeInTheDocument();
+      expect(within(inspector).getByText('Ajustar frontend de Darío')).toBeInTheDocument();
+      expect(button).toHaveAttribute('data-active', 'true');
+    });
+
+    it('shows only the tasks Mimir created with Source "Mimir"', async () => {
+      renderScreen();
+      const { inspector, menu } = await openFilter();
+
+      await userEvent.click(within(menu).getByRole('menuitemradio', { name: 'Mimir' }));
+
+      await waitFor(() => expect(within(inspector).queryByText('Llamar a Darío')).not.toBeInTheDocument());
+      expect(within(inspector).getByText('Implementar la feature')).toBeInTheDocument();
+      expect(within(inspector).getByText('Ajustar frontend de Darío')).toBeInTheDocument();
+    });
+
+    it('says when nothing matches, clears the filter, and leaves suggestions alone', async () => {
+      renderScreen();
+      const { inspector, button, menu } = await openFilter();
+      await userEvent.click(within(menu).getByRole('menuitemradio', { name: 'Done' }));
+      await userEvent.click(button);
+      await userEvent.click(within(screen.getByRole('menu', { name: 'Filter tasks' })).getByRole('menuitemradio', { name: 'Manual' }));
+
+      expect(await within(inspector).findByText('No tasks match the filter')).toBeInTheDocument();
+      await waitFor(() => expect(within(inspector).queryByText('Implementar la feature')).not.toBeInTheDocument());
+      expect(screen.getByRole('region', { name: 'Suggestion for Ajustar frontend de Darío' })).toBeInTheDocument();
+
+      await userEvent.click(within(inspector).getByRole('button', { name: 'Clear filter' }));
+
+      expect(await within(inspector).findByText('Implementar la feature')).toBeInTheDocument();
+      expect(within(inspector).getByText('Llamar a Darío')).toBeInTheDocument();
+      expect(within(inspector).queryByText('No tasks match the filter')).not.toBeInTheDocument();
+      expect(button).not.toHaveAttribute('data-active');
+    });
+
+    it('filters the tasks added manually in this session too', async () => {
+      routes['POST /api/projects/p1/tasks'] = () => ({
+        status: 201,
+        body: { ...taskBase, id: 't9', title: 'Comprar café', status: 'PENDING', source: 'MANUAL', links: [] },
+      });
+      renderScreen();
+      const inspector = await screen.findByRole('complementary', { name: 'Tasks from this note' });
+      await within(inspector).findByText('Implementar la feature');
+      await userEvent.click(within(inspector).getByRole('button', { name: 'Add task' }));
+      await userEvent.type(within(inspector).getByRole('textbox', { name: 'New task title' }), 'Comprar café{Enter}');
+      expect(await within(inspector).findByText('Comprar café')).toBeInTheDocument();
+
+      await userEvent.click(within(inspector).getByRole('button', { name: 'Filter tasks' }));
+      await userEvent.click(within(screen.getByRole('menu', { name: 'Filter tasks' })).getByRole('menuitemradio', { name: 'Done' }));
+
+      await waitFor(() => expect(within(inspector).queryByText('Comprar café')).not.toBeInTheDocument());
+    });
   });
 
   it('shows the note and its linked tasks', async () => {
@@ -217,7 +302,7 @@ describe('NoteScreen', () => {
   it('accepts a suggestion, removes its card, and refreshes the tasks', async () => {
     renderScreen();
     const card = await screen.findByRole('region', { name: 'Suggestion for Ajustar frontend de Darío' });
-    expect(within(card).getByText('Date → Thu, Nov 26')).toBeInTheDocument();
+    expect(within(card).getByText(/^Date → Thu, Nov 26(, 2026)?$/)).toBeInTheDocument();
 
     await userEvent.click(within(card).getByRole('button', { name: /Accept/ }));
 
@@ -356,6 +441,50 @@ describe('NoteScreen', () => {
 
     expect(await within(popover).findByRole('alert')).toHaveTextContent('Mimir is unavailable right now');
     expect(noteText()).toBe(CONTENT);
+  });
+
+  it('keeps the focus in the note while Ask Mimir is shown', async () => {
+    renderScreen();
+    await selectText(SELECTED);
+
+    const popover = await screen.findByRole('dialog', { name: 'Ask Mimir' });
+
+    expect(screen.getByRole('textbox', { name: 'Note' })).toHaveFocus();
+    expect(within(popover).getByRole('textbox', { name: 'Instruction for Mimir' })).not.toHaveFocus();
+  });
+
+  it('deletes the whole selection with Backspace while Ask Mimir is shown, and closes it', async () => {
+    renderScreen();
+    await selectText(SELECTED);
+    await screen.findByRole('dialog', { name: 'Ask Mimir' });
+
+    await pressInNote('{Backspace}');
+
+    expect(noteText()).toBe(CONTENT.replace(SELECTED, ''));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ask Mimir' })).not.toBeInTheDocument());
+  });
+
+  it('replaces the selection with typed text while Ask Mimir is shown, and closes it', async () => {
+    renderScreen();
+    const start = await selectText(SELECTED);
+    await screen.findByRole('dialog', { name: 'Ask Mimir' });
+
+    const view = noteView();
+    const { from, to } = view.state.selection.main;
+    view.dispatch({ changes: { from, to, insert: 'x' }, selection: { anchor: from + 1 }, userEvent: 'input.type' });
+
+    expect(noteText()).toBe(`${CONTENT.slice(0, start)}x${CONTENT.slice(start + SELECTED.length)}`);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ask Mimir' })).not.toBeInTheDocument());
+  });
+
+  it('closes Ask Mimir when the selection collapses', async () => {
+    renderScreen();
+    const start = await selectText(SELECTED);
+    await screen.findByRole('dialog', { name: 'Ask Mimir' });
+
+    selectInNote(start);
+
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ask Mimir' })).not.toBeInTheDocument());
   });
 
   it('closes Ask Mimir with Escape', async () => {

@@ -66,6 +66,11 @@ export interface NoteEditorProps {
   /** The text the user asked Mimir about, kept highlighted while the popover is open. */
   askSelection: NoteSelection | null;
   onSelectText: (selection: NoteSelection) => void;
+  /**
+   * The person changed the note's selection away from `askSelection` while typing in the note
+   * (Backspace, typing over it, or a collapsed caret), so the popover about it should close.
+   */
+  onAskSelectionLost?: () => void;
   /** The Ask Mimir popover, positioned next to `askSelection`. */
   popover: ReactNode;
   /** The mild autocorrect (Settings › General); on unless turned off. */
@@ -174,6 +179,9 @@ export function NoteEditor(props: NoteEditorProps) {
   /** The text style popup follows the line under the caret. */
   const syncTextStyle = (view: EditorView) => {
     setTextStyleState(lineStyleAt(view.state.doc.toString(), view.state.selection.main.head));
+    // Only edits in the focused note count: Mimir's own rewrite lands while the popover has focus.
+    const { from, to } = view.state.selection.main;
+    if (askSelection && view.hasFocus && (from !== askSelection.start || to !== askSelection.end)) props.onAskSelectionLost?.();
   };
 
   const reportSelection = (view: EditorView) => {

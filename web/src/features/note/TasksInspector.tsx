@@ -8,6 +8,7 @@ import { cx } from '@/shared/lib/cx';
 import { Emoji } from '@/shared/ui/emoji/Emoji';
 import { Icon } from '@/shared/ui/icon/Icon';
 import { formatTaskDate } from '@/shared/ui/task-row/format-date';
+import { isTaskFilterActive, matchesTaskFilter, NO_TASK_FILTER, type TaskFilter, TaskFilterMenu } from './TaskFilterMenu';
 import styles from './TasksInspector.module.css';
 
 export interface TasksInspectorProps {
@@ -53,29 +54,21 @@ export interface TasksInspectorProps {
 export function TasksInspector(props: TasksInspectorProps) {
   const { highlightedIds, focusIds } = props;
   const rowSpring = useSpring('gentle');
-  const [hideCompleted, setHideCompleted] = useState(false);
+  const [filter, setFilter] = useState<TaskFilter>(NO_TASK_FILTER);
   const [adding, setAdding] = useState(false);
-  const visible = (list: readonly Task[]) => (hideCompleted ? list.filter((task) => task.status !== 'COMPLETED') : list);
+  const visible = (list: readonly Task[]) => list.filter((task) => matchesTaskFilter(task, filter));
   const tasks = visible(props.tasks);
   const manualTasks = visible(props.manualTasks);
   const hasAiTasks = props.tasks.some((task) => task.source === 'AI');
+  const hasAnyTask = props.tasks.length > 0 || props.manualTasks.length > 0;
+  const noneVisible = tasks.length === 0 && manualTasks.length === 0;
 
   return (
     <aside className={styles.panel} aria-label="Tasks from this note">
       <header className={styles.header}>
         <h2 className={styles.heading}>Tasks</h2>
         <span className={styles.spacer} />
-        <motion.button
-          type="button"
-          className={styles.square}
-          aria-label="Hide completed tasks"
-          aria-pressed={hideCompleted}
-          title={hideCompleted ? 'Show completed tasks' : 'Hide completed tasks'}
-          onClick={() => setHideCompleted((current) => !current)}
-          {...pressable}
-        >
-          <Icon name="noteFilter22" tone="current" />
-        </motion.button>
+        <TaskFilterMenu filter={filter} onChange={setFilter} triggerClassName={styles.square} />
         {props.onGenerate ? (
           <motion.button
             type="button"
@@ -123,8 +116,16 @@ export function TasksInspector(props: TasksInspectorProps) {
             </motion.li>
           ))}
         </AnimatePresence>
-        {!props.isLoading && tasks.length === 0 && manualTasks.length === 0 ? (
+        {!props.isLoading && noneVisible && !hasAnyTask ? (
           <li className={styles.empty}>No tasks yet. Write in the note and Mimir will pick them up.</li>
+        ) : null}
+        {!props.isLoading && noneVisible && hasAnyTask && isTaskFilterActive(filter) ? (
+          <li className={styles.empty}>
+            No tasks match the filter
+            <button type="button" className={cx(styles.action, styles.clearFilter)} onClick={() => setFilter(NO_TASK_FILTER)}>
+              Clear filter
+            </button>
+          </li>
         ) : null}
         <AnimatePresence initial={false}>
           {manualTasks.length > 0 ? (
