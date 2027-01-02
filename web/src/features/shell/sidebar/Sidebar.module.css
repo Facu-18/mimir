@@ -22,14 +22,15 @@
   padding: 0 14px 0 10px;
 }
 
+/* Figma `Logo/Wordmark` (8:147), used unchanged as a mask so it takes the theme ink. */
 .wordmark {
-  flex: 1;
-  min-width: 0;
-  color: var(--ink);
-  font-family: var(--font-text);
-  font-size: 27px;
-  font-weight: 700;
-  line-height: 35px;
+  flex-shrink: 0;
+  width: 93px;
+  height: 30px;
+  margin-right: auto;
+  background-color: var(--ink);
+  -webkit-mask: url('/figma/logo-wordmark.svg') left center / contain no-repeat;
+  mask: url('/figma/logo-wordmark.svg') left center / contain no-repeat;
 }
 
 .iconButton {

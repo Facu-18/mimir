@@ -7,7 +7,7 @@ import { useSpring } from '@/lib/motion';
 import type { Project } from '@/lib/api/types';
 import { cx } from '@/shared/lib/cx';
 import { Icon } from '@/shared/ui/icon/Icon';
-import { navEntries, navHref, projectViewHref, routes, sectionOf } from '../navigation';
+import { navEntries, navHref, routes, sectionOf } from '../navigation';
 import { AppearanceControl } from '@/shared/ui/appearance-control/AppearanceControl';
 import { NavItem } from './NavItem';
 import { ProjectItem } from './ProjectItem';
@@ -64,7 +64,7 @@ export function Sidebar({ pathname, counts, favorites, projects, activeProjectId
     <nav aria-label="Sidebar" className={styles.sidebar}>
       <div className={styles.header}>
         <Icon name="logoMark38" />
-        <span className={styles.wordmark}>Mimir</span>
+        <span role="img" aria-label="Mimir" data-wordmark className={styles.wordmark} />
         <button type="button" aria-label="Hide sidebar" title="Hide sidebar" className={styles.iconButton} onClick={onToggleSidebar}>
           <Icon name="sidebar" tone="current" />
         </button>
@@ -113,7 +113,7 @@ export function Sidebar({ pathname, counts, favorites, projects, activeProjectId
                           {projects.map((project) => (
                             <li key={project.id}>
                               <ProjectItem
-                                href={projectViewHref(project.id, pathname)}
+                                href={routes.projectNote(project.id)}
                                 name={project.name}
                                 emoji={project.emoji}
                                 active={project.id === activeProjectId}

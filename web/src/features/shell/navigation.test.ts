@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { navEntries, navHref, projectViewHref, routes, sectionOf, viewFromPath, viewHref } from './navigation';
+import { navEntries, navHref, routes, sectionOf, viewFromPath, viewHref } from './navigation';
 
 describe('project-scoped routes', () => {
   it('builds the board and tasks routes of a project', () => {
@@ -28,16 +28,6 @@ describe('project-scoped routes', () => {
     expect(viewHref('note', undefined)).toBeUndefined();
     expect(viewHref('calendar', 'p1')).toBe('/projects/p1/calendar');
     expect(viewHref('calendar', undefined)).toBe('/calendar');
-  });
-
-  it('opens a picked project in the view the person is on, else its note', () => {
-    expect(projectViewHref('p2', '/projects/p1/board')).toBe('/projects/p2/board');
-    expect(projectViewHref('p2', '/board')).toBe('/projects/p2/board');
-    expect(projectViewHref('p2', '/tasks')).toBe('/projects/p2/tasks');
-    expect(projectViewHref('p2', '/calendar')).toBe('/projects/p2/calendar');
-    expect(projectViewHref('p2', '/projects/p1/calendar')).toBe('/projects/p2/calendar');
-    expect(projectViewHref('p2', '/projects/p1/note')).toBe('/projects/p2/note');
-    expect(projectViewHref('p2', '/settings')).toBe('/projects/p2/note');
   });
 });
 

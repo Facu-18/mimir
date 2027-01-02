@@ -116,13 +116,21 @@ describe('Sidebar', () => {
     expect(within(list).queryByText('Landing v1')).not.toBeInTheDocument();
   });
 
-  it('opens a picked project in the view you are on', async () => {
+  it('opens a picked project on its note, from any view', async () => {
     navigation.pathname = '/projects/p1/board';
     renderShell();
     const list = screen.getByRole('list', { name: 'Project list' });
 
-    expect(await within(list).findByRole('link', { name: 'Express QR trip' })).toHaveAttribute('href', '/projects/p2/board');
+    expect(await within(list).findByRole('link', { name: 'Express QR trip' })).toHaveAttribute('href', '/projects/p2/note');
+    expect(within(list).getByRole('link', { name: 'Personal notes' })).toHaveAttribute('href', '/projects/p1/note');
     expect(within(list).getByRole('link', { name: 'Personal notes' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('shows the Mimir wordmark from the design, named for assistive tech', () => {
+    renderShell();
+    const wordmark = screen.getByRole('img', { name: 'Mimir' });
+    expect(wordmark).toHaveAttribute('data-wordmark');
+    expect(screen.queryByText('Mimir', { selector: 'span' })).not.toBeInTheDocument();
   });
 
   it('collapses and expands the project list', async () => {

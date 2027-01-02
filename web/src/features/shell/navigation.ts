@@ -115,9 +115,3 @@ export function viewHref(view: ViewId, projectId: string | undefined): string | 
       return projectId ? routes.projectCalendar(projectId) : routes.calendar;
   }
 }
-
-/** Opens a picked project in the view the person is on (board, list, or calendar), otherwise its note. */
-export function projectViewHref(projectId: string, pathname: string): string {
-  const view = viewFromPath(pathname);
-  return viewHref(view === 'board' || view === 'list' || view === 'calendar' ? view : 'note', projectId) ?? routes.projectNote(projectId);
-}
