@@ -69,15 +69,21 @@ const NOW = new Date(2026, 11, 26, 10, 0);
 
 function renderCalendar(projectId?: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
+  const tree = () => (
     <QueryClientProvider client={client}>
       <ToolbarProvider>
         <ToolbarProbe />
         <CalendarScreen now={NOW} {...(projectId && { projectId })} />
       </ToolbarProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const result = render(tree());
+  /** Renders again, so a changed `navigation.search` reaches the screen. */
+  return { ...result, rerender: () => result.rerender(tree()) };
 }
+
+/** The animated list item around a chip: it carries the layout identity and the motion states. */
+const chipItem = (chip: HTMLElement) => chip.closest('li') as HTMLElement;
 
 const day = (name: RegExp | string) => screen.getByRole('gridcell', { name });
 
@@ -305,6 +311,76 @@ describe('CalendarScreen', () => {
 
       expect(screen.getByRole('dialog', { name: 'Generar QR' })).toBeInTheDocument();
       expect(patchCalls(fetchMock)).toHaveLength(0);
+    });
+
+    describe('animation (S8)', () => {
+      const okPatch = () =>
+        stubApiWithPatch((id, body) =>
+          new Response(JSON.stringify(task(id, 'p2', 'Generar QR', { status: 'IN_PROGRESS', dueTime: '14:00', ...body })), { status: 200 }),
+        );
+
+      it('gives every chip a layout identity scoped to the visible month', async () => {
+        stubApi();
+        const view = renderCalendar();
+
+        expect(chipItem(await screen.findByRole('button', { name: /Generar QR/ }))).toHaveAttribute('data-layout-id', '2026-12/task-t4');
+
+        // Another month gets other identities, so chips never fly from one month to the next.
+        navigation.search = 'month=2027-01';
+        view.rerender();
+        expect(chipItem(await screen.findByRole('button', { name: /Viaje de enero/ }))).toHaveAttribute('data-layout-id', '2027-01/task-t5');
+      });
+
+      it('dims the chip being dragged until the drag ends', async () => {
+        okPatch();
+        renderCalendar();
+
+        const chip = await screen.findByRole('button', { name: /Generar QR/ });
+        drag(chip, day('Wednesday, December 16, 2026'));
+        await waitFor(() => expect(chipItem(chip)).toHaveAttribute('data-dragging', 'true'));
+        fireEvent.dragEnd(chip);
+        expect(chipItem(chip)).not.toHaveAttribute('data-dragging');
+      });
+
+      it('settles the moved chip and pulses the day it lands on, then clears both', async () => {
+        okPatch();
+        renderCalendar();
+
+        const target = day('Wednesday, December 16, 2026');
+        drag(await screen.findByRole('button', { name: /Generar QR/ }), target).drop();
+
+        const moved = chipItem(within(target).getByRole('button', { name: /Generar QR/ }));
+        expect(moved).toHaveAttribute('data-landing', 'true');
+        expect(target).toHaveAttribute('data-landed', 'true');
+        expect(day('Thursday, December 10, 2026')).not.toHaveAttribute('data-landed');
+        await waitFor(() => expect(target).not.toHaveAttribute('data-landed'));
+        // The GET stub is static, so the settle refetch may put the chip back: look for it anywhere.
+        expect(chipItem(screen.getByRole('button', { name: /Generar QR/ }))).not.toHaveAttribute('data-landing');
+      });
+
+      it('lands the chip back on its day when saving fails', async () => {
+        stubApiWithPatch(() => new Response(JSON.stringify({ error: { code: 'INTERNAL', message: 'boom' } }), { status: 500 }));
+        renderCalendar();
+
+        drag(await screen.findByRole('button', { name: /Generar QR/ }), day('Wednesday, December 16, 2026')).drop();
+
+        await screen.findByRole('alert');
+        const origin = day('Thursday, December 10, 2026');
+        expect(origin).toHaveAttribute('data-landed', 'true');
+        expect(chipItem(within(origin).getByRole('button', { name: /Generar QR/ }))).toHaveAttribute('data-landing', 'true');
+        expect(day('Wednesday, December 16, 2026')).not.toHaveAttribute('data-landed');
+      });
+
+      it('does not animate a landing when the chip is dropped on its own day', async () => {
+        okPatch();
+        renderCalendar();
+
+        const origin = day('Thursday, December 10, 2026');
+        drag(await screen.findByRole('button', { name: /Generar QR/ }), origin).drop();
+
+        expect(origin).not.toHaveAttribute('data-landed');
+        expect(chipItem(within(origin).getByRole('button', { name: /Generar QR/ }))).not.toHaveAttribute('data-landing');
+      });
     });
   });
 });

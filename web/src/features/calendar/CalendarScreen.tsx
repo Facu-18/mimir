@@ -1,8 +1,8 @@
 'use client';
 
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, type Transition } from 'motion/react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
-import { type DragEvent, useCallback, useMemo, useRef, useState } from 'react';
+import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useHydrated } from '@/shared/lib/use-hydrated';
 import { BOARD_COLUMNS } from '@/features/board/board-model';
 import { ProjectScopePicker } from '@/features/shell/ProjectScopePicker';
@@ -34,6 +34,16 @@ import { useRescheduleTask } from './use-reschedule-task';
 
 /** Chips a day shows before it folds the rest into "+N more". */
 const MAX_VISIBLE = 3;
+
+/** How long a chip and its day stay marked as just landed: the settle and the cell pulse. */
+export const LANDING_MS = 650;
+
+/**
+ * The shared-layout identity of a chip. It carries the month, so a chip glides between the day
+ * cells of one grid, into the neighbouring-month days included, but never flies across a month
+ * change: the next month's grid has other identities.
+ */
+export const chipLayoutId = (monthKey: string, taskId: string) => `${monthKey}/task-${taskId}`;
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
@@ -81,10 +91,37 @@ export function CalendarScreen({ projectId, now: fixedNow }: CalendarScreenProps
   const dragged = useRef<Task | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [moveError, setMoveError] = useState<string | null>(null);
-  const onRollback = useCallback((task: Task) => {
-    const day = task.dueDate ? ` It is back on ${fullDateLabel(task.dueDate)}.` : '';
-    setMoveError(`Could not move “${task.title}”.${day}`);
+
+  // The chip that just landed and its day: the chip settles and the cell pulses for LANDING_MS.
+  const [landing, setLanding] = useState<{ taskId: string; date: string } | null>(null);
+  const landingTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const land = useCallback((taskId: string, date: string) => {
+    clearTimeout(landingTimer.current);
+    setLanding({ taskId, date });
+    landingTimer.current = setTimeout(() => setLanding(null), LANDING_MS);
   }, []);
+
+  // The chip left behind while it is dragged looks dimmed. Marked a frame later, because the
+  // browser takes the drag image right after dragstart and it must show the chip undimmed.
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const dimFrame = useRef<number | undefined>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(landingTimer.current);
+      if (dimFrame.current !== undefined) cancelAnimationFrame(dimFrame.current);
+    },
+    [],
+  );
+
+  const onRollback = useCallback(
+    (task: Task) => {
+      const day = task.dueDate ? ` It is back on ${fullDateLabel(task.dueDate)}.` : '';
+      setMoveError(`Could not move “${task.title}”.${day}`);
+      // The chip glides back to its day and lands there again.
+      if (task.dueDate) land(task.id, task.dueDate);
+    },
+    [land],
+  );
   const { reschedule } = useRescheduleTask({ onRollback });
 
   const startDrag = (task: Task, event: DragEvent<HTMLElement>) => {
@@ -92,10 +129,15 @@ export function CalendarScreen({ projectId, now: fixedNow }: CalendarScreenProps
     setMoveError(null);
     event.dataTransfer.effectAllowed = 'move';
     event.dataTransfer.setData('text/plain', task.id);
+    if (dimFrame.current !== undefined) cancelAnimationFrame(dimFrame.current);
+    dimFrame.current = requestAnimationFrame(() => setDraggingId(task.id));
   };
   const endDrag = () => {
     dragged.current = null;
     setDropTarget(null);
+    if (dimFrame.current !== undefined) cancelAnimationFrame(dimFrame.current);
+    dimFrame.current = undefined;
+    setDraggingId(null);
   };
   const dragOver = (date: string, event: DragEvent<HTMLElement>) => {
     if (!dragged.current) return;
@@ -114,6 +156,7 @@ export function CalendarScreen({ projectId, now: fixedNow }: CalendarScreenProps
     endDrag();
     if (!task) return;
     event.preventDefault();
+    if (task.dueDate !== date) land(task.id, date);
     reschedule(task, date);
   };
 
@@ -129,6 +172,11 @@ export function CalendarScreen({ projectId, now: fixedNow }: CalendarScreenProps
     });
 
   const enter = useSpring('gentle');
+  // A moved chip travels between cells on `gentle` and settles with a `bouncy` pop. Under reduced
+  // motion both are instant.
+  const travel = useSpring('gentle');
+  const pop = useSpring('bouncy');
+  const chipTransition = useMemo<Transition>(() => ({ default: travel, layout: travel, scale: pop }), [travel, pop]);
 
   if (hydrated && projectsQuery.isError) {
     return <Message heading="The calendar could not load">Check that the Mimir API is running, then reload.</Message>;
@@ -181,6 +229,8 @@ export function CalendarScreen({ projectId, now: fixedNow }: CalendarScreenProps
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0 }}
           transition={enter}
+          // The grid scrolls: chips measure their travel against its scroll offset.
+          layoutScroll
         >
           <div role="row" className={styles.headerRow}>
             {WEEKDAY_HEADERS.map((weekday) => (
@@ -201,6 +251,10 @@ export function CalendarScreen({ projectId, now: fixedNow }: CalendarScreenProps
                   projectsById={projectsById}
                   showEmoji={showEmoji}
                   isDropTarget={dropTarget === day.date}
+                  landedTaskId={landing?.date === day.date ? landing.taskId : undefined}
+                  draggingId={draggingId}
+                  monthKey={monthKey}
+                  chipTransition={chipTransition}
                   onChipDragStart={startDrag}
                   onChipDragEnd={endDrag}
                   onDragOver={(event) => dragOver(day.date, event)}
@@ -241,6 +295,13 @@ interface DayCellProps {
   showEmoji: boolean;
   /** A dragged chip is over this cell. */
   isDropTarget: boolean;
+  /** The chip that just landed on this day, if any: it settles and the cell pulses. */
+  landedTaskId: string | undefined;
+  /** The chip being dragged, dimmed where it was. */
+  draggingId: string | null;
+  /** The visible month, which scopes the chips' shared-layout identities. */
+  monthKey: string;
+  chipTransition: Transition;
   onChipDragStart: (task: Task, event: DragEvent<HTMLElement>) => void;
   onChipDragEnd: () => void;
   onDragOver: (event: DragEvent<HTMLElement>) => void;
@@ -258,6 +319,10 @@ function DayCell({
   projectsById,
   showEmoji,
   isDropTarget,
+  landedTaskId,
+  draggingId,
+  monthKey,
+  chipTransition,
   onChipDragStart,
   onChipDragEnd,
   onDragOver,
@@ -277,7 +342,8 @@ function DayCell({
       aria-current={isToday ? 'date' : undefined}
       data-outside={day.inMonth ? undefined : 'true'}
       data-drop-target={isDropTarget ? 'true' : undefined}
-      className={cx(styles.cell, !day.inMonth && styles.outside, isDropTarget && styles.dropTarget)}
+      data-landed={landedTaskId ? 'true' : undefined}
+      className={cx(styles.cell, !day.inMonth && styles.outside, isDropTarget && styles.dropTarget, landedTaskId && styles.landed)}
       onDragEnter={onDragOver}
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
@@ -290,8 +356,22 @@ function DayCell({
         {visible.map((task) => {
           const project = projectsById.get(task.projectId);
           const name = [task.title, task.dueTime, showEmoji ? project?.name : undefined].filter(Boolean).join(', ');
+          const layoutId = chipLayoutId(monthKey, task.id);
+          const isLanding = landedTaskId === task.id;
           return (
-            <li key={task.id}>
+            // The shared layout identity makes a rescheduled chip glide from its old day to the
+            // new one (and back after a failed save) instead of jumping.
+            <motion.li
+              key={task.id}
+              layoutId={layoutId}
+              data-layout-id={layoutId}
+              data-landing={isLanding ? 'true' : undefined}
+              data-dragging={draggingId === task.id ? 'true' : undefined}
+              className={styles.chipItem}
+              initial={false}
+              animate={{ scale: isLanding ? 1.06 : 1 }}
+              transition={chipTransition}
+            >
               <button
                 type="button"
                 aria-label={name}
@@ -307,7 +387,7 @@ function DayCell({
                 {task.dueTime && <span className={styles.chipTime}>{task.dueTime}</span>}
                 <span className={styles.chipTitle}>{task.title}</span>
               </button>
-            </li>
+            </motion.li>
           );
         })}
       </ul>
