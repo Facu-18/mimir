@@ -201,6 +201,8 @@ describe('BoardScreen', () => {
 
       const dialog = await screen.findByRole('dialog', { name: TITLE });
       expect(dialog).toHaveAttribute('aria-modal', 'true');
+      // A side sheet from the right, over the board (S9), not a centered modal.
+      expect(dialog).toHaveAttribute('data-side', 'right');
       expect(dialog).toHaveFocus();
       expect(within(dialog).getByRole('textbox', { name: 'Title' })).toHaveValue(TITLE);
       expect(within(dialog).getByRole('button', { name: 'Status' })).toHaveTextContent('In progress');

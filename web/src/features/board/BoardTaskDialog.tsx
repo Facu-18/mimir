@@ -48,14 +48,15 @@ export interface BoardTaskDialogProps {
 }
 
 /**
- * The board's own task details (S7): a modal card centered over a dimmed backdrop, so it never
- * collides with the columns. Every edit PATCHes the task; Escape, the backdrop, or x closes it.
+ * The board's own task details (S7, S9): a sheet that slides in from the right over half the
+ * window, leaving the columns untouched. Every edit PATCHes the task; Escape, a click outside, or x
+ * closes it.
  */
 export function BoardTaskDialog({ task, projectName, noteTitle, onUpdate, onDelete, onClose }: BoardTaskDialogProps) {
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
   const backdropSpring = useSpring('gentle');
-  const dialogSpring = useSpring('snappy');
+  const dialogSpring = useSpring('gentle');
   const done = task.status === 'COMPLETED';
 
   useEffect(() => {
@@ -111,12 +112,13 @@ export function BoardTaskDialog({ task, projectName, noteTitle, onUpdate, onDele
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
+        data-side="right"
         aria-labelledby={titleId}
         tabIndex={-1}
         className={styles.dialog}
-        initial={{ opacity: 0, scale: 0.96, y: 8 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.97, y: 4 }}
+        initial={{ x: '105%' }}
+        animate={{ x: 0 }}
+        exit={{ x: '105%' }}
         transition={dialogSpring}
         onKeyDown={trapTab}
       >

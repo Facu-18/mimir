@@ -1,23 +1,22 @@
-/* The board task dialog (S7): a `panel` card centered over the shared `--scrim`, the same modal
-   pattern as the shortcuts dialog. Portaled to <body>, so it sits above the columns and the shell. */
+/* The board task sheet (S9): a `panel` sheet that slides in from the right over the board and takes
+   half the window, leaving the columns as they are. Portaled to <body>; the backdrop stays clear and
+   only catches the click that closes it. */
 .backdrop {
   position: fixed;
   inset: 0;
   z-index: 50;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px 24px;
-  background: var(--scrim);
 }
 
 .dialog {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
   display: flex;
   flex-direction: column;
   gap: 22px;
-  width: 640px;
-  max-width: 100%;
-  max-height: calc(100dvh - 64px);
+  width: min(50vw, 760px);
+  min-width: min(440px, calc(100vw - 24px));
   padding: 22px 26px 20px;
   overflow-y: auto;
   border: 1px solid var(--border-subtle);
