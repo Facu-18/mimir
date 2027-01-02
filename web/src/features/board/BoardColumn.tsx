@@ -2,6 +2,7 @@
 
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { AnimatePresence, motion } from 'motion/react';
+import type { KeyboardEvent } from 'react';
 import { shake, useSpring } from '@/lib/motion';
 import type { Task } from '@/lib/api/types';
 import { cx } from '@/shared/lib/cx';
@@ -20,11 +21,13 @@ export interface BoardColumnProps {
   /** Ids of cards whose move just failed; they shake once. */
   shakingIds: ReadonlySet<string>;
   onAdd: (status: Task['status']) => void;
+  /** Opens a card's details: a click, or Enter on the focused card. */
+  onOpen?: (task: Task) => void;
   now?: Date;
 }
 
 /** One v3 board column (`92:1504`): title, count chip, add button, its cards, and an Add task row. */
-export function BoardColumn({ column, tasks, projectName, placeholderHeight, shakingIds, onAdd, now }: BoardColumnProps) {
+export function BoardColumn({ column, tasks, projectName, placeholderHeight, shakingIds, onAdd, onOpen, now }: BoardColumnProps) {
   const { setNodeRef } = useDroppable({ id: column.status });
   const snappy = useSpring('snappy');
   const gentle = useSpring('gentle');
@@ -67,6 +70,7 @@ export function BoardColumn({ column, tasks, projectName, placeholderHeight, sha
             task={task}
             projectName={projectName(task.projectId)}
             shaking={shakingIds.has(task.id)}
+            onOpen={onOpen}
             now={now}
           />
         ))}
@@ -99,12 +103,21 @@ interface DraggableCardProps {
   task: Task;
   projectName: string;
   shaking: boolean;
+  onOpen: ((task: Task) => void) | undefined;
   now: Date | undefined;
 }
 
-function DraggableCard({ task, projectName, shaking, now }: DraggableCardProps) {
+function DraggableCard({ task, projectName, shaking, onOpen, now }: DraggableCardProps) {
   const { setNodeRef, attributes, listeners, isDragging } = useDraggable({ id: task.id, data: { task } });
   const gentle = useSpring('gentle');
+  // Space picks the card up (the board's KeyboardSensor); Enter on the card itself opens it.
+  const onKeyDown = (event: KeyboardEvent<HTMLLIElement>) => {
+    listeners?.onKeyDown?.(event);
+    if (event.key === 'Enter' && event.target === event.currentTarget && !event.defaultPrevented) {
+      event.preventDefault();
+      onOpen?.(task);
+    }
+  };
 
   return (
     <motion.li
@@ -114,8 +127,12 @@ function DraggableCard({ task, projectName, shaking, now }: DraggableCardProps) 
       className={cx(styles.item, isDragging && styles.source)}
       {...attributes}
       {...listeners}
+      onKeyDown={onKeyDown}
+      onClick={() => onOpen?.(task)}
+      data-board-card={task.id}
       aria-roledescription="draggable task"
       aria-label={`${task.title}, ${projectName}`}
+      aria-haspopup="dialog"
     >
       <motion.div animate={shaking ? shake.keyframes : shake.rest} transition={shake.transition}>
         <BoardCard task={task} projectName={projectName} now={now} />

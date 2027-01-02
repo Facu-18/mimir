@@ -23,10 +23,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useProjects, useTasksOfProjects } from '@/lib/api/hooks';
 import { SHAKE_MS, useSpring } from '@/lib/motion';
-import type { Task, TaskStatus } from '@/lib/api/types';
+import type { Task, TaskStatus, UpdateTaskInput } from '@/lib/api/types';
 import { PageLoader } from '@/shared/ui/page-loader/PageLoader';
 import { ProjectScopePicker } from '@/features/shell/ProjectScopePicker';
 import { usePageToolbar } from '@/features/shell/toolbar/toolbar-context';
+import { useDeleteTask, useNotesOfProjects, useUpdateTask } from '@/features/tasks/api';
+import { TaskInspector } from '@/features/tasks/TaskInspector';
 import { BoardCard } from './BoardCard';
 import { BoardColumn } from './BoardColumn';
 import { BOARD_COLUMNS, boardSubtitle, groupByStatus, isTaskStatus, projectsById, resolveDrop } from './board-model';
@@ -72,9 +74,15 @@ const announcements: Announcements = {
   onDragCancel: ({ active }) => `Moving ${taskOf(active.data.current)?.title ?? 'task'} was cancelled.`,
 };
 
+/** Enter is not a pick-up key, so Enter on a resting card opens its details instead. */
+const keyboardCodes = { start: ['Space'], cancel: ['Escape'], end: ['Space', 'Enter'] };
+
+/** A click this soon after a drag ends is the drag's own pointer release, not a request to open. */
+const CLICK_AFTER_DRAG_MS = 250;
+
 const screenReaderInstructions = {
   draggable:
-    'To move a task, press Space or Enter. Use the left and right arrow keys to choose a column, then press Space or Enter to drop it, or Escape to cancel.',
+    'To move a task, press Space. Use the left and right arrow keys to choose a column, then press Space or Enter to drop it, or Escape to cancel. Press Enter to open its details.',
 };
 
 /** The overlay settles flat while it flies into its new column. */
@@ -159,7 +167,8 @@ export function BoardScreen({ projectId }: BoardScreenProps = {}) {
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: columnKeyboardCoordinates }),
+    // Enter stays free on a resting card to open its details; Space picks it up.
+    useSensor(KeyboardSensor, { coordinateGetter: columnKeyboardCoordinates, keyboardCodes }),
   );
   const [activeTask, setActiveTask] = useState<Task | null>(null);
   const [overStatus, setOverStatus] = useState<TaskStatus | null>(null);
@@ -168,22 +177,83 @@ export function BoardScreen({ projectId }: BoardScreenProps = {}) {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const liftSpring = useSpring('bouncy');
+  const detailsSpring = useSpring('gentle');
+
+  // The details panel (S4): the same TaskInspector as the task list, opened by a click or Enter.
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const selected = tasks.find((task) => task.id === selectedId) ?? null;
+  const selectedProjects = useMemo(
+    () => activeProjects.filter((project) => project.id === selected?.projectId),
+    [activeProjects, selected?.projectId],
+  );
+  const notes = useNotesOfProjects(selectedProjects);
+  const noteTitle = useCallback(
+    (noteId: string) => {
+      const note = notes.get(noteId);
+      if (!note) return null;
+      return note.title || byId.get(note.projectId)?.name || 'Untitled note';
+    },
+    [notes, byId],
+  );
+  const update = useUpdateTask();
+  const remove = useDeleteTask();
+  const boardRef = useRef<HTMLDivElement>(null);
+  const detailsRef = useRef<HTMLDivElement>(null);
+  const dragging = useRef(false);
+  const dragEndedAt = useRef(0);
+
+  const openTask = useCallback((task: Task) => {
+    if (dragging.current || Date.now() - dragEndedAt.current < CLICK_AFTER_DRAG_MS) return;
+    setSelectedId(task.id);
+  }, []);
+  // Closing hands focus back to the card that opened the panel.
+  const closeDetails = useCallback(() => {
+    if (selectedId) boardRef.current?.querySelector<HTMLElement>(`[data-board-card="${CSS.escape(selectedId)}"]`)?.focus();
+    setSelectedId(null);
+  }, [selectedId]);
+  const deleteTask = (task: Task) => {
+    if (!window.confirm(`Delete “${task.title}”? This can’t be undone.`)) return;
+    remove.mutate(task, { onSuccess: () => setSelectedId((id) => (id === task.id ? null : id)) });
+  };
+
+  const selectedKey = selected?.id;
+  useEffect(() => {
+    if (selectedKey) detailsRef.current?.focus();
+  }, [selectedKey]);
+  useEffect(() => {
+    if (!selectedKey) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented || dragging.current) return;
+      // A field reverting its edit owns the first Escape; the next one closes the panel.
+      if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
+      closeDetails();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [selectedKey, closeDetails]);
 
   const onDragStart = ({ active }: DragStartEvent) => {
     const task = taskOf(active.data.current);
     if (!task) return;
+    dragging.current = true;
     setActiveTask(task);
     setPlaceholderHeight(Math.round(active.rect.current.initial?.height ?? 72));
+  };
+  const endDrag = () => {
+    dragging.current = false;
+    dragEndedAt.current = Date.now();
   };
   const onDragOver = ({ over }: DragOverEvent) => setOverStatus(isTaskStatus(over?.id) ? over.id : null);
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     const task = taskOf(active.data.current);
     const status = task ? resolveDrop(task, over?.id) : null;
     if (task && status) move(task, status);
+    endDrag();
     setActiveTask(null);
     setOverStatus(null);
   };
   const onDragCancel = () => {
+    endDrag();
     setActiveTask(null);
     setOverStatus(null);
   };
@@ -199,7 +269,7 @@ export function BoardScreen({ projectId }: BoardScreenProps = {}) {
   }
 
   return (
-    <div className={styles.board}>
+    <div ref={boardRef} className={styles.board}>
       {!loaded && <PageLoader />}
       <DndContext
         sensors={sensors}
@@ -220,6 +290,7 @@ export function BoardScreen({ projectId }: BoardScreenProps = {}) {
               placeholderHeight={activeTask && overStatus === column.status && activeTask.status !== column.status ? placeholderHeight : null}
               shakingIds={shakingIds}
               onAdd={setNewTaskStatus}
+              onOpen={openTask}
             />
           ))}
         </motion.div>
@@ -238,6 +309,33 @@ export function BoardScreen({ projectId }: BoardScreenProps = {}) {
             document.body,
           )}
       </DndContext>
+
+      <AnimatePresence>
+        {selected && (
+          <motion.div
+            key="details"
+            ref={detailsRef}
+            role="dialog"
+            aria-label="Task details"
+            tabIndex={-1}
+            className={styles.details}
+            initial={{ opacity: 0, x: 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 24 }}
+            transition={detailsSpring}
+          >
+            <TaskInspector
+              key={selected.id}
+              task={selected}
+              projectName={projectName(selected.projectId)}
+              noteTitle={noteTitle}
+              onUpdate={(input: UpdateTaskInput) => update.mutate({ task: selected, input })}
+              onDelete={() => deleteTask(selected)}
+              onClose={closeDetails}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>
         {newTaskStatus && <NewTaskPopover key="new-task" projects={activeProjects} status={newTaskStatus} onClose={closeNewTask} />}
